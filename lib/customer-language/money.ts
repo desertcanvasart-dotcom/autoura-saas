@@ -1,5 +1,6 @@
 import { currencyDecimals, formatMoney } from '@/lib/currency-totals'
-import { LANGUAGE_INFO, type CustomerLanguage } from './languages'
+import type { CustomerLanguage } from './languages'
+import { LOCALES } from './locales'
 
 /**
  * Prices the way the customer's language writes them: "1.200,00" with the
@@ -12,7 +13,7 @@ export function moneyIn(language: CustomerLanguage): (amount: unknown, currency:
     const n = typeof amount === 'number' ? amount : parseFloat(String(amount ?? ''))
     const decimals = currencyDecimals(code)
     try {
-      return new Intl.NumberFormat(LANGUAGE_INFO[language].locale, {
+      return new Intl.NumberFormat(LOCALES[language], {
         style: 'currency', currency: code, minimumFractionDigits: decimals, maximumFractionDigits: decimals,
       }).format(Number.isFinite(n) ? n : 0)
     } catch {

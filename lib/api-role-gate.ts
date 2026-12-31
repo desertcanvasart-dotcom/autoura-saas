@@ -9,6 +9,7 @@
 //   admin  — owner, admin: settings-level tools (the Capacity Calendar)
 // Viewers read only.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 
 export const STAFF_ROLES = ['owner', 'admin', 'manager', 'member'] as const
@@ -29,10 +30,10 @@ export function roleDenied(role: string | null | undefined, level: RoleLevel): N
     {
       success: false,
       error: level === 'admin'
-        ? 'Only admins can do this.'
+        ? msg('Only admins can do this.')
         : level === 'manage'
-          ? 'Only managers and admins can do this.'
-          : 'Your role can view this but not change it.',
+          ? msg('Only managers and admins can do this.')
+          : msg('Your role can view this but not change it.'),
     },
     { status: 403 },
   )
@@ -46,7 +47,7 @@ export function roleDenied(role: string | null | undefined, level: RoleLevel): N
  */
 export function costsDenied(role: string | null | undefined): NextResponse | null {
   if (roleAllows(role, 'staff')) return null
-  return NextResponse.json({ success: false, error: 'Your role cannot see this.' }, { status: 403 })
+  return NextResponse.json({ success: false, error: msg('Your role cannot see this.') }, { status: 403 })
 }
 
 /**

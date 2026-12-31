@@ -5,6 +5,7 @@
 // The customer's bookings still ahead, each with how many extras noticed in
 // their messages wait for someone (lib/extras-chat).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -49,6 +50,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (err) {
     console.error('bookings for chat failed:', err instanceof Error ? err.message : err)
-    return NextResponse.json({ error: 'Could not look for a booking' }, { status: 500 })
+    return NextResponse.json({ error: msg('Could not look for a booking') }, { status: 500 })
   }
 }

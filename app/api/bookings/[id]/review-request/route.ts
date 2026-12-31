@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -26,9 +27,9 @@ async function load(params: Params['params']) {
     `).eq('id', id).eq('tenant_id', auth.tenant_id).maybeSingle()
   if (error) {
     console.error('Review request: booking failed:', error.message)
-    return fail('Could not load the booking', 500)
+    return fail(msg('Could not load the booking'), 500)
   }
-  if (!booking) return fail('Booking not found', 404)
+  if (!booking) return fail(msg('Booking not found'), 404)
   const [look, today, tenant] = await Promise.all([
     loadCustomerLook(db as never, auth.tenant_id), tenantToday(db, auth.tenant_id), loadSenderTenant(auth.tenant_id),
   ])
@@ -65,7 +66,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 // asked some other way. Either way this customer is not offered again.
 export async function POST(request: NextRequest, { params }: Params) {
   const body = await request.json().catch(() => ({})) as { action?: unknown; subject?: unknown; body?: unknown }
-  if (body.action !== 'email' && body.action !== 'mark') return fail('Unknown action.')
+  if (body.action !== 'email' && body.action !== 'mark') return fail(msg('Unknown action.'))
   if (body.action === 'email') {
     const gate = await sendGuard('email')
     if (gate) return gate
@@ -73,11 +74,11 @@ export async function POST(request: NextRequest, { params }: Params) {
   const r = await load(params)
   if (r instanceof NextResponse) return r
   const { auth, db, booking, url, to, problem, tenant } = r
-  if (problem || !url) return fail(problem ?? 'Add your review link first.', 409)
+  if (problem || !url) return fail(problem ?? msg('Add your review link first.'), 409)
 
   const email = body.action === 'email' ? parseReviewEmail(body, url) : null
   if (email && 'error' in email) return fail(email.error)
-  if (email && !to.email) return fail('This customer has no email address.')
+  if (email && !to.email) return fail(msg('This customer has no email address.'))
 
   // Claimed before sending: two people pressing Send ask the customer once.
   const { data: claimed, error } = await db.from('bookings')
@@ -85,10 +86,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     .eq('id', booking.id).eq('tenant_id', auth.tenant_id).is('review_requested_at', null).select('id')
   if (error) {
     console.error('Review request: could not record:', error.message)
-    return fail('Could not save. Nothing was sent.', 500)
+    return fail(msg('Could not save. Nothing was sent.'), 500)
   }
-  if (!claimed?.length) return fail('This customer has already been asked.', 409)
-  if (!email) return NextResponse.json({ success: true, message: 'Marked as asked' })
+  if (!claimed?.length) return fail(msg('This customer has already been asked.'), 409)
+  if (!email) return NextResponse.json({ success: true, message: msg('Marked as asked') })
 
   try {
     const company = tenant?.company_name || ''
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   } catch (e) {
     console.error('Review request: email failed:', (e as Error).message)
     await db.from('bookings').update({ review_requested_at: null, review_requested_via: null }).eq('id', booking.id).eq('tenant_id', auth.tenant_id)
-    return fail('The email could not be sent. Try again.', 502)
+    return fail(msg('The email could not be sent. Try again.'), 502)
   }
-  return NextResponse.json({ success: true, message: `Review request sent to ${to.email}` })
+  return NextResponse.json({ success: true, message: `Review request sent to ${to.email}`, to: to.email })
 }

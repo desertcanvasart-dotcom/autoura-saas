@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MessageCircle, Send, X, Loader2 } from 'lucide-react'
 import { createClient } from '@/app/supabase'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 interface ChatMessage {
   id: string
@@ -26,6 +28,7 @@ interface ChatMessage {
  * pages, phones) it takes the bottom-left corner.
  */
 export default function SupportChatWidget({ besideSidebar = false }: { besideSidebar?: boolean } = {}) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -55,10 +58,10 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
           setConversationId(json.conversation?.id || null)
           setLoaded(true)
         } else {
-          setError(json.error || 'Could not load support chat')
+          setError(json.error || msg('Could not load support chat'))
         }
       })
-      .catch(() => setError('Could not load support chat'))
+      .catch(() => setError(msg('Could not load support chat')))
       .finally(() => setLoading(false))
   }, [open, loaded])
 
@@ -112,10 +115,10 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
         if (!conversationId) setConversationId(json.conversationId)
         setInput('')
       } else {
-        setError(json.error || 'Message failed to send')
+        setError(json.error || msg('Message failed to send'))
       }
     } catch {
-      setError('Message failed to send')
+      setError(msg('Message failed to send'))
     } finally {
       setSending(false)
     }
@@ -126,7 +129,7 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
       {/* Floating button */}
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? 'Close support chat' : 'Open support chat'}
+        aria-label={open ? t('Close support chat') : t('Open support chat')}
         className={`fixed z-40 rounded-full bg-[#2d3b2d] text-white shadow-lg hover:bg-[#3d4b3d] transition-colors flex items-center justify-center bottom-4 left-4 w-12 h-12 ${
           besideSidebar ? 'lg:bottom-2 lg:left-[200px] lg:w-10 lg:h-10 lg:shadow-md' : ''
         }`}
@@ -143,8 +146,8 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
           besideSidebar ? 'lg:bottom-14' : ''
         }`}>
           <div className="px-4 py-3 bg-[#2d3b2d] text-white">
-            <p className="font-semibold text-sm">Autoura Support</p>
-            <p className="text-xs text-white/70">We reply here and by email</p>
+            <p className="font-semibold text-sm">{t('Autoura Support')}</p>
+            <p className="text-xs text-white/70">{t('We reply here and by email')}</p>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[200px]">
@@ -155,7 +158,7 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
             )}
             {!loading && messages.length === 0 && (
               <p className="text-sm text-gray-500 text-center py-8">
-                How can we help? Send us a message and we&apos;ll get back to you.
+                {t('How can we help? Send us a message and we’ll get back to you.')}
               </p>
             )}
             {messages.map((m) => (
@@ -174,7 +177,7 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
             <div ref={bottomRef} />
           </div>
 
-          {error && <p className="px-4 py-1 text-xs text-red-600">{error}</p>}
+          {error && <p className="px-4 py-1 text-xs text-red-600">{t(error)}</p>}
 
           <div className="p-3 border-t border-gray-200 flex items-end gap-2">
             <textarea
@@ -187,13 +190,13 @@ export default function SupportChatWidget({ besideSidebar = false }: { besideSid
                 }
               }}
               rows={1}
-              placeholder="Type a message…"
+              placeholder={t('Type a message…')}
               className="flex-1 resize-none px-3 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-[#2d3b2d] focus:border-transparent"
             />
             <button
               onClick={send}
               disabled={sending || !input.trim()}
-              aria-label="Send"
+              aria-label={t('Send')}
               className="w-9 h-9 rounded-xl bg-[#2d3b2d] text-white flex items-center justify-center disabled:opacity-50 hover:bg-[#3d4b3d] transition-colors"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

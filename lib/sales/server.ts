@@ -7,6 +7,7 @@
 // changes use the service role and ALWAYS filter by the caller's company.
 
 import { NextResponse } from 'next/server'
+import { msg } from '@/lib/i18n/core'
 import { requireAuth, type RequireAuthResult } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { resolveTimeZone } from '@/lib/tenant-today'
@@ -36,10 +37,10 @@ export async function salesContext(): Promise<SalesContext | NextResponse> {
     .maybeSingle()
   if (error) {
     console.error('Sales board: company settings failed:', error.message)
-    return fail('Could not load the sales board', 500)
+    return fail(msg('Could not load the sales board'), 500)
   }
   if (!tenant?.sales_board_enabled) {
-    return fail('The sales board is not switched on for your company yet. Ask your Autoura administrator.', 403)
+    return fail(msg('The sales board is not switched on for your company yet. Ask your Autoura administrator.'), 403)
   }
   const now = new Date()
   const timeZone = resolveTimeZone(tenant.timezone)

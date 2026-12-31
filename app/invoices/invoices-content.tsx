@@ -5,7 +5,7 @@ import { shiftDateISO, todayLocal } from '@/lib/today'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import { fetchItineraryClientTotal } from '@/lib/invoices/fetch-itinerary-client-total'
-import { sumByCurrency, formatTotals, currencySymbol, formatMoney } from '@/lib/currency-totals'
+import { sumByCurrency, currencySymbol } from '@/lib/currency-totals'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { invoiceMoney } from '@/lib/invoices/invoice-money'
 import { discountAmount } from '@/lib/invoices/discount'
@@ -24,7 +24,10 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { showToast } from '@/app/contexts/ToastContext'
+import { msg } from '@/lib/i18n/core'
+import { useInvoiceWords } from '@/app/invoices/useInvoiceWords'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 interface Invoice {
   id: string
@@ -168,25 +171,35 @@ function totalsOf(f: FormData, discountPercent: number | null = null) {
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  draft: { label: 'Draft', color: 'text-gray-600', bg: 'bg-gray-100' },
-  sent: { label: 'Sent', color: 'text-blue-700', bg: 'bg-blue-100' },
-  viewed: { label: 'Viewed', color: 'text-primary-700', bg: 'bg-primary-100' },
+  draft: { label: msg('Draft'), color: 'text-gray-600', bg: 'bg-gray-100' },
+  sent: { label: msg('Sent'), color: 'text-blue-700', bg: 'bg-blue-100' },
+  viewed: { label: msg('Viewed'), color: 'text-primary-700', bg: 'bg-primary-100' },
   // The stored word is partially_paid (lib/invoices/invoice-balance); with no
   // entry, a part-paid invoice showed as Draft.
-  partially_paid: { label: 'Part paid', color: 'text-amber-700', bg: 'bg-amber-100' },
-  partial: { label: 'Part paid', color: 'text-amber-700', bg: 'bg-amber-100' },
-  paid: { label: 'Paid', color: 'text-green-700', bg: 'bg-green-100' },
-  overdue: { label: 'Overdue', color: 'text-red-700', bg: 'bg-red-100' },
-  cancelled: { label: 'Cancelled', color: 'text-gray-500', bg: 'bg-gray-100' }
+  partially_paid: { label: msg('Part paid'), color: 'text-amber-700', bg: 'bg-amber-100' },
+  partial: { label: msg('Part paid'), color: 'text-amber-700', bg: 'bg-amber-100' },
+  paid: { label: msg('Paid'), color: 'text-green-700', bg: 'bg-green-100' },
+  overdue: { label: msg('Overdue'), color: 'text-red-700', bg: 'bg-red-100' },
+  cancelled: { label: msg('Cancelled'), color: 'text-gray-500', bg: 'bg-gray-100' }
 }
 
 const TYPE_CONFIG: Record<string, { label: string; color: string; bg: string; icon: any }> = {
-  standard: { label: 'Standard', color: 'text-gray-600', bg: 'bg-gray-50', icon: FileText },
-  deposit: { label: 'Deposit', color: 'text-amber-700', bg: 'bg-amber-50', icon: Wallet },
-  final: { label: 'Final', color: 'text-primary-700', bg: 'bg-primary-50', icon: Receipt }
+  standard: { label: msg('Standard'), color: 'text-gray-600', bg: 'bg-gray-50', icon: FileText },
+  deposit: { label: msg('Deposit'), color: 'text-amber-700', bg: 'bg-amber-50', icon: Wallet },
+  final: { label: msg('Final'), color: 'text-primary-700', bg: 'bg-primary-50', icon: Receipt }
+}
+
+/** Saved on the invoice when a client has no name, so it stays in English there. */
+const UNKNOWN_CLIENT = msg('Unknown Client')
+
+const CREATE_LABEL = {
+  standard: msg('Create Standard Invoice'),
+  deposit: msg('Create Deposit Invoice'),
+  final: msg('Create Final Invoice'),
 }
 
 export default function InvoicesContent() {
+  const { t, money, sum, plainDay, totals, language } = useInvoiceWords()
   const dialog = useConfirmDialog()
   const { tenant } = useTenant()
   // The agency's deposit rule (Settings → Payment terms), not a fixed 10%.
@@ -210,6 +223,11 @@ export default function InvoicesContent() {
   }
   const [saving, setSaving] = useState(false)
 
+  // The words arrive after the first load starts; a ref says an error in the
+  // language of the moment without loading the list again.
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
+
   const fetchInvoices = useCallback(async () => {
     try {
       const params = new URLSearchParams()
@@ -226,7 +244,7 @@ export default function InvoicesContent() {
         const response = await fetch(`/api/invoices?${params}`)
         if (!response.ok) {
           const err = await response.json().catch(() => ({}))
-          showToast('error', err.error || 'Could not load invoices')
+          showToast('error', tRef.current(err.error || msg('Could not load invoices')))
           break
         }
         const page = await response.json()
@@ -261,7 +279,7 @@ export default function InvoicesContent() {
             const clientName = c.name 
               || `${c.first_name || ''} ${c.last_name || ''}`.trim() 
               || c.full_name 
-              || 'Unknown Client'
+              || UNKNOWN_CLIENT
             
             return {
               id: c.id,
@@ -284,7 +302,7 @@ export default function InvoicesContent() {
 
   const fetchItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       if (response.ok) {
         const data = await response.json()
         const itinerariesData = data.success ? data.data : (Array.isArray(data) ? data : [])
@@ -499,7 +517,7 @@ export default function InvoicesContent() {
     // A deposit or final invoice is a share of the trip's full cost, which the
     // server works it out from — without a trip it saved 10% of the typed line.
     if (formData.invoice_type !== 'standard' && !(formData.full_trip_cost > 0)) {
-      showToast('error', 'Pick the trip for a deposit or final invoice')
+      showToast('error', t('Pick the trip for a deposit or final invoice'))
       return
     }
     setSaving(true)
@@ -516,18 +534,18 @@ export default function InvoicesContent() {
         fetchInvoices()
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to create invoice')
+        showToast('error', t(error.error || 'Failed to create invoice'))
       }
     } catch (error) {
       console.error('Error creating invoice:', error)
-      showToast('error', 'Failed to create invoice')
+      showToast('error', t('Failed to create invoice'))
     } finally {
       setSaving(false)
     }
   }
 
   const handleDelete = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this invoice?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this invoice?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/invoices/${id}`, { method: 'DELETE' })
@@ -536,11 +554,11 @@ export default function InvoicesContent() {
       } else {
         // Say why (e.g. payments recorded on it), not just that it failed.
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Failed to delete invoice')
+        showToast('error', t(err.error || 'Failed to delete invoice'))
       }
     } catch (error) {
       console.error('Error deleting invoice:', error)
-      showToast('error', 'Failed to delete invoice')
+      showToast('error', t('Failed to delete invoice'))
     }
   }
 
@@ -555,11 +573,11 @@ export default function InvoicesContent() {
         fetchInvoices()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not mark the invoice sent')
+        showToast('error', t(err.error || 'Could not mark the invoice sent'))
       }
     } catch (error) {
       console.error('Error updating invoice:', error)
-      showToast('error', 'Could not mark the invoice sent')
+      showToast('error', t('Could not mark the invoice sent'))
     }
   }
 
@@ -616,8 +634,8 @@ export default function InvoicesContent() {
             <FileText className="h-5 w-5 text-blue-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Invoices</h1>
-            <p className="text-sm text-gray-500">Manage client invoices and payments</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Invoices')}</h1>
+            <p className="text-sm text-gray-500">{t('Manage client invoices and payments')}</p>
           </div>
         </div>
         <button
@@ -625,69 +643,69 @@ export default function InvoicesContent() {
           className="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
         >
           <Plus className="h-4 w-4" />
-          New Invoice
+          {t('New Invoice')}
         </button>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Total</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Total')}</span>
           </div>
           <p className="text-2xl font-bold text-gray-900 mt-2">{totalInvoices}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-amber-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Deposits</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Deposits')}</span>
           </div>
           <p className="text-2xl font-bold text-amber-600 mt-2">{depositCount}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-primary-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Finals</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Finals')}</span>
           </div>
           <p className="text-2xl font-bold text-primary-600 mt-2">{finalCount}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-primary-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Billed</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Billed')}</span>
           </div>
-          <p className="text-2xl font-bold text-gray-900 mt-2">{formatTotals(totalRevenue)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-2">{totals(totalRevenue)}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-green-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Paid</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Paid')}</span>
           </div>
-          <p className="text-2xl font-bold text-green-600 mt-2">{formatTotals(totalPaid)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-green-600 mt-2">{totals(totalPaid)}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-amber-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Outstanding</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Outstanding')}</span>
           </div>
-          <p className="text-2xl font-bold text-amber-600 mt-2">{formatTotals(totalOutstanding)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-amber-600 mt-2">{totals(totalOutstanding)}</p>
         </div>
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-red-500"></div>
-            <span className="text-xs text-gray-500 font-medium">Overdue</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Overdue', undefined, 'amount')}</span>
           </div>
-          <p className="text-2xl font-bold text-red-600 mt-2">{formatTotals(overdueAmount)}</p>
+          <p className="text-xl sm:text-2xl font-bold text-red-600 mt-2">{totals(overdueAmount)}</p>
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="flex items-center gap-4 bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-4 bg-white rounded-lg border border-gray-200 shadow-sm p-4">
+        <div className="relative flex-1 min-w-[12rem] max-w-sm">
           <input
             type="text"
-            placeholder="Search invoices..."
+            placeholder={t('Search invoices...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
@@ -700,10 +718,10 @@ export default function InvoicesContent() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="appearance-none pl-4 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white shadow-sm cursor-pointer"
           >
-            <option value="">All Types</option>
-            <option value="standard">Standard</option>
-            <option value="deposit">Deposit</option>
-            <option value="final">Final</option>
+            <option value="">{t('All Types')}</option>
+            <option value="standard">{t('Standard')}</option>
+            <option value="deposit">{t('Deposit')}</option>
+            <option value="final">{t('Final')}</option>
           </select>
           <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
@@ -714,13 +732,13 @@ export default function InvoicesContent() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="appearance-none pl-4 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white shadow-sm cursor-pointer"
           >
-            <option value="">All Status</option>
-            <option value="draft">Draft</option>
-            <option value="sent">Sent</option>
-            <option value="partially_paid">Part paid</option>
-            <option value="paid">Paid</option>
-            <option value="overdue">Overdue</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="">{t('All Status')}</option>
+            <option value="draft">{t('Draft')}</option>
+            <option value="sent">{t('Sent', undefined, 'invoice')}</option>
+            <option value="partially_paid">{t('Part paid')}</option>
+            <option value="paid">{t('Paid', undefined, 'invoice')}</option>
+            <option value="overdue">{t('Overdue')}</option>
+            <option value="cancelled">{t('Cancelled', undefined, 'invoice')}</option>
           </select>
           <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
@@ -732,22 +750,22 @@ export default function InvoicesContent() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Invoice #</th>
-                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Type</th>
-                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Client</th>
-                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Issue Date</th>
-                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Due Date</th>
-                <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Total</th>
-                <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Balance</th>
-                <th className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Status</th>
-                <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Actions</th>
+                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Invoice #')}</th>
+                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Type')}</th>
+                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Client')}</th>
+                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Issue Date')}</th>
+                <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Due Date')}</th>
+                <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Total')}</th>
+                <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Balance')}</th>
+                <th className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Status')}</th>
+                <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredInvoices.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-sm text-gray-500">
-                    No invoices found
+                    {t('No invoices found')}
                   </td>
                 </tr>
               ) : (
@@ -761,11 +779,11 @@ export default function InvoicesContent() {
                         <span className="text-sm font-mono font-medium text-blue-600">{invoice.invoice_number}</span>
                       </td>
                       <td className="px-4 py-2">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${typeConfig.bg} ${typeConfig.color}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${typeConfig.bg} ${typeConfig.color}`}>
                           <TypeIcon className="h-3 w-3" />
-                          {typeConfig.label}
+                          {t(typeConfig.label)}
                           {invoice.invoice_type !== 'standard' && (
-                            <span className="text-xs opacity-75">({invoice.deposit_percent}%)</span>
+                            <span className="text-xs opacity-75">({t('{percent}%', { percent: invoice.deposit_percent })})</span>
                           )}
                         </span>
                       </td>
@@ -777,27 +795,27 @@ export default function InvoicesContent() {
                       </td>
                       <td className="px-4 py-2">
                         <span className="text-sm text-gray-600">
-                          {invoice.issue_date ? new Date(invoice.issue_date).toLocaleDateString() : '-'}
+                          {invoice.issue_date ? plainDay(invoice.issue_date) : '-'}
                         </span>
                       </td>
                       <td className="px-4 py-2">
                         <span className={`text-sm ${invoice.status === 'overdue' ? 'text-red-600 font-medium' : 'text-gray-600'}`}>
-                          {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString() : '-'}
+                          {invoice.due_date ? plainDay(invoice.due_date) : '-'}
                         </span>
                       </td>
                       <td className="px-4 py-2 text-right">
                         <span className="text-sm font-medium text-gray-900">
-                          {currencySymbol(invoice.currency || 'EUR')}{Number(invoice.total_amount).toLocaleString()}
+                          {sum(Number(invoice.total_amount), invoice.currency || 'EUR')}
                         </span>
                       </td>
                       <td className="px-4 py-2 text-right">
                         <span className={`text-sm font-medium ${Number(invoice.balance_due) > 0 ? 'text-amber-600' : 'text-gray-400'}`}>
-                          {currencySymbol(invoice.currency || 'EUR')}{Number(invoice.balance_due).toLocaleString()}
+                          {sum(Number(invoice.balance_due), invoice.currency || 'EUR')}
                         </span>
                       </td>
                       <td className="px-4 py-2 text-center">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
-                          {statusConfig.label}
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${statusConfig.bg} ${statusConfig.color}`}>
+                          {t(statusConfig.label, undefined, 'invoice')}
                         </span>
                       </td>
                       <td className="px-4 py-2 text-right">
@@ -805,7 +823,7 @@ export default function InvoicesContent() {
                           <Link
                             href={`/invoices/${invoice.id}`}
                             className="p-1 text-gray-400 hover:text-blue-600 transition-colors"
-                            title="View"
+                            title={t('View')}
                           >
                             <Eye className="h-4 w-4" />
                           </Link>
@@ -813,7 +831,7 @@ export default function InvoicesContent() {
                             <button
                               onClick={() => handleSendInvoice(invoice.id)}
                               className="p-1 text-gray-400 hover:text-green-600 transition-colors"
-                              title="Mark as Sent"
+                              title={t('Mark as Sent')}
                             >
                               <Send className="h-4 w-4" />
                             </button>
@@ -821,7 +839,7 @@ export default function InvoicesContent() {
                           <button
                             onClick={() => handleDelete(invoice.id)}
                             className="p-1 text-gray-400 hover:text-red-600 transition-colors"
-                            title="Delete"
+                            title={t('Delete')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -841,7 +859,7 @@ export default function InvoicesContent() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50 rounded-t-xl">
-              <h2 className="text-lg font-semibold text-gray-900">New Invoice</h2>
+              <h2 className="text-lg font-semibold text-gray-900">{t('New Invoice')}</h2>
               <button
                 onClick={() => setIsModalOpen(false)}
                 className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
@@ -853,7 +871,7 @@ export default function InvoicesContent() {
             <form onSubmit={handleSubmit} className="p-6 space-y-6">
               {/* Invoice Type Selection */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-3">Invoice Type</label>
+                <label className="block text-sm font-medium text-gray-700 mb-3">{t('Invoice Type')}</label>
                 <div className="grid grid-cols-3 gap-3">
                   {(['standard', 'deposit', 'final'] as const).map((type) => {
                     const config = TYPE_CONFIG[type]
@@ -871,12 +889,12 @@ export default function InvoicesContent() {
                       >
                         <Icon className={`h-5 w-5 mx-auto mb-2 ${formData.invoice_type === type ? 'text-primary-500' : 'text-gray-400'}`} />
                         <p className={`text-sm font-medium ${formData.invoice_type === type ? 'text-primary-500' : 'text-gray-600'}`}>
-                          {config.label}
+                          {t(config.label)}
                         </p>
                         <p className="text-xs text-gray-500 mt-1">
-                          {type === 'standard' && 'Full amount'}
-                          {type === 'deposit' && 'Booking deposit'}
-                          {type === 'final' && 'Remaining balance'}
+                          {type === 'standard' && t('Full amount')}
+                          {type === 'deposit' && t('Booking deposit')}
+                          {type === 'final' && t('Remaining balance')}
                         </p>
                       </button>
                     )
@@ -889,11 +907,11 @@ export default function InvoicesContent() {
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-amber-800">Deposit Percentage</p>
+                      <p className="text-sm font-medium text-amber-800">{t('Deposit Percentage')}</p>
                       <p className="text-xs text-amber-600 mt-0.5">
                         {formData.invoice_type === 'deposit' 
-                          ? 'Client pays this percentage to confirm booking'
-                          : 'Final invoice will be total minus this deposit'
+                          ? t('Client pays this percentage to confirm booking')
+                          : t('Final invoice will be total minus this deposit')
                         }
                       </p>
                     </div>
@@ -912,16 +930,16 @@ export default function InvoicesContent() {
                   {formData.full_trip_cost > 0 && (
                     <div className="mt-3 pt-3 border-t border-amber-200 grid grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-amber-600">Full Trip Cost</p>
-                        <p className="font-semibold text-amber-800">{formatMoney(formData.full_trip_cost, formData.currency)}</p>
+                        <p className="text-amber-600">{t('Full Trip Cost')}</p>
+                        <p className="font-semibold text-amber-800">{money(formData.full_trip_cost, formData.currency)}</p>
                       </div>
                       <div>
-                        <p className="text-amber-600">Deposit ({formData.deposit_percent}%)</p>
-                        <p className="font-semibold text-amber-800">{formatMoney(((formData.full_trip_cost * formData.deposit_percent) / 100), formData.currency)}</p>
+                        <p className="text-amber-600">{t('Deposit ({percent}%)', { percent: formData.deposit_percent })}</p>
+                        <p className="font-semibold text-amber-800">{money(((formData.full_trip_cost * formData.deposit_percent) / 100), formData.currency)}</p>
                       </div>
                       <div>
-                        <p className="text-amber-600">Balance</p>
-                        <p className="font-semibold text-amber-800">{formatMoney((formData.full_trip_cost - (formData.full_trip_cost * formData.deposit_percent) / 100), formData.currency)}</p>
+                        <p className="text-amber-600">{t('Balance')}</p>
+                        <p className="font-semibold text-amber-800">{money((formData.full_trip_cost - (formData.full_trip_cost * formData.deposit_percent) / 100), formData.currency)}</p>
                       </div>
                     </div>
                   )}
@@ -932,7 +950,7 @@ export default function InvoicesContent() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Client <span className="text-red-500">*</span>
+                    {t('Client')} <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={formData.client_id}
@@ -940,31 +958,31 @@ export default function InvoicesContent() {
                     required
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                   >
-                    <option value="">Select Client</option>
+                    <option value="">{t('Select Client')}</option>
                     {clients.map(client => (
                       <option key={client.id} value={client.id}>
-                        {client.name} {client.email ? `(${client.email})` : ''}
+                        {client.name === UNKNOWN_CLIENT ? t(UNKNOWN_CLIENT) : client.name} {client.email ? `(${client.email})` : ''}
                       </option>
                     ))}
                   </select>
                   {clients.length === 0 && (
-                    <p className="mt-1 text-xs text-amber-600">No clients found. Add clients first.</p>
+                    <p className="mt-1 text-xs text-amber-600">{t('No clients found. Add clients first.')}</p>
                   )}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Link to Itinerary {formData.invoice_type !== 'standard' && <span className="text-amber-600">(Recommended)</span>}
+                    {t('Link to Itinerary')} {formData.invoice_type !== 'standard' && <span className="text-amber-600">{t('(Recommended)')}</span>}
                   </label>
                   <select
                     value={formData.itinerary_id}
                     onChange={(e) => handleItineraryChange(e.target.value)}
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm bg-white"
                   >
-                    <option value="">No Itinerary</option>
+                    <option value="">{t('No Itinerary')}</option>
                     {itineraries.map(it => (
                       <option key={it.id} value={it.id}>
-                        {it.itinerary_code} - {it.client_name} ({currencySymbol(it.currency || 'EUR')}{it.total_cost})
+                        {it.itinerary_code} - {it.client_name} ({language === 'en' ? `${currencySymbol(it.currency || 'EUR')}${it.total_cost}` : money(it.total_cost, it.currency || 'EUR')})
                       </option>
                     ))}
                   </select>
@@ -974,7 +992,7 @@ export default function InvoicesContent() {
               {/* Dates */}
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Currency</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Currency')}</label>
                   <select
                     value={formData.currency}
                     onChange={(e) => setFormData(prev => ({ ...prev, currency: e.target.value }))}
@@ -985,7 +1003,7 @@ export default function InvoicesContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Issue Date</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Issue Date')}</label>
                   <input
                     type="date"
                     value={formData.issue_date}
@@ -994,7 +1012,7 @@ export default function InvoicesContent() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Due Date</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Due Date')}</label>
                   <input
                     type="date"
                     value={formData.due_date}
@@ -1007,14 +1025,14 @@ export default function InvoicesContent() {
               {/* Line Items */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-gray-700">Line Items</label>
+                  <label className="text-sm font-medium text-gray-700">{t('Line Items')}</label>
                   <button
                     type="button"
                     onClick={addLineItem}
                     className="text-sm text-primary-500 hover:text-primary-700 font-medium flex items-center gap-1"
                   >
                     <Plus className="h-4 w-4" />
-                    Add Item
+                    {t('Add Item')}
                   </button>
                 </div>
                 
@@ -1023,10 +1041,10 @@ export default function InvoicesContent() {
                     <table className="w-full">
                       <thead className="bg-gray-50">
                         <tr>
-                          <th className="text-left text-xs font-semibold text-gray-600 px-4 py-3">Description</th>
-                          <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3 w-20">Qty</th>
-                          <th className="text-right text-xs font-semibold text-gray-600 px-4 py-3 w-32">Unit Price</th>
-                          <th className="text-right text-xs font-semibold text-gray-600 px-4 py-3 w-28">Amount</th>
+                          <th className="text-left text-xs font-semibold text-gray-600 px-4 py-3">{t('Description')}</th>
+                          <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3 w-20">{t('Qty')}</th>
+                          <th className="text-right text-xs font-semibold text-gray-600 px-4 py-3 w-32">{t('Unit Price')}</th>
+                          <th className="text-right text-xs font-semibold text-gray-600 px-4 py-3 w-28">{t('Amount')}</th>
                           <th className="w-12"></th>
                         </tr>
                       </thead>
@@ -1038,7 +1056,7 @@ export default function InvoicesContent() {
                                 type="text"
                                 value={item.description}
                                 onChange={(e) => updateLineItem(index, 'description', e.target.value)}
-                                placeholder="Item description"
+                                placeholder={t('Item description')}
                                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
                               />
                             </td>
@@ -1065,7 +1083,7 @@ export default function InvoicesContent() {
                               />
                             </td>
                             <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900">
-                              {formatMoney(item.amount, formData.currency)}
+                              {money(item.amount, formData.currency)}
                             </td>
                             <td className="px-3 py-3">
                               {formData.line_items.length > 1 && (
@@ -1090,13 +1108,13 @@ export default function InvoicesContent() {
               <div className="flex justify-end">
                 <div className="w-72 bg-gray-50 rounded-lg p-4 space-y-3">
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Subtotal</span>
-                    <span className="font-medium text-gray-900">{formatMoney(formData.subtotal, formData.currency)}</span>
+                    <span className="text-gray-600">{t('Subtotal')}</span>
+                    <span className="font-medium text-gray-900">{money(formData.subtotal, formData.currency)}</span>
                   </div>
                   {/* A deposit or final invoice is a share of the trip with no tax or discount of its own (lib/invoices/invoice-money). */}
                   {formData.invoice_type === 'standard' && (<>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Tax Rate (%)</span>
+                    <span className="text-gray-600">{t('Tax Rate (%)')}</span>
                     <input
                       type="number"
                       value={formData.tax_rate}
@@ -1107,15 +1125,15 @@ export default function InvoicesContent() {
                     />
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Tax Amount</span>
-                    <span className="text-gray-900">{formatMoney(formData.tax_amount, formData.currency)}</span>
+                    <span className="text-gray-600">{t('Tax Amount')}</span>
+                    <span className="text-gray-900">{money(formData.tax_amount, formData.currency)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-gray-600">Discount</span>
+                    <span className="text-gray-600">{t('Discount')}</span>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
-                        aria-label="Discount"
+                        aria-label={t('Discount')}
                         value={discountPercent ?? formData.discount_amount}
                         onChange={(e) => updateDiscount(parseFloat(e.target.value) || 0)}
                         step={discountPercent !== null ? '0.1' : '0.01'}
@@ -1124,7 +1142,7 @@ export default function InvoicesContent() {
                         className="w-20 px-2 py-2 text-sm text-right border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
                       />
                       <select
-                        aria-label="Discount as"
+                        aria-label={t('Discount as')}
                         value={discountPercent !== null ? 'percent' : 'amount'}
                         onChange={(e) => switchDiscountUnit(e.target.value as 'amount' | 'percent')}
                         className="px-1 py-2 text-sm border border-gray-300 rounded-lg bg-white"
@@ -1136,14 +1154,14 @@ export default function InvoicesContent() {
                   </div>
                   {discountPercent !== null && formData.discount_amount > 0 && (
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Discount amount</span>
-                      <span className="text-green-600">−{formatMoney(formData.discount_amount, formData.currency)}</span>
+                      <span className="text-gray-600">{t('Discount amount')}</span>
+                      <span className="text-green-600">−{money(formData.discount_amount, formData.currency)}</span>
                     </div>
                   )}
                   </>)}
                   <div className="flex justify-between pt-3 border-t border-gray-200">
-                    <span className="font-semibold text-gray-900">Total</span>
-                    <span className="font-bold text-xl text-gray-900">{formatMoney(formData.total_amount, formData.currency)}</span>
+                    <span className="font-semibold text-gray-900">{t('Total')}</span>
+                    <span className="font-bold text-xl text-gray-900">{money(formData.total_amount, formData.currency)}</span>
                   </div>
                 </div>
               </div>
@@ -1151,7 +1169,7 @@ export default function InvoicesContent() {
               {/* Notes & Terms */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Payment Terms</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Payment Terms')}</label>
                   <input
                     type="text"
                     value={formData.payment_terms}
@@ -1160,12 +1178,12 @@ export default function InvoicesContent() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Notes')}</label>
                   <input
                     type="text"
                     value={formData.notes}
                     onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
-                    placeholder="Additional notes..."
+                    placeholder={t('Additional notes...')}
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
                   />
                 </div>
@@ -1178,14 +1196,14 @@ export default function InvoicesContent() {
                   onClick={() => setIsModalOpen(false)}
                   className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2.5 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 shadow-sm"
                 >
-                  {saving ? 'Creating...' : `Create ${TYPE_CONFIG[formData.invoice_type].label} Invoice`}
+                  {saving ? t('Creating...') : t(CREATE_LABEL[formData.invoice_type])}
                 </button>
               </div>
             </form>

@@ -10,6 +10,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import { MARKUP_MAX, MARKUP_TYPES, MARKUP_TYPE_LABELS, inheritedMarkup, withMarkupType, type MarkupByType } from '@/lib/pricing/markup'
 
@@ -22,12 +23,13 @@ export function MarkupTypeInputs({ value, general, onChange, disabled = false }:
   onChange: (value: MarkupByType | null) => void
   disabled?: boolean
 }) {
+  const { t } = useI18n()
   const id = useId()
   return (
     <div className="space-y-1.5">
       {MARKUP_TYPES.map(type => (
         <div key={type} className="flex items-center justify-between gap-3">
-          <label htmlFor={`${id}-${type}`} className="text-sm text-gray-700">{MARKUP_TYPE_LABELS[type]}</label>
+          <label htmlFor={`${id}-${type}`} className="text-sm text-gray-700">{t(MARKUP_TYPE_LABELS[type])}</label>
           <span className="relative shrink-0">
             <input
               id={`${id}-${type}`}
@@ -63,6 +65,7 @@ export function MarkupControl({ general, byType, overall, max = 100, onChange, i
   inputStyle?: React.CSSProperties
   align?: 'left' | 'right'
 }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -87,10 +90,10 @@ export function MarkupControl({ general, byType, overall, max = 100, onChange, i
       {byType ? (
         <button
           {...toggle}
-          title="This quote has its own markup for some types of service"
+          title={t('This quote has its own markup for some types of service')}
           className="h-8 px-2.5 flex items-center gap-1 text-sm font-bold text-gray-900 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 whitespace-nowrap"
         >
-          {overall === null ? 'By type' : `${overall}% overall`}
+          {overall === null ? t('By type') : t('{percent}% overall', { percent: overall })}
           <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       ) : (
@@ -100,14 +103,14 @@ export function MarkupControl({ general, byType, overall, max = 100, onChange, i
             step="any"
             min={0}
             max={max}
-            aria-label="Markup %"
+            aria-label={t('Markup %')}
             value={general ?? ''}
             onChange={e => setGeneral(e.target.value)}
             style={inputStyle}
             className={inputClassName}
           />
           <button {...toggle} className="h-8 px-1.5 flex items-center gap-0.5 text-xs font-medium text-gray-600 rounded-lg hover:bg-gray-100 whitespace-nowrap">
-            By type
+            {t('By type')}
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
         </>
@@ -116,14 +119,14 @@ export function MarkupControl({ general, byType, overall, max = 100, onChange, i
       {open && (
         <div
           role="dialog"
-          aria-label="Markup by type of service"
+          aria-label={t('Markup by type of service')}
           // On a phone it sits at the bottom of the screen: the box can be anywhere across it.
           className={`fixed inset-x-4 bottom-4 sm:absolute sm:bottom-auto sm:top-full z-50 sm:mt-2 sm:w-80 max-h-[75vh] overflow-y-auto p-4 bg-white border border-gray-200 rounded-lg shadow-lg ${align === 'right' ? 'sm:left-auto sm:right-0' : 'sm:left-0 sm:right-auto'}`}
         >
-          <p className="text-sm font-semibold text-gray-900">Markup for this quote</p>
-          <p className="mt-0.5 mb-3 text-xs text-gray-500">An empty box uses the general markup.</p>
+          <p className="text-sm font-semibold text-gray-900">{t('Markup for this quote')}</p>
+          <p className="mt-0.5 mb-3 text-xs text-gray-500">{t('An empty box uses the general markup.')}</p>
           <div className="flex items-center justify-between gap-3 pb-2.5 mb-2.5 border-b border-gray-100">
-            <label htmlFor={`${id}-general`} className="text-sm font-medium text-gray-900">General markup</label>
+            <label htmlFor={`${id}-general`} className="text-sm font-medium text-gray-900">{t('General markup')}</label>
             <span className="relative shrink-0">
               <input
                 id={`${id}-general`}
@@ -147,10 +150,10 @@ export function MarkupControl({ general, byType, overall, max = 100, onChange, i
               onClick={() => onChange({ general, byType: null })}
               className="text-xs font-medium text-gray-600 underline disabled:opacity-40 disabled:no-underline"
             >
-              Use one markup for everything
+              {t('Use one markup for everything')}
             </button>
             <button type="button" onClick={() => setOpen(false)} className="h-8 px-3 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
-              Done
+              {t('Done')}
             </button>
           </div>
         </div>

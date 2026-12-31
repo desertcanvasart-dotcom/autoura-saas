@@ -2,12 +2,13 @@
 // A sales case as its card
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { latenessOf, type Lateness, type WorkingHours } from './working-hours'
 import { sentQuotes, stageOf, valueOf, waitingSince, type CaseFacts, type Stage } from './stage'
 
 export const SALES_SOURCES = ['website', 'whatsapp', 'email', 'concierge', 'direct'] as const
 export const SOURCE_LABEL: Record<string, string> = {
-  website: 'Website', whatsapp: 'WhatsApp', email: 'Email', concierge: 'AI Concierge', direct: 'Added by staff',
+  website: msg('Website'), whatsapp: msg('WhatsApp'), email: msg('Email'), concierge: msg('AI Concierge'), direct: msg('Added by staff'),
 }
 
 export interface SalesCard {

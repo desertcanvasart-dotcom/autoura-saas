@@ -9,9 +9,11 @@
 //
 // Shared by the routes, the editor and the tests.
 
+import { msg } from '@/lib/i18n/core'
 import type { QuoteStart, QuoteStartDay } from '@/lib/publish/quote-from-enquiry'
 import { cleanChildAges, type ChildAge } from '@/lib/pricing/child-price'
 
+// Said in words in readPatch: change both.
 export const MAX_PLAN_DAYS = 60
 export const MAX_SIGHTS = 30
 const TEXT_MAX = 4000
@@ -172,19 +174,19 @@ export function readPatch(body: unknown): { patch: PlanPatch; error: string | nu
   const patch: PlanPatch = {}
   if ('name' in b) patch.name = str(b.name, SHORT_MAX)
   if ('client_id' in b) {
-    if (b.client_id !== null && !(typeof b.client_id === 'string' && UUID.test(b.client_id))) return { patch, error: 'That client is not known.' }
+    if (b.client_id !== null && !(typeof b.client_id === 'string' && UUID.test(b.client_id))) return { patch, error: msg('That client is not known.') }
     patch.client_id = (b.client_id as string | null) ?? null
   }
   if ('client_name' in b) patch.client_name = str(b.client_name, SHORT_MAX) || null
   if ('start_date' in b) {
     if (b.start_date !== null && b.start_date !== '' && !(typeof b.start_date === 'string' && ISO_DATE.test(b.start_date) && !Number.isNaN(Date.parse(b.start_date)))) {
-      return { patch, error: 'The arrival date is not a date.' }
+      return { patch, error: msg('The arrival date is not a date.') }
     }
     patch.start_date = (b.start_date as string | null) || null
   }
   if ('adults' in b) {
     const n = b.adults === null || b.adults === '' ? null : Number(b.adults)
-    if (n !== null && (!Number.isInteger(n) || n < 0 || n > 500)) return { patch, error: 'The number of adults is not a whole number.' }
+    if (n !== null && (!Number.isInteger(n) || n < 0 || n > 500)) return { patch, error: msg('The number of adults is not a whole number.') }
     patch.adults = n
   }
   if ('child_ages' in b) {
@@ -194,22 +196,22 @@ export function readPatch(body: unknown): { patch: PlanPatch; error: string | nu
   }
   if ('hotel_level' in b) patch.hotel_level = str(b.hotel_level, 60) || null
   if ('days' in b) {
-    if (!Array.isArray(b.days)) return { patch, error: 'The days are missing.' }
-    if (b.days.length > MAX_PLAN_DAYS) return { patch, error: `A plan can have up to ${MAX_PLAN_DAYS} days.` }
+    if (!Array.isArray(b.days)) return { patch, error: msg('The days are missing.') }
+    if (b.days.length > MAX_PLAN_DAYS) return { patch, error: msg('A plan can have up to 60 days.') }
     patch.days = cleanDays(b.days)
   }
   if ('option_label' in b) patch.option_label = str(b.option_label, LABEL_MAX) || null
   if ('options' in b) {
-    if (!Array.isArray(b.options)) return { patch, error: 'The options are missing.' }
-    if (b.options.length > MAX_OPTIONS - 1) return { patch, error: `A plan can have up to ${MAX_OPTIONS} options.` }
+    if (!Array.isArray(b.options)) return { patch, error: msg('The options are missing.') }
+    if (b.options.length > MAX_OPTIONS - 1) return { patch, error: msg('A plan can have up to 3 options.') }
     if (b.options.some(o => Array.isArray((o as { days?: unknown })?.days) && (o as { days: unknown[] }).days.length > MAX_PLAN_DAYS)) {
-      return { patch, error: `An option can have up to ${MAX_PLAN_DAYS} days.` }
+      return { patch, error: msg('An option can have up to 60 days.') }
     }
     patch.options = cleanOptions(b.options)
   }
   if ('chosen_option' in b) {
     const c = b.chosen_option === null || b.chosen_option === '' ? null : Number(b.chosen_option)
-    if (c !== null && (!Number.isInteger(c) || c < 0 || c >= MAX_OPTIONS)) return { patch, error: 'That option is not in the plan.' }
+    if (c !== null && (!Number.isInteger(c) || c < 0 || c >= MAX_OPTIONS)) return { patch, error: msg('That option is not in the plan.') }
     patch.chosen_option = c
   }
   if ('notes' in b) patch.notes = str(b.notes, TEXT_MAX) || null
@@ -398,13 +400,13 @@ export function savedPlanScore(saved: PlanDay[], wanted: { cities: string[]; day
   return Math.round((cityScore * 0.7 + lengthScore * 0.3) * 100) / 100
 }
 
-/** Search the saved plans: every word in the name, the cities or "5 days". */
+/** Search the saved plans: every word in the name, the cities or "5 days" ("5 días"). */
 export function planMatches(p: { name: string; days: unknown }, query: string): boolean {
   const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const words = fold(query).split(/\s+/).filter(Boolean)
   if (!words.length) return true
   const days = cleanDays(p.days)
-  const hay = fold(`${p.name} ${planCities(days).join(' ')} ${days.length} days ${days.map(d => d.title).join(' ')}`)
+  const hay = fold(`${p.name} ${planCities(days).join(' ')} ${days.length} days ${days.length} dias ${days.map(d => d.title).join(' ')}`)
   return words.every(w => hay.includes(w))
 }
 

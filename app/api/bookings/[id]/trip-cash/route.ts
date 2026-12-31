@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -20,7 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const db = adminDb()
   try {
     const booking = await bookingOf(db, auth.tenant_id, id)
-    if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+    if (!booking) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     const [floats, spends, tenant, ctx, links] = await Promise.all([
       db.from('trip_cash_floats').select(FLOAT_COLS).eq('booking_id', id).eq('tenant_id', auth.tenant_id).order('created_at'),
       db.from('trip_cash_spends').select(SPEND_COLS).eq('booking_id', id).eq('tenant_id', auth.tenant_id).order('spent_on').order('created_at'),
@@ -49,7 +50,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     })
   } catch (e) {
     console.error('trip cash GET:', e)
-    return NextResponse.json({ success: false, error: 'The trip cash could not be read.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The trip cash could not be read.') }, { status: 500 })
   }
 }
 
@@ -65,12 +66,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const currency = typeof body?.currency === 'string' ? body.currency.toUpperCase() : ''
   const planned = Number(body?.planned ?? 0)
   if (!isHolderRole(role) || !name || !(CASH_CURRENCIES as readonly string[]).includes(currency) || !Number.isFinite(planned) || planned < 0 || planned > 1e8) {
-    return NextResponse.json({ success: false, error: 'Choose who, the currency and an amount.' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Choose who, the currency and an amount.') }, { status: 400 })
   }
   const db = adminDb()
   try {
     const booking = await bookingOf(db, auth.tenant_id, id)
-    if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+    if (!booking) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     let phone = typeof body?.holder_phone === 'string' ? body.holder_phone.trim().slice(0, 40) || null : null
     if (!phone) {
       // None typed: their other cash on this booking, else their record on the trip.
@@ -91,6 +92,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data })
   } catch (e) {
     console.error('trip cash POST:', e)
-    return NextResponse.json({ success: false, error: 'The cash could not be saved.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The cash could not be saved.') }, { status: 500 })
   }
 }

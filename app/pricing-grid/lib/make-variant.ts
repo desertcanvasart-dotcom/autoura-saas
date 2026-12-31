@@ -7,8 +7,9 @@
 //
 // Pure: the Quote Builder, the save route and the tests share it.
 
+import { ENGLISH, type TripWords, type Words } from '@/lib/i18n/core'
 import type { NightProperty } from '@/lib/pricing/night-text'
-import { dayText, hotelLevel, type LevelChoice, type VariantChoices } from '@/lib/quotes/variant-choices'
+import { dayText, hotelLevel, inside, type LevelChoice, type VariantChoices } from '@/lib/quotes/variant-choices'
 import type { GridDay, RateOption, SelectedItem } from '../types'
 import { dayList } from './grid-completeness'
 import { coverNewShips } from './ship-covers'
@@ -101,21 +102,22 @@ export interface NotAsNamed { what: 'guide' | 'hotels' | 'ship'; days: number[];
 
 /** Where the version is not what its name says: staff agree to each before it
  *  is first saved. */
-export function notAsNamed(c: VariantChoices): NotAsNamed[] {
+export function notAsNamed(c: VariantChoices, words: Words = ENGLISH): NotAsNamed[] {
+  const { t } = words
   const level = (what: 'hotels' | 'ship', l: { name: string; except: number[] } | null | undefined) =>
-    (l?.except.length ? [{ what, days: l.except, text: `${dayList(l.except)}: the ${what === 'ship' ? 'ship' : 'hotel'} is not ${l.name}.` }] : [])
+    (l?.except.length ? [{ what, days: l.except, text: `${dayList(l.except, words)}: ${what === 'ship' ? t('the ship is not {level}.', { level: inside(t, l.name) }) : t('the hotel is not {level}.', { level: inside(t, l.name) })}` }] : [])
   return [
     ...level('hotels', hotelLevel(c)),
     ...level('ship', c.ship),
-    ...(c.guide?.except.length ? [{ what: 'guide' as const, days: c.guide.except, text: `${dayList(c.guide.except)}: the guide does not speak ${c.guide.language}.` }] : []),
+    ...(c.guide?.except.length ? [{ what: 'guide' as const, days: c.guide.except, text: `${dayList(c.guide.except, words)}: ${t('the guide does not speak {language}.', { language: inside(t, c.guide.language) })}` }] : []),
   ]
 }
 
 /** A level the version is named after and not one night has: there is nothing to sell under that name. */
-export function levelMissing(c: VariantChoices, days: readonly GridDay[]): string | null {
+export function levelMissing(c: VariantChoices, days: readonly GridDay[], { t }: Words = ENGLISH): string | null {
   const none = (slotId: NightSlot, l: { except: number[] } | null | undefined) => !!l && l.except.length >= nightsOf(days, slotId).length
-  if (none('accommodation', hotelLevel(c))) return `No night is at a ${hotelLevel(c)!.name} hotel yet. Choose one, then save.`
-  if (none('cruise', c.ship)) return `No night is on a ${c.ship!.name} ship yet. Choose one, then save.`
+  if (none('accommodation', hotelLevel(c))) return t('No night is at a {level} hotel yet. Choose one, then save.', { level: inside(t, hotelLevel(c)!.name) })
+  if (none('cruise', c.ship)) return t('No night is on a {level} ship yet. Choose one, then save.', { level: inside(t, c.ship!.name) })
   return null
 }
 
@@ -141,21 +143,23 @@ export type MadeVariant =
  * Another start date changes no line here: the Quote Builder opens on that
  * date, with every line at its rates (`days` should be priced for it).
  */
-export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRates & { properties: readonly NightProperty[]; levels: readonly Level[] }, mainStart: string | null = null): MadeVariant {
-  if (!ask.hotels && !ask.level && !ask.guide && !ask.restaurants && !ask.start) return { ok: false, error: 'Nothing was chosen to be different.' }
+export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRates & { properties: readonly NightProperty[]; levels: readonly Level[] }, mainStart: string | null = null, words: TripWords = ENGLISH): MadeVariant {
+  const { t } = words
+  const day = words.day ?? dayText
+  if (!ask.hotels && !ask.level && !ask.guide && !ask.restaurants && !ask.start) return { ok: false, error: t('Nothing was chosen to be different.') }
   let days = main
   const choices: VariantChoices = {}
   const notes: string[] = []
 
   if (ask.start) {
-    if (ask.start === mainStart) return { ok: false, error: `It already starts on ${dayText(ask.start)}.` }
+    if (ask.start === mainStart) return { ok: false, error: t('It already starts on {date}.', { date: day(ask.start) }) }
     choices.dates = { start: ask.start, main: mainStart }
-    notes.push(`The trip starts on ${dayText(ask.start)}: every line is at that date's rates. Check the hotels and the ship have a price on these dates.`)
+    notes.push(t('The trip starts on {date}: every line is at that date\'s rates. Check the hotels and the ship have a price on these dates.', { date: day(ask.start) }))
   }
 
   if (ask.hotels) {
-    const without = removeHotels(days, rates.properties)
-    if (without.nights === 0) return { ok: false, error: 'It has no hotel nights in its price, so there is nothing to take out.' }
+    const without = removeHotels(days, rates.properties, words)
+    if (without.nights === 0) return { ok: false, error: t('It has no hotel nights in its price, so there is nothing to take out.') }
     days = without.days
     choices.hotels = 'without'
     notes.push(...without.notes)
@@ -163,22 +167,21 @@ export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRate
 
   if (ask.level && !ask.hotels) {
     const level = rates.levels.find(l => l.key === ask.level)
-    if (!level) return { ok: false, error: 'That hotel level is no longer in your settings.' }
+    if (!level) return { ok: false, error: t('That hotel level is no longer in your settings.') }
     const move = (slotId: NightSlot, options: RateOption[]): { error: string } | { choice: LevelChoice } => {
-      const what = slotId === 'cruise' ? 'ship' : 'hotel'
       const nights = nightsOf(days, slotId).length
-      if (nights === 0) return { error: `It has no ${what} nights in its price, so the level cannot change.` }
-      if (daysNotAtLevel(days, slotId, options, level.key).length === 0) return { error: `Its ${what === 'ship' ? 'ship is' : 'hotels are'} already ${level.label}.` }
+      if (nights === 0) return { error: slotId === 'cruise' ? t('It has no ship nights in its price, so the level cannot change.') : t('It has no hotel nights in its price, so the level cannot change.') }
+      if (daysNotAtLevel(days, slotId, options, level.key).length === 0) return { error: slotId === 'cruise' ? t('Its ship is already {level}.', { level: inside(t, level.label) }) : t('Its hotels are already {level}.', { level: inside(t, level.label) }) }
       const usual = usualLevel(days, slotId, options)
-      const moved = changeLevel(days, slotId, level, options, rates.properties, rates.startDate)
+      const moved = changeLevel(days, slotId, level, options, rates.properties, rates.startDate, words)
       const except = daysNotAtLevel(moved.days, slotId, options, level.key)
       // Some nights may be at the level already; with none, and none to choose, there is no such version.
       if (except.length === nights && moved.toChoose.length === 0) {
-        return { error: slotId === 'cruise' ? `No ${level.label} ship in your rates has a price for the same sailing on these dates.` : `No ${level.label} hotel in your rates has a price for the cities and dates of this trip.` }
+        return { error: slotId === 'cruise' ? t('No {level} ship in your rates has a price for the same sailing on these dates.', { level: inside(t, level.label) }) : t('No {level} hotel in your rates has a price for the cities and dates of this trip.', { level: inside(t, level.label) }) }
       }
       // A new ship that includes the visits takes them off its days.
       const covered = slotId === 'cruise'
-        ? coverNewShips(days, moved.days, { cruise: options, route: rates.route }, { guideThroughout: rates.guideThroughout })
+        ? coverNewShips(days, moved.days, { cruise: options, route: rates.route }, { guideThroughout: rates.guideThroughout }, words)
         : { days: moved.days, notes: [] }
       days = covered.days
       notes.push(...moved.notes, ...covered.notes)
@@ -192,38 +195,38 @@ export function makeVariant(main: GridDay[], ask: VariantAsk, rates: VariantRate
     // One of the two is enough: a cruise has no hotels, a land trip no ship.
     if (!choices.hotels && !choices.ship) return { ok: false, error: errors.join(' ') }
     notes.push(...errors)
-    if (!ask.ship && nightsOf(days, 'cruise').length) notes.push('The ship is the same.')
+    if (!ask.ship && nightsOf(days, 'cruise').length) notes.push(t('The ship is the same.'))
   }
 
   if (ask.guide) {
     const wanted = ask.guide.toLowerCase()
     const language = guideLanguages(rates.guides).find(l => l.toLowerCase() === wanted)
-    if (!language) return { ok: false, error: `There is no ${ask.guide} guide in your rates.` }
+    if (!language) return { ok: false, error: t('There is no {language} guide in your rates.', { language: inside(t, ask.guide) }) }
     const before = daysNotInLanguage(days, rates.guides, language)
     const guided = days.some(d => d.slots.some(s => s.slotId === 'guide' && (s.selectedItems.length > 0 || s.customAmount > 0)))
-    if (!guided) return { ok: false, error: 'It has no guide in its price, so the language cannot change.' }
-    if (before.length === 0) return { ok: false, error: `Its guides already speak ${language}.` }
+    if (!guided) return { ok: false, error: t('It has no guide in its price, so the language cannot change.') }
+    if (before.length === 0) return { ok: false, error: t('Its guides already speak {language}.', { language: inside(t, language) }) }
     const mainLanguage = majorityGuideLanguage(days, rates.guides)
     const aligned = alignGuideLanguage(days, rates.guides, language)
-    if (aligned.changed.length === 0) return { ok: false, error: `No ${language} guide in your rates works in the cities of this trip.` }
+    if (aligned.changed.length === 0) return { ok: false, error: t('No {language} guide in your rates works in the cities of this trip.', { language: inside(t, language) }) }
     days = aligned.days
     const except = daysNotInLanguage(days, rates.guides, language)
     choices.guide = { language, main: mainLanguage && mainLanguage !== language ? mainLanguage : null, except }
-    notes.push(`${dayList(aligned.changed)}: the guide is now ${language}.`)
+    notes.push(`${dayList(aligned.changed, words)}: ${t('the guide is now {language}.', { language: inside(t, language) })}`)
     if (except.length) {
-      notes.push(`${dayList(except)}: no ${language} guide found, so the guide is the same as in the main quote. Choose another, or keep it when you save: the customer is told.`)
+      notes.push(`${dayList(except, words)}: ${t('no {language} guide found, so the guide is the same as in the main quote. Choose another, or keep it when you save: the customer is told.', { language: inside(t, language) })}`)
     }
   }
 
   if (ask.restaurants) {
     const without = removeRestaurants(days)
-    if (without.taken.length === 0) return { ok: false, error: 'It has no restaurant in its price, so there is nothing to take out.' }
+    if (without.taken.length === 0) return { ok: false, error: t('It has no restaurant in its price, so there is nothing to take out.') }
     days = without.days
     choices.restaurants = { except: [] }
-    notes.push(`${dayList(without.taken)}: lunches and dinners taken out. Breakfast and meals on board stay.`)
-    if (without.mentioned.length) notes.push(`${dayList(without.mentioned)}: the text mentions a meal. Read it again, as that meal is no longer in the price.`)
+    notes.push(`${dayList(without.taken, words)}: ${t('lunches and dinners taken out. Breakfast and meals on board stay.')}`)
+    if (without.mentioned.length) notes.push(`${dayList(without.mentioned, words)}: ${t('the text mentions a meal. Read it again, as that meal is no longer in the price.')}`)
   }
 
-  if (!ask.hotels) notes.push('Everything else is as in the main quote.')
+  if (!ask.hotels) notes.push(t('Everything else is as in the main quote.'))
   return { ok: true, days, choices, notes }
 }

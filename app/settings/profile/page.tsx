@@ -1,5 +1,6 @@
 'use client'
 import YourDataCard from '@/components/account/YourDataCard'
+import LanguageSetting from '@/components/i18n/LanguageSetting'
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
@@ -286,7 +287,8 @@ export default function ProfilePage() {
       {/* Main Content */}
       <div>
         <div className="space-y-4">
-          
+          <LanguageSetting />
+
           {/* PROFILE CARD */}
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
             {/* Avatar Section */}

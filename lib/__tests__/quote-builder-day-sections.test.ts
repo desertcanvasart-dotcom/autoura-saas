@@ -12,8 +12,8 @@ describe('the two sections of a day', () => {
     expect([...GROUP_SLOTS, ...PP_SLOTS].map(s => s.slotId).sort()).toEqual(SLOT_DEFINITIONS.map(s => s.slotId).sort())
   })
   it('each shows its own services with its own total', () => {
-    expect(day).toMatch(/section\('group', 'Shared by the group',.*calc\.groupTotal.*GROUP_SLOTS\)/)
-    expect(day).toMatch(/section\('per-person', party \? 'For each adult' : 'For each person',.*calc\.perPersonTotal.*PP_SLOTS\)/)
+    expect(day).toMatch(/section\('group', t\('Shared by the group'\),.*calc\.groupTotal.*GROUP_SLOTS\)/)
+    expect(day).toMatch(/section\('per-person', party \? t\('For each adult'\) : t\('For each person'\),.*calc\.perPersonTotal.*PP_SLOTS\)/)
   })
   it('they do not share a colour', () => {
     const [group, person] = [...day.matchAll(/\{ bar: '([^']+)', column: '([^']+)' \}/g)]

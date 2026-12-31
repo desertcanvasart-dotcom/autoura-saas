@@ -68,7 +68,7 @@ describe('where the agency sees it', () => {
     expect(readFileSync(join(process.cwd(), 'lib/bulk-rate-service.ts'), 'utf8')).toContain("col('guide_mode', 'Guide Mode', 'text', false)")
     const calc = readFileSync(join(process.cwd(), 'app/b2b/calculator/[id]/page.tsx'), 'utf8')
     expect(calc).toContain("useVocabulary('guide_mode')")
-    expect(calc).toContain("{guideModeLabel('throughout') || 'Throughout'} (+1)")
+    expect(calc).toContain("{t(guideModeLabel('throughout') || 'Throughout')} (+1)")
   })
 })
 

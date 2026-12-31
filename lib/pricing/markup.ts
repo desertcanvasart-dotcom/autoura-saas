@@ -17,20 +17,22 @@
 //
 // Pure: the Quote Builder, its save and the tests share it.
 
+import { msg } from '@/lib/i18n/core'
+
 export const MARKUP_TYPES = ['stay', 'cruise', 'transport', 'guide', 'tickets', 'activities', 'meals', 'flights', 'other'] as const
 export type MarkupType = (typeof MARKUP_TYPES)[number]
 
 /** The types in the operator's words (Settings, the Quote Builder, the tour calculator). */
 export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
-  stay: 'Hotels',
-  cruise: 'Nile cruises',
-  transport: 'Cars and trains',
-  guide: 'Guides',
-  tickets: 'Entrance tickets',
-  activities: 'Activities and boat rides',
-  meals: 'Meals',
-  flights: 'Flights',
-  other: 'Everything else',
+  stay: msg('Hotels'),
+  cruise: msg('Nile cruises'),
+  transport: msg('Cars and trains'),
+  guide: msg('Guides'),
+  tickets: msg('Entrance tickets'),
+  activities: msg('Activities and boat rides'),
+  meals: msg('Meals'),
+  flights: msg('Flights'),
+  other: msg('Everything else'),
 }
 
 /** Percentages on cost, for the types that have their own. 0 is a real one. */

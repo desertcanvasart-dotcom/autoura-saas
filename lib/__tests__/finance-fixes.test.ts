@@ -92,7 +92,7 @@ describe('who reaches the finance routes', () => {
 
 describe('invoices, payments and receivables', () => {
   it('part-paid invoices have a label, and the detail page cannot crash on a linked status', () => {
-    expect(src('app/invoices/invoices-content.tsx')).toMatch(/partially_paid: \{ label: 'Part paid'/)
+    expect(src('app/invoices/invoices-content.tsx')).toMatch(/partially_paid: \{ label: msg\('Part paid'\)/)
     expect(src('app/invoices/[id]/page.tsx')).toMatch(/\?\? STATUS_CONFIG\.draft\)\.label/)
   })
 

@@ -9,6 +9,7 @@
 // RLS scopes the tables to the caller's tenant; the tenant is never taken
 // from the request.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { pageReader } from '@/lib/viewer-reads'
@@ -28,7 +29,7 @@ export async function GET() {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     // Names only: the fees and packages behind them are closed to viewers.
     const reader = pageReader(auth)
@@ -63,7 +64,7 @@ export async function GET() {
     return NextResponse.json({ success: true, data: { blocks, canWrite: BLOCK_WRITE_ROLES.includes(role || '') } })
   } catch (error) {
     console.error('GET day-blocks error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load your day blocks' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load your day blocks') }, { status: 500 })
   }
 }
 
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!BLOCK_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: BLOCK_WRITE_DENIED }, { status: 403 })
 
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
@@ -103,6 +104,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { block: data } }, { status: 201 })
   } catch (error) {
     console.error('POST day-blocks error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to save the day block' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to save the day block') }, { status: 500 })
   }
 }

@@ -10,19 +10,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, ChevronDown, ClipboardCheck } from 'lucide-react'
+import { useBookingWords } from '@/components/booking/useBookingWords'
+import { msg } from '@/lib/i18n/core'
 import { CHECK_FINE, checkText } from '@/lib/trip-check/text'
 import type { TripCheck } from '@/lib/trip-check/rules'
 
 type CardCheck = TripCheck & { key: string; fingerprint: string; aside: { by: string | null; on: string } | null }
 
 /** A needs check is dealt with, not unneeded. */
-const asideWord = (c: CardCheck) => (c.type === 'traveller_needs' ? 'Done' : 'Not needed')
+const asideWord = (c: CardCheck) => (c.type === 'traveller_needs' ? msg('Done') : msg('Not needed'))
 
 export default function TripCheckCard({ bookingId, onOpenTab }: {
   bookingId: string
   /** Open one of the booking's own tabs, on a supplier line when there is one. */
   onOpenTab: (tab: string, line: string | null) => void
 }) {
+  const words = useBookingWords()
+  const { t, tn, day } = words
   const [checks, setChecks] = useState<CardCheck[]>([])
   const [failed, setFailed] = useState<string[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'hidden'>('loading')
@@ -52,7 +56,7 @@ export default function TripCheckCard({ bookingId, onOpenTab }: {
       body: JSON.stringify({ key: c.key, fingerprint: c.fingerprint }),
     }).then(r => r.ok, () => false)
     if (ok) await load()
-    else setNotice('That was not saved. Please try again.')
+    else setNotice(t('That was not saved. Please try again.'))
     setBusy(null)
   }
 
@@ -65,9 +69,9 @@ export default function TripCheckCard({ bookingId, onOpenTab }: {
   const later = checks.filter(c => c.state === 'later')
   const fine = checks.filter(c => c.state === 'ok')
   const rest = [
-    later.length && `${later.length} for later`,
-    fine.length && `${fine.length} fine`,
-    aside.length && `${aside.length} put aside`,
+    later.length && t('{n} for later', { n: later.length }),
+    fine.length && t('{n} fine', { n: fine.length }),
+    aside.length && t('{n} put aside', { n: aside.length }),
   ].filter(Boolean).join(', ')
 
   const open = (c: CardCheck) => {
@@ -79,31 +83,31 @@ export default function TripCheckCard({ bookingId, onOpenTab }: {
   const fixLink = 'shrink-0 text-sm font-medium text-primary-700 hover:underline'
 
   return (
-    <section aria-label="Trip check" className="bg-white rounded-xl border border-gray-200 p-6">
+    <section aria-label={t('Trip check')} className="bg-white rounded-xl border border-gray-200 p-6">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900"><ClipboardCheck className="h-5 w-5 text-gray-400" /> Trip check</h3>
-        {late > 0 && <span className="rounded bg-red-50 border border-red-200 px-2 py-0.5 text-xs font-medium text-red-700">{late} late</span>}
+        <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900"><ClipboardCheck className="h-5 w-5 text-gray-400" /> {t('Trip check')}</h3>
+        {late > 0 && <span className="rounded bg-red-50 border border-red-200 px-2 py-0.5 text-xs font-medium text-red-700">{tn(late, { one: '{count} late', other: '{count} late' })}</span>}
       </div>
 
       {state === 'loading' && <div className="mt-4 h-10 animate-pulse rounded bg-gray-100" />}
-      {state === 'failed' && <p className="mt-3 text-sm text-gray-600">The checks could not run just now. <button type="button" onClick={load} className="font-medium text-primary-700 hover:underline">Try again</button></p>}
+      {state === 'failed' && <p className="mt-3 text-sm text-gray-600">{t('The checks could not run just now.')} <button type="button" onClick={load} className="font-medium text-primary-700 hover:underline">{t('Try again')}</button></p>}
       {notice && <p role="alert" className="mt-3 text-sm text-red-700">{notice}</p>}
-      {failed.length > 0 && <p className="mt-3 text-sm text-amber-800">Not checked, because it could not be read: {failed.join(', ')}.</p>}
+      {failed.length > 0 && <p className="mt-3 text-sm text-amber-800">{t('Not checked, because it could not be read: {names}.', { names: failed.map(f => t(f)).join(', ') })}</p>}
 
       {state === 'ready' && problems.length === 0 && failed.length === 0 && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-gray-700"><CheckCircle2 className="h-4 w-4 text-green-600" /> Nothing to do right now.</p>
+        <p className="mt-3 flex items-center gap-2 text-sm text-gray-700"><CheckCircle2 className="h-4 w-4 text-green-600" /> {t('Nothing to do right now.')}</p>
       )}
       {problems.length > 0 && (
         <ul className="mt-3 divide-y divide-gray-100">
           {problems.map(c => (
             <li key={c.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-              <span className={`w-9 shrink-0 text-xs font-medium ${c.state === 'late' ? 'text-red-700' : 'text-amber-700'}`}>{c.state === 'late' ? 'Late' : 'Due'}</span>
-              <span className="min-w-[12rem] flex-1 text-sm text-gray-900">{checkText(c.type, c.detail)}</span>
+              <span className={`w-9 shrink-0 text-xs font-medium ${c.state === 'late' ? 'text-red-700' : 'text-amber-700'}`}>{c.state === 'late' ? t('Late') : t('Due')}</span>
+              <span className="min-w-[12rem] flex-1 text-sm text-gray-900">{checkText(c.type, c.detail, words, day)}</span>
               <div className="flex w-full items-center gap-4 pl-[3.25rem] sm:w-auto sm:pl-0">
                 {c.href.startsWith(`/bookings/${bookingId}`)
-                  ? <button type="button" onClick={() => open(c)} className={fixLink}>Open</button>
-                  : <Link href={c.href} className={fixLink}>Open</Link>}
-                <button type="button" disabled={busy !== null} onClick={() => mark(c, true)} className="w-20 shrink-0 whitespace-nowrap text-left text-sm text-gray-500 hover:text-gray-900 disabled:opacity-50">{asideWord(c)}</button>
+                  ? <button type="button" onClick={() => open(c)} className={fixLink}>{t('Open')}</button>
+                  : <Link href={c.href} className={fixLink}>{t('Open')}</Link>}
+                <button type="button" disabled={busy !== null} onClick={() => mark(c, true)} className="w-20 shrink-0 whitespace-nowrap text-left text-sm text-gray-500 hover:text-gray-900 disabled:opacity-50">{t(asideWord(c))}</button>
               </div>
             </li>
           ))}
@@ -118,13 +122,13 @@ export default function TripCheckCard({ bookingId, onOpenTab }: {
           <ul className="mt-2 space-y-1.5 text-sm text-gray-600">
             {aside.map(c => (
               <li key={c.key} className="flex flex-wrap items-center gap-x-3">
-                <span>{checkText(c.type, c.detail)}</span>
-                <span className="text-gray-500">{asideWord(c)}{c.aside!.by ? `, says ${c.aside!.by}` : ''}, {c.aside!.on}</span>
-                <button type="button" disabled={busy !== null} onClick={() => mark(c, false)} className="font-medium text-primary-700 hover:underline disabled:opacity-50">Undo</button>
+                <span>{checkText(c.type, c.detail, words, day)}</span>
+                <span className="text-gray-500">{t(asideWord(c))}{c.aside!.by ? `, ${t('says {name}', { name: c.aside!.by })}` : ''}, {day(c.aside!.on)}</span>
+                <button type="button" disabled={busy !== null} onClick={() => mark(c, false)} className="font-medium text-primary-700 hover:underline disabled:opacity-50">{t('Undo')}</button>
               </li>
             ))}
-            {later.map(c => <li key={c.key}>{checkText(c.type, c.detail)}{c.from && <span className="text-gray-500"> · from {c.from}</span>}</li>)}
-            {fine.map(c => <li key={c.key} className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> {CHECK_FINE[c.type]}</li>)}
+            {later.map(c => <li key={c.key}>{checkText(c.type, c.detail, words, day)}{c.from && <span className="text-gray-500"> · {t('from {day}', { day: day(c.from) })}</span>}</li>)}
+            {fine.map(c => <li key={c.key} className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> {t(CHECK_FINE[c.type])}</li>)}
           </ul>
         </details>
       )}

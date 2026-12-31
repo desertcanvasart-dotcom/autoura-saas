@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching invoices:', error)
-      return NextResponse.json({ error: 'Failed to fetch receivables' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch receivables') }, { status: 500 })
     }
 
     const today = new Date()
@@ -209,6 +210,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error in AR GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

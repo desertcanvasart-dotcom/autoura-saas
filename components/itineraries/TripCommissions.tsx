@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Handshake, Loader2 } from 'lucide-react'
-import { formatMoney } from '@/lib/currency-totals'
+import { msg } from '@/lib/i18n/core'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Commission {
   id: string
@@ -31,7 +32,14 @@ const STATUS: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-400 line-through',
 }
 
-const label = (s: string | null) => (s ? s.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()) : '')
+/** The stored categories (lib/commission-generation) and states, in words. */
+const LABELS: Record<string, string> = {
+  hotel: msg('Hotel'), shopping: msg('Shopping'), restaurant: msg('Restaurant'), transport: msg('Transport'), cruise: msg('Cruise'),
+  attraction: msg('Attraction'), optional_tour: msg('Optional tour'), activity: msg('Activity'), show: msg('Show'), spa: msg('Spa'),
+  agent_referral: msg('Agent referral'), partner: msg('Partner'), other: msg('Other'),
+  pending: msg('Pending'), invoiced: msg('Invoiced'), received: msg('Received'), paid: msg('Paid'), disputed: msg('Disputed'), cancelled: msg('Cancelled'),
+}
+const label = (s: string | null) => (s ? LABELS[s] ?? s.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()) : '')
 
 export default function TripCommissions({ itineraryId, currency, refreshSignal = 0, onGenerate, generating }: {
   itineraryId: string
@@ -41,6 +49,7 @@ export default function TripCommissions({ itineraryId, currency, refreshSignal =
   onGenerate: () => void
   generating?: boolean
 }) {
+  const { t, money: screenMoney } = useI18n()
   const [rows, setRows] = useState<Commission[] | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -63,29 +72,29 @@ export default function TripCommissions({ itineraryId, currency, refreshSignal =
   const earned = sum('receivable')
   const owed = sum('payable')
   const otherCurrency = live.some(r => (r.currency ?? currency) !== currency)
-  const money = (n: number, c = currency) => formatMoney(n, c)
+  const money = (n: number, c = currency) => screenMoney(n, c)
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
       <div className="px-4 py-3 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-1.5"><Handshake className="w-4 h-4 text-gray-500" /> Commissions</h3>
+        <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-1.5"><Handshake className="w-4 h-4 text-gray-500" /> {t('Commissions')}</h3>
         <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
           {live.length > 0 && (
             <>
-              <span>Earned <span className="font-semibold text-green-700">{money(earned)}</span></span>
-              <span>Owed <span className="font-semibold text-gray-900">{money(owed)}</span></span>
-              <span>Net <span className="font-semibold text-gray-900">{earned - owed >= 0 ? '+' : ''}{money(earned - owed)}</span></span>
+              <span>{t('Earned')} <span className="font-semibold text-green-700">{money(earned)}</span></span>
+              <span>{t('Owed')} <span className="font-semibold text-gray-900">{money(owed)}</span></span>
+              <span>{t('Net')} <span className="font-semibold text-gray-900">{earned - owed >= 0 ? '+' : ''}{money(earned - owed)}</span></span>
             </>
           )}
-          <button type="button" onClick={onGenerate} disabled={generating} className="text-primary-600 hover:underline disabled:opacity-50 flex items-center gap-1" title="Create the commission records from this trip's services">
-            {generating && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Generate from services
+          <button type="button" onClick={onGenerate} disabled={generating} className="text-primary-600 hover:underline disabled:opacity-50 flex items-center gap-1" title={t("Create the commission records from this trip's services")}>
+            {generating && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {t('Generate from services')}
           </button>
         </div>
       </div>
       <div className="p-4">
-        {rows === null && !failed && <p className="text-xs text-gray-400">Loading…</p>}
-        {failed && <p className="text-xs text-gray-500">Could not load the commissions.</p>}
-        {rows && rows.length === 0 && <p className="text-sm text-gray-500">No commissions on this trip yet.</p>}
+        {rows === null && !failed && <p className="text-xs text-gray-400">{t('Loading…')}</p>}
+        {failed && <p className="text-xs text-gray-500">{t('Could not load the commissions.')}</p>}
+        {rows && rows.length === 0 && <p className="text-sm text-gray-500">{t('No commissions on this trip yet.')}</p>}
         {rows && rows.length > 0 && (
           <ul className="divide-y divide-gray-100">
             {rows.map(r => {
@@ -94,14 +103,14 @@ export default function TripCommissions({ itineraryId, currency, refreshSignal =
               return (
                 <li key={r.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <div className="min-w-0">
-                    <p className="text-gray-900 truncate">{r.source_name || r.description || label(r.category) || 'Commission'}</p>
+                    <p className="text-gray-900 truncate">{r.source_name || r.description || t(label(r.category)) || t('Commission')}</p>
                     <p className="text-xs text-gray-500">
-                      {payable ? 'Owed' : 'Earned'}{r.category && <> · {label(r.category)}</>}
+                      {payable ? t('Owed') : t('Earned')}{r.category && <> · {t(label(r.category))}</>}
                       {r.description && r.source_name && <> · {r.description}</>}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${STATUS[status] ?? 'bg-gray-100 text-gray-700'}`}>{label(status)}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded ${STATUS[status] ?? 'bg-gray-100 text-gray-700'}`}>{t(label(status), undefined, 'commission')}</span>
                     <span className={`font-medium whitespace-nowrap ${payable ? 'text-gray-900' : 'text-green-700'}`}>
                       {payable ? '−' : '+'}{money(Number(r.commission_amount) || 0, r.currency ?? currency)}
                     </span>
@@ -111,8 +120,8 @@ export default function TripCommissions({ itineraryId, currency, refreshSignal =
             })}
           </ul>
         )}
-        {otherCurrency && <p className="mt-2 text-xs text-gray-500">Commissions in another currency are listed but not in the totals; the P&amp;L converts them.</p>}
-        <Link href="/commissions" className="mt-3 inline-block text-xs text-primary-600 hover:underline">All commissions</Link>
+        {otherCurrency && <p className="mt-2 text-xs text-gray-500">{t('Commissions in another currency are listed but not in the totals; the P&L converts them.')}</p>}
+        <Link href="/commissions" className="mt-3 inline-block text-xs text-primary-600 hover:underline">{t('All commissions')}</Link>
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
 
     if (!itineraryId || !resourceId || !resourceType) {
       return NextResponse.json(
-        { success: false, error: 'Missing required fields' },
+        { success: false, error: msg('Missing required fields') },
         { status: 400 }
       )
     }
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
     if (itinError || !itinerary) {
       console.error('❌ Itinerary error:', itinError)
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }

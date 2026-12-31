@@ -9,6 +9,7 @@ import { useRole } from '@/hooks/useRole'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useInboxUnreadCount, useTeamBadges } from '@/lib/use-inbox-unread'
 import NavCount from '@/components/nav/NavCount'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { mainNavFor, activeHref, SETTINGS_LINK, PLATFORM_ADMIN_LINK, LAST_APP_PATH_KEY, type NavBadge, type NavItem } from '@/lib/nav/config'
 
 // The main sidebar, built from lib/nav/config.ts — no link is written here.
@@ -28,6 +29,7 @@ const storageKey = (userId: string) => `autoura-sidebar-sections:${userId}`
 export const ICON_PROPS = { size: 18, strokeWidth: 1.7 } as const
 
 export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
+  const { t } = useI18n()
   const pathname = usePathname()
   const search = useSearchParams()?.toString() ?? ''
   const { user, isSuperAdmin } = useAuth()
@@ -104,8 +106,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
         }`}
       >
         <Icon {...ICON_PROPS} className={`shrink-0 ${isActive ? 'text-primary-700' : 'text-gray-500'}`} aria-hidden />
-        <span className="truncate">{item.label}</span>
-        {badge !== null && <NavCount n={badge} label={item.badge === 'departures' ? 'upcoming' : 'new'} />}
+        <span className="truncate">{t(item.label)}</span>
+        {badge !== null && <NavCount n={badge} label={item.badge === 'departures' ? t('upcoming') : t('new')} />}
       </Link>
     )
   }
@@ -121,7 +123,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
       )}
       <aside
         id="main-sidebar"
-        aria-label="Main navigation"
+        aria-label={t('Main navigation')}
         className={`fixed lg:static top-14 bottom-0 left-0 z-40 w-64 shrink-0 bg-white border-r border-gray-200 flex flex-col
           transition-transform duration-200 ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -140,8 +142,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                     aria-expanded={isOpen}
                     className="flex items-center w-full px-3 pt-1 pb-1.5 text-xs font-semibold uppercase tracking-wider text-gray-500 hover:text-gray-700"
                   >
-                    {section.title}
-                    {hasNews && <span className="ml-2 w-2 h-2 rounded-full bg-primary-700" title="Something new inside" />}
+                    {t(section.title)}
+                    {hasNews && <span className="ml-2 w-2 h-2 rounded-full bg-primary-700" title={t('Something new inside')} />}
                     <ChevronDown
                       size={14}
                       strokeWidth={1.7}
@@ -163,7 +165,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
               className="flex items-center gap-3 px-3 py-2 rounded-lg text-[14px] text-gray-700 hover:bg-gray-100"
             >
               <PlatformIcon {...ICON_PROPS} className="shrink-0 text-gray-500" aria-hidden />
-              {PLATFORM_ADMIN_LINK.label}
+              {t(PLATFORM_ADMIN_LINK.label)}
             </Link>
           )}
           <Link
@@ -174,8 +176,8 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
             }`}
           >
             <SettingsIcon {...ICON_PROPS} className="shrink-0 text-gray-500" aria-hidden />
-            {SETTINGS_LINK.label}
-            {badges.approvals !== null && <NavCount n={badges.approvals} label="waiting for approval" besideName />}
+            {t(SETTINGS_LINK.label)}
+            {badges.approvals !== null && <NavCount n={badges.approvals} label={t('waiting for approval')} besideName />}
           </Link>
         </div>
       </aside>

@@ -126,6 +126,8 @@ export function drawFooters(
   color: RGB,
   documentNumber: string,
   margin = 15,
+  /** "Page {n} of {total}" in the document's language. */
+  pageOf = 'Page {n} of {total}',
 ): void {
   const pageWidth = pdf.internal.pageSize.getWidth()
   const pageHeight = pdf.internal.pageSize.getHeight()
@@ -154,6 +156,6 @@ export function drawFooters(
     pdf.setFontSize(6)
     pdf.setTextColor(LIGHT.r, LIGHT.g, LIGHT.b)
     pdf.text(documentNumber, margin, bottom + 2)
-    if (total > 1) pdf.text(`Page ${p} of ${total}`, pageWidth - margin, bottom + 2, { align: 'right' })
+    if (total > 1) pdf.text(pageOf.replace('{n}', String(p)).replace('{total}', String(total)), pageWidth - margin, bottom + 2, { align: 'right' })
   }
 }

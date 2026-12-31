@@ -4,6 +4,7 @@ import { passportBasis } from '@/lib/passport-basis'
 import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronUp, Link2, User } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import type { GridConfig } from '../types'
 
 interface ClientInfoBarProps {
@@ -12,6 +13,7 @@ interface ClientInfoBarProps {
 }
 
 export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) {
+  const { t } = useI18n()
   const [isExpanded, setIsExpanded] = useState(!config.clientName && !config.tourName)
   const update = (partial: Partial<GridConfig>) => onChange({ ...config, ...partial })
 
@@ -35,9 +37,9 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
                 href={`/clients/${config.clientId}`}
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs font-medium rounded bg-green-50 text-green-700 hover:bg-green-100"
-                title="This trip saves onto this CRM client"
+                title={t('This trip saves onto this CRM client')}
               >
-                <Link2 className="w-3 h-3" />CRM client
+                <Link2 className="w-3 h-3" />{t('CRM client')}
               </Link>
             )}
             {config.clientName && config.tourName && (
@@ -53,7 +55,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
             )}
           </div>
         ) : (
-          <span className="flex-1 text-sm text-gray-400">Client & Trip Details (click to expand)</span>
+          <span className="flex-1 text-sm text-gray-400">{t('Client & Trip Details (click to expand)')}</span>
         )}
         {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
       </div>
@@ -64,24 +66,24 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {/* Tour Name — full width on small screens */}
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="mb-1 block text-xs font-medium text-gray-600">Tour Name</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">{t('Tour Name')}</label>
               <input
                 type="text"
                 value={config.tourName}
                 onChange={(e) => update({ tourName: e.target.value })}
-                placeholder="e.g. Cultural Highlights & Coast"
+                placeholder={t('e.g. Cultural Highlights & Coast')}
                 className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-200 focus:border-blue-300 transition-all"
               />
             </div>
 
             {/* Client Name */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-600">Client Name</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">{t('Client Name')}</label>
               <input
                 type="text"
                 value={config.clientName}
                 onChange={(e) => update({ clientName: e.target.value })}
-                placeholder="John Smith"
+                placeholder={t('John Smith')}
                 className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-200 transition-all"
               />
             </div>
@@ -91,19 +93,19 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
                 creates) the client by the new details. A name edit is a
                 spelling fix and keeps it. */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-600">Email</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">{t('Email')}</label>
               <input
                 type="email"
                 value={config.clientEmail}
                 onChange={(e) => update({ clientEmail: e.target.value, clientId: null })}
-                placeholder="client@example.com"
+                placeholder={t('client@example.com')}
                 className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-200 transition-all"
               />
             </div>
 
             {/* Phone */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-600">Phone</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">{t('Phone')}</label>
               <input
                 type="tel"
                 value={config.clientPhone}
@@ -115,7 +117,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
 
             {/* Nationality */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-600">Nationality</label>
+              <label className="mb-1 block text-xs font-medium text-gray-600">{t('Nationality')}</label>
               <input
                 type="text"
                 value={config.nationality}
@@ -124,7 +126,7 @@ export default function ClientInfoBar({ config, onChange }: ClientInfoBarProps) 
                   const basis = passportBasis(e.target.value)
                   update({ nationality: e.target.value, ...(basis ? { passport: basis, passportByHand: false, passportAssumed: false } : {}) })
                 }}
-                placeholder="American, British, Japanese..."
+                placeholder={t('American, British, Japanese...')}
                 className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-200 transition-all"
               />
             </div>

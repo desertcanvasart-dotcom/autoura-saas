@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
@@ -61,16 +62,16 @@ function view(ctx: WritingContext, row: WritingRow | null) {
 }
 
 async function context(type: string, id: string) {
-  if (type !== 'b2c') return { error: bad('The trip page is for client quotes only.') }
+  if (type !== 'b2c') return { error: bad(msg('The trip page is for client quotes only.')) }
   const { user, tenant_id, role } = await requireAuth()
-  if (!user || !tenant_id) return { error: bad('Authentication failed', 401) }
+  if (!user || !tenant_id) return { error: bad(msg('Authentication failed'), 401) }
   const hidden = costsDenied(role)
   if (hidden) return { error: hidden }
   const admin = createAdminClient()
   const itineraryId = await itineraryOf(admin, tenant_id, id)
-  if (!itineraryId) return { error: bad('This quote has no itinerary to write about.', 404) }
+  if (!itineraryId) return { error: bad(msg('This quote has no itinerary to write about.'), 404) }
   const ctx = await loadWritingContext(admin as never, tenant_id, itineraryId)
-  if (!ctx) return { error: bad('Itinerary not found', 404) }
+  if (!ctx) return { error: bad(msg('Itinerary not found'), 404) }
   const { data } = await admin.from('trip_page_writing').select(WRITING_COLUMNS).eq('itinerary_id', itineraryId).eq('tenant_id', tenant_id).maybeSingle()
   return { admin, user, ctx, row: (data ?? null) as WritingRow | null }
 }
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const gate = await gateRole('staff')
   if (gate) return gate
   let body: Record<string, unknown>
-  try { body = await request.json() } catch { return bad('Invalid request') }
+  try { body = await request.json() } catch { return bad(msg('Invalid request')) }
 
   const c = await context(type, id)
   if ('error' in c) return c.error
@@ -104,14 +105,14 @@ export async function POST(request: NextRequest, { params }: Params) {
   try {
     switch (body.action) {
       case 'draft': {
-        if (!checkRateLimit(`trip-writing:${user.id}`, 'ai').success) return bad('Too many drafts — please wait a minute.', 429)
-        if (ctx.facts.days.length === 0) return bad('The itinerary has no days yet.')
+        if (!checkRateLimit(`trip-writing:${user.id}`, 'ai').success) return bad(msg('Too many drafts — please wait a minute.'), 429)
+        if (ctx.facts.days.length === 0) return bad(msg('The itinerary has no days yet.'))
         let r: Awaited<ReturnType<typeof draftTripWriting>>
         try {
           r = await billTo(ctx.tenantId, 'Trip page texts', () => draftTripWriting(ctx))
         } catch (err) {
           console.error('[trip-writing draft]', err)
-          return bad('The writing service is not available right now. Please try again later.', 503)
+          return bad(msg('The writing service is not available right now. Please try again later.'), 503)
         }
         if (!r.draft.overview && !r.draft.days) return bad(r.notes[0] ?? 'The draft could not be written. Please try again.', 502)
         const check = checkDraft(r.draft, ctx.facts, { tripName: ctx.tripName, companyName: ctx.companyName })
@@ -128,19 +129,19 @@ export async function POST(request: NextRequest, { params }: Params) {
       }
       case 'approve': {
         const draft = c.row?.draft
-        if (!draft || (!draft.overview && !draft.days)) return bad('There is no draft to approve.')
+        if (!draft || (!draft.overview && !draft.days)) return bad(msg('There is no draft to approve.'))
         // Checked again against today's facts: the trip may have changed since the draft.
         const check = checkDraft(draft, ctx.facts, { tripName: ctx.tripName, companyName: ctx.companyName })
-        if (!check.ok) return bad('The draft states a number, price, date or promise. Edit it, then approve.', 422)
+        if (!check.ok) return bad(msg('The draft states a number, price, date or promise. Edit it, then approve.'), 422)
         return await save({ approved: approvedBundle(draft, ctx.facts), approved_by: user.id, approved_at: now, draft_check: check })
       }
       case 'remove':
         return await save({ approved: null, approved_by: null, approved_at: null })
       default:
-        return bad('Unknown action')
+        return bad(msg('Unknown action'))
     }
   } catch (err) {
     console.error('[trip-writing]', err)
-    return bad('Could not save the trip page writing', 500)
+    return bad(msg('Could not save the trip page writing'), 500)
   }
 }

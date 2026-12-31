@@ -9,10 +9,12 @@
 // help). Each goes to the person who pays it, in the currency it is priced
 // in — mostly pounds, as the rates keep them.
 
+import { msg } from '@/lib/i18n/core'
+
 export const HOLDER_ROLES = ['guide', 'hotel_rep', 'airport_rep', 'driver'] as const
 export type HolderRole = (typeof HOLDER_ROLES)[number]
 export const ROLE_LABELS: Record<HolderRole, string> = {
-  guide: 'Guide', hotel_rep: 'Hotel representative', airport_rep: 'Airport representative', driver: 'Driver',
+  guide: msg('Guide'), hotel_rep: msg('Hotel representative'), airport_rep: msg('Airport representative'), driver: msg('Driver'),
 }
 export const isHolderRole = (v: unknown): v is HolderRole => typeof v === 'string' && (HOLDER_ROLES as readonly string[]).includes(v)
 

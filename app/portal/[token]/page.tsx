@@ -8,6 +8,12 @@
 // the verified cookie.
 
 import { bookingPartyText } from '@/lib/quotes/quote-travellers'
+import { contractLanguage, contractPartyText } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { fill } from '@/lib/customer-language/packs'
+import { travellerPageWords } from '@/lib/customer-language/traveller-page-words'
+import { TRIP_WORDS } from '@/lib/customer-language/trip-words'
+import { TripWordsProvider } from '@/components/customer-page/TripWords'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { openTripLinkForItinerary, openTripLinkToken } from '@/lib/trip-page/one-link'
@@ -55,7 +61,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
 
   const { data: booking } = await supabase
     .from('bookings')
-    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, quote_id, itinerary_id, itineraries ( num_adults, num_children, child_ages )')
+    .select('id, booking_number, trip_name, start_date, end_date, total_days, num_travelers, status, tenant_id, client_id, quote_id, itinerary_id, itineraries ( num_adults, num_children, child_ages )')
     .eq('id', link.booking_id)
     .maybeSingle()
   if (!booking || booking.tenant_id !== link.tenant_id) return <NotFound />
@@ -82,11 +88,18 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
     .eq('id', link.tenant_id)
     .maybeSingle()
 
+  const language = contractLanguage(await documentLanguage(supabase as never, link.tenant_id, {
+    clientId: (booking as { client_id?: string | null }).client_id, itineraryId,
+  }))
+  const w = travellerPageWords(language)
+  const n = booking.num_travelers
+  const party = n && bookingPartyText(n, booking.itineraries) ? contractPartyText(booking.itineraries, language) : null
+
   const cookieStore = await cookies()
   const verified = isPortalVerified(token, cookieStore.get(portalVerifyCookieName(token))?.value)
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-gray-50" lang={language}>
       <header className="bg-white border-b border-gray-200">
         <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-3">
           {tenant?.logo_url ? (
@@ -94,15 +107,15 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
             <img src={tenant.logo_url} alt="" className="h-8 w-auto" />
           ) : null}
           <div>
-            <p className="text-sm font-semibold text-gray-900">{tenant?.company_name ?? 'Your trip'}</p>
-            <p className="text-xs text-gray-500">Traveller portal</p>
+            <p className="text-sm font-semibold text-gray-900">{tenant?.company_name ?? w.yourTrip}</p>
+            <p className="text-xs text-gray-500">{w.portalName}</p>
           </div>
         </div>
       </header>
 
       <div className="max-w-2xl mx-auto px-4 py-6">
         <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
-          <h1 className="text-base font-semibold text-gray-900">{booking.trip_name ?? 'Your trip'}</h1>
+          <h1 className="text-base font-semibold text-gray-900">{booking.trip_name ?? w.yourTrip}</h1>
           {/* Only once verified. The booking number is one of the answers the
               gate accepts on a whole-booking link, and it was printed right
               here above the gate: anyone holding a forwarded link could read
@@ -112,24 +125,26 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
               {booking.booking_number}
               {booking.start_date && ` · ${booking.start_date}`}
               {booking.end_date && ` → ${booking.end_date}`}
-              {booking.num_travelers ? ` · ${bookingPartyText(booking.num_travelers, booking.itineraries) ?? `${booking.num_travelers} traveller${booking.num_travelers === 1 ? '' : 's'}`}` : ''}
+              {n ? ` · ${party ?? fill(n === 1 ? w.travellerOne : w.travellerMany, { n })}` : ''}
             </p>
           )}
         </div>
 
+        <TripWordsProvider words={TRIP_WORDS[language]}>
         {verified ? (
           <PortalContent token={token} scope={link.passenger_id ? 'traveller' : 'booking'} />
         ) : (
           <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-1">Confirm it&rsquo;s you</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-1">{w.confirmTitle}</h2>
             <p className="text-xs text-gray-500 mb-4">
               {link.passenger_id
-                ? 'Enter your family name and date of birth to open your details.'
-                : 'Enter the booking number or the lead traveller’s family name.'}
+                ? w.confirmTraveller
+                : w.confirmBooking}
             </p>
             <VerifyGate token={token} requireDob={!!link.passenger_id} />
           </div>
         )}
+        </TripWordsProvider>
       </div>
     </main>
   )

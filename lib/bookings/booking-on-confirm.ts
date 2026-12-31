@@ -9,6 +9,7 @@
 // the itinerary cannot honestly be booked. A booking is a frozen financial
 // snapshot: no dates, no priced total — no booking, never a zero.
 
+import { msg } from '@/lib/i18n/core'
 import { totalAfterSale } from '@/lib/itinerary-client-total'
 
 type Facts<T> = { ok: true; value: T } | { ok: false; reason: string }
@@ -47,7 +48,7 @@ export function itineraryBookingFacts(itinerary: ItineraryForBooking): Facts<Iti
   if (!itinerary.start_date || !itinerary.end_date) {
     return {
       ok: false,
-      reason: 'the itinerary has no start/end dates — set them and re-confirm to create the booking',
+      reason: msg('the itinerary has no start/end dates — set them and re-confirm to create the booking'),
     }
   }
 
@@ -56,7 +57,7 @@ export function itineraryBookingFacts(itinerary: ItineraryForBooking): Facts<Iti
   if (total === null) {
     return {
       ok: false,
-      reason: 'the itinerary has no selling price — price it and re-confirm to create the booking',
+      reason: msg('the itinerary has no selling price — price it and re-confirm to create the booking'),
     }
   }
 
@@ -68,7 +69,7 @@ export function itineraryBookingFacts(itinerary: ItineraryForBooking): Facts<Iti
   if (pax <= 0) {
     return {
       ok: false,
-      reason: 'the itinerary does not say how many travellers — set the traveller count and re-confirm',
+      reason: msg('the itinerary does not say how many travellers — set the traveller count and re-confirm'),
     }
   }
 

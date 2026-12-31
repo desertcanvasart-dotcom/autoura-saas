@@ -9,6 +9,8 @@
 // presentation and imports the data. Same structure as travel-ops-pro, so
 // fixes port between the two without translation.
 
+import { msg } from '@/lib/i18n/core'
+
 export type PackageType =
   | 'day-trips'
   | 'tours-only'
@@ -44,38 +46,38 @@ export interface PackageTypeConfig {
 export const PACKAGE_TYPE_CONFIGS: PackageTypeConfig[] = [
   {
     slug: 'day-trips',
-    name: 'Day Trips',
-    description: 'Day excursions from one base — every day returns there. No hotels sold.',
+    name: msg('Day Trips'),
+    description: msg('Day excursions from one base — every day returns there. No hotels sold.'),
     includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'optional', overnightMoves: false, startPoint: 'hotel', cruise: false },
   },
   {
     slug: 'tours-only',
-    name: 'Tours Only',
-    description: 'A touring programme that can move between cities. Client arranges own hotels.',
+    name: msg('Tours Only'),
+    description: msg('A touring programme that can move between cities. Client arranges own hotels.'),
     includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'optional', overnightMoves: true, startPoint: 'hotel', cruise: false },
   },
   {
     slug: 'land-package',
-    name: 'Land Package',
-    description: 'Hotels, tours and transfers between cities.',
+    name: msg('Land Package'),
+    description: msg('Hotels, tours and transfers between cities.'),
     includes: { accommodation: true, airportTransfers: true, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'airport', cruise: false },
   },
   {
     slug: 'cruise-package',
-    name: 'Cruise Only',
-    description: 'Nile cruise with its sightseeing and transfers. Every night on board, no hotels.',
+    name: msg('Cruise Only'),
+    description: msg('Nile cruise with its sightseeing and transfers. Every night on board, no hotels.'),
     includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'port', cruise: true },
   },
   {
     slug: 'cruise-land',
-    name: 'Cruise + Land',
-    description: 'Nile cruise combined with hotels and land tours.',
+    name: msg('Cruise + Land'),
+    description: msg('Nile cruise combined with hotels and land tours.'),
     includes: { accommodation: true, airportTransfers: true, internalTransfers: true, tours: true, meals: 'per-hotel', overnightMoves: true, startPoint: 'airport', cruise: true },
   },
   {
     slug: 'shore-excursions',
-    name: 'Shore Excursions',
-    description: 'Port-based day tours for cruise ship passengers.',
+    name: msg('Shore Excursions'),
+    description: msg('Port-based day tours for cruise ship passengers.'),
     includes: { accommodation: false, airportTransfers: false, internalTransfers: true, tours: true, meals: 'optional', overnightMoves: false, startPoint: 'port', cruise: false },
   },
 ]

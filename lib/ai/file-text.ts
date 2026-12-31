@@ -4,6 +4,8 @@
 // Shared by the Quote Builder's upload and the Trip plans page's New plan.
 // Browser side: checks the file, then /api/ai/parse-file reads it.
 
+import { msg } from '@/lib/i18n/core'
+
 export const ACCEPTED_EXTENSIONS = '.pdf,.png,.jpg,.jpeg,.webp,.docx'
 const ACCEPTED_MIME_TYPES = [
   'application/pdf',
@@ -25,7 +27,7 @@ export function formatFileSize(bytes: number) {
 
 /** Why this file cannot be read, or null when it can. */
 export function fileProblem(file: { type: string; size: number }): string | null {
-  if (!ACCEPTED_MIME_TYPES.includes(file.type)) return 'Unsupported file type. Use PDF, PNG, JPEG, WebP, or DOCX.'
+  if (!ACCEPTED_MIME_TYPES.includes(file.type)) return msg('Unsupported file type. Use PDF, PNG, JPEG, WebP, or DOCX.')
   if (file.size > MAX_FILE_SIZE) return `File too large (${formatFileSize(file.size)}). Maximum is ${formatFileSize(MAX_FILE_SIZE)}.`
   return null
 }
@@ -48,9 +50,9 @@ export async function readFileText(file: UploadedFile): Promise<string> {
     body: JSON.stringify({ file: file.data, filename: file.name, mimeType: file.type }),
   })
   const j = await res.json().catch(() => null)
-  if (!j) throw new Error('Server error during extraction. Please try again.')
-  if (!j.success) throw new Error(j.error || 'Failed to extract text from file.')
+  if (!j) throw new Error(msg('Server error during extraction. Please try again.'))
+  if (!j.success) throw new Error(j.error || msg('Failed to extract text from file.'))
   const text = typeof j.text === 'string' ? j.text : ''
-  if (!text.trim()) throw new Error('No itinerary text found in the file.')
+  if (!text.trim()) throw new Error(msg('No itinerary text found in the file.'))
   return text
 }

@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { msg } from '@/lib/i18n/core'
 import { statusChoiceOf, type OperatorStatusChoice } from '@/lib/bookings/booking-status'
 
 // The booking's status, set by the operator (lib/bookings/booking-status.ts).
@@ -10,10 +12,10 @@ import { statusChoiceOf, type OperatorStatusChoice } from '@/lib/bookings/bookin
 // suppliers confirmed — or an explicit "go ahead anyway", which is recorded.
 
 const CHOICES: { value: OperatorStatusChoice; label: string }[] = [
-  { value: 'active', label: 'Active (follows payments)' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'active', label: msg('Active (follows payments)') },
+  { value: 'in_progress', label: msg('In progress') },
+  { value: 'completed', label: msg('Completed') },
+  { value: 'cancelled', label: msg('Cancelled') },
 ]
 
 export interface StatusOverride {
@@ -39,6 +41,7 @@ export default function BookingStatusControl({
   onChanged: () => void
   notify: (type: 'success' | 'error' | 'info', message: string) => void
 }) {
+  const { t, date } = useI18n()
   const { confirm } = useConfirmDialog()
   const [saving, setSaving] = useState(false)
   const current = statusChoiceOf(status)
@@ -56,10 +59,10 @@ export default function BookingStatusControl({
     if (to === current) return
     if (to === 'cancelled') {
       const ok = await confirm({
-        title: 'Cancel this booking?',
-        message: 'The booking is marked cancelled. Payments stay recorded; choose Active later to reopen it.',
-        confirmText: 'Cancel booking',
-        cancelText: 'Keep it',
+        title: t('Cancel this booking?'),
+        message: t('The booking is marked cancelled. Payments stay recorded; choose Active later to reopen it.'),
+        confirmText: t('Cancel booking'),
+        cancelText: t('Keep it'),
         variant: 'danger',
       })
       if (!ok) return
@@ -69,23 +72,25 @@ export default function BookingStatusControl({
       let { res, data } = await send(to, false)
       if (res.status === 409 && data.code === 'supplier_status_unbacked') {
         const ok = await confirm({
-          title: 'Suppliers not all confirmed',
-          message: `${data.error} Going ahead is recorded with your name.`,
-          confirmText: 'Go ahead anyway',
-          cancelText: 'Back',
+          title: t('Suppliers not all confirmed'),
+          message: `${data.backing?.total
+            ? t('{confirmed} of {total} suppliers are confirmed. Confirm the rest, or go ahead anyway.', { confirmed: data.backing.confirmed, total: data.backing.total })
+            : t(data.error)} ${t('Going ahead is recorded with your name.')}`,
+          confirmText: t('Go ahead anyway'),
+          cancelText: t('Back'),
           variant: 'warning',
         })
         if (!ok) return
         ;({ res, data } = await send(to, true))
       }
       if (!res.ok || !data.success) {
-        notify('error', data.error || 'Could not change the status')
+        notify('error', t(data.error || 'Could not change the status'))
         return
       }
-      notify('success', 'Status updated')
+      notify('success', t('Status updated'))
       onChanged()
     } catch {
-      notify('error', 'Could not change the status')
+      notify('error', t('Could not change the status'))
     } finally {
       setSaving(false)
     }
@@ -96,23 +101,23 @@ export default function BookingStatusControl({
       <div className="flex items-center gap-2">
         {saving && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
         <select
-          aria-label="Booking status"
+          aria-label={t('Booking status')}
           value={current}
           disabled={!canEdit || saving}
           onChange={e => change(e.target.value as OperatorStatusChoice)}
           className="!w-auto !px-3 !py-1.5 text-sm border border-gray-300 rounded-lg bg-white disabled:bg-gray-50 disabled:text-gray-500"
-          title={canEdit ? 'Change the booking status' : 'Only a manager or admin can change the status'}
+          title={canEdit ? t('Change the booking status') : t('Only a manager or admin can change the status')}
         >
           {CHOICES.map(c => (
-            <option key={c.value} value={c.value}>{c.label}</option>
+            <option key={c.value} value={c.value}>{t(c.label)}</option>
           ))}
         </select>
       </div>
       {override?.at && (
         <p className="flex items-center gap-1 text-xs text-amber-700">
           <AlertTriangle className="w-3.5 h-3.5" />
-          Moved on with {override.confirmed ?? 0} of {override.total ?? 0} suppliers confirmed
-          {override.email ? ` — ${override.email}` : ''}, {new Date(override.at).toLocaleDateString()}
+          {t('Moved on with {confirmed} of {total} suppliers confirmed', { confirmed: override.confirmed ?? 0, total: override.total ?? 0 })}
+          {override.email ? ` — ${override.email}` : ''}, {date(override.at)}
         </p>
       )}
     </div>

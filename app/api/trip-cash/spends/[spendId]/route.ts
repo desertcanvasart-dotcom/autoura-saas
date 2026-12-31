@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -25,15 +26,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status })
       return NextResponse.json({ success: true, data: r.row })
     }
-    if (body?.decide !== 'reject') return NextResponse.json({ success: false, error: 'Accept or reject.' }, { status: 400 })
+    if (body?.decide !== 'reject') return NextResponse.json({ success: false, error: msg('Accept or reject.') }, { status: 400 })
     const { data, error } = await db.from('trip_cash_spends').update({ status: 'rejected', entered_by: auth.user.id })
       .eq('id', spendId).eq('tenant_id', auth.tenant_id).eq('status', 'waiting').select('id')
     if (error) throw new Error(error.message)
-    if (!data?.length) return NextResponse.json({ success: false, error: 'This payment was already decided.' }, { status: 409 })
+    if (!data?.length) return NextResponse.json({ success: false, error: msg('This payment was already decided.') }, { status: 409 })
     return NextResponse.json({ success: true })
   } catch (e) {
     console.error('trip cash spend PATCH:', e)
-    return NextResponse.json({ success: false, error: 'It could not be saved.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('It could not be saved.') }, { status: 500 })
   }
 }
 
@@ -48,9 +49,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     const { data: s, error } = await db.from('trip_cash_spends').select('id, float_id, expense_id, receipt_path')
       .eq('id', spendId).eq('tenant_id', auth.tenant_id).maybeSingle()
     if (error) throw new Error(error.message)
-    if (!s) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!s) return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     const f = await floatOf(db, auth.tenant_id, s.float_id)
-    if (f?.settled_at) return NextResponse.json({ success: false, error: 'This cash is settled. Open it again first.' }, { status: 409 })
+    if (f?.settled_at) return NextResponse.json({ success: false, error: msg('This cash is settled. Open it again first.') }, { status: 409 })
     const del = await db.from('trip_cash_spends').delete().eq('id', spendId).eq('tenant_id', auth.tenant_id)
     if (del.error) throw new Error(del.error.message)
     if (s.expense_id) {
@@ -61,6 +62,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ success: true })
   } catch (e) {
     console.error('trip cash spend DELETE:', e)
-    return NextResponse.json({ success: false, error: 'The payment could not be removed.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The payment could not be removed.') }, { status: 500 })
   }
 }

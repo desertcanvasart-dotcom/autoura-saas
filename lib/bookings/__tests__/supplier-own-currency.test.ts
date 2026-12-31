@@ -97,7 +97,7 @@ describe('the Suppliers tab and its API', () => {
   it('labels each cost with the row currency', () => {
     const panel = src('components/booking/BookingSuppliersPanel.tsx')
     expect(panel).toContain('<span className="text-xs text-gray-400">{supplierCostCurrency(r, currency)}</span>')
-    expect(panel).toContain('`${supplierCostCurrency(r, currency)} ${Number(r.confirmed_cost ?? r.quoted_cost).toFixed(2)}`')
+    expect(panel).toContain('amount(r.confirmed_cost ?? r.quoted_cost, supplierCostCurrency(r, currency))')
   })
 
   it('a row added by hand may name its currency; saving a status or cost never rewrites it', () => {

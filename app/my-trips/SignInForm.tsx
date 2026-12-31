@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import type { SignInWords } from '@/lib/customer-language/traveller-page-words'
 import st from './my-trips.module.css'
 
 /** Email or WhatsApp number → a 6-digit code → signed in to this company (docs/plans/TRAVELLER-ACCOUNT.md). */
-export default function SignInForm({ company, whatsApp }: { company: string; whatsApp: boolean }) {
+export default function SignInForm({ company, whatsApp, language, words: w }: { company: string; whatsApp: boolean; language: string; words: SignInWords }) {
   const router = useRouter()
   const [identity, setIdentity] = useState('')
   const [code, setCode] = useState('')
@@ -17,12 +18,12 @@ export default function SignInForm({ company, whatsApp }: { company: string; wha
   const post = async (path: string, body: Record<string, unknown>) => {
     setBusy(true); setError(null)
     try {
-      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company, ...body }) })
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company, language, ...body }) })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { setError(data.error || 'Something went wrong — please try again'); return null }
+      if (!res.ok || !data.success) { setError(data.error || w.wrong); return null }
       return data
     } catch {
-      setError('Something went wrong — please try again'); return null
+      setError(w.wrong); return null
     } finally { setBusy(false) }
   }
 
@@ -38,29 +39,29 @@ export default function SignInForm({ company, whatsApp }: { company: string; wha
   return step === 'identity' ? (
     <form className={st.form} onSubmit={e => { e.preventDefault(); if (identity.trim()) void sendCode() }}>
       <label>
-        {whatsApp ? 'Your email address or WhatsApp number' : 'Your email address'}
+        {whatsApp ? w.emailOrWhatsApp : w.email}
         <input
           className={st.field} type={whatsApp ? 'text' : 'email'} value={identity} onChange={e => setIdentity(e.target.value)}
-          placeholder={whatsApp ? 'you@example.com or +44 7700 900123' : 'you@example.com'} autoComplete="email" autoFocus
+          placeholder={whatsApp ? w.placeholderBoth : w.placeholderEmail} autoComplete="email" autoFocus
         />
       </label>
-      <p className={st.meta}>Use the one you gave us when you booked. We send you a 6-digit code, no password needed.</p>
-      <button className={st.primary} type="submit" disabled={busy || !identity.trim()}>{busy ? 'Sending…' : 'Send me a code'}</button>
+      <p className={st.meta}>{w.useTheOne}</p>
+      <button className={st.primary} type="submit" disabled={busy || !identity.trim()}>{busy ? w.sending : w.sendCode}</button>
       {error && <p role="alert" className={st.bad}>{error}</p>}
     </form>
   ) : (
     <form className={st.form} onSubmit={e => { e.preventDefault(); if (code.replace(/\s/g, '').length === 6) void verify() }}>
       {message && <p role="status" className={st.ok}>{message}</p>}
       <label>
-        The 6-digit code
+        {w.theCode}
         <input
           className={`${st.field} ${st.codeField}`} type="text" value={code} onChange={e => setCode(e.target.value)}
           inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="123456" autoFocus
         />
       </label>
-      <button className={st.primary} type="submit" disabled={busy || code.replace(/\s/g, '').length !== 6}>{busy ? 'Signing in…' : 'See my trips'}</button>
+      <button className={st.primary} type="submit" disabled={busy || code.replace(/\s/g, '').length !== 6}>{busy ? w.signingIn : w.seeTrips}</button>
       <button className={st.link} type="button" disabled={busy} onClick={() => { setStep('identity'); setCode(''); setMessage(null); setError(null) }}>
-        Use another address
+        {w.another}
       </button>
       {error && <p role="alert" className={st.bad}>{error}</p>}
     </form>

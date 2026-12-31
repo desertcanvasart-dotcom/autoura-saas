@@ -7,6 +7,7 @@
 // Security: RLS ensures tenant isolation
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -96,7 +97,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ Error checking conflicts:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to check conflicts' },
+      { success: false, error: error.message || msg('Failed to check conflicts') },
       { status: 500 }
     )
   }

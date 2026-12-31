@@ -2,6 +2,7 @@
 // lead asked for. RLS-scoped read; absent table (migration 302 pending)
 // degrades to an empty list.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 
@@ -15,7 +16,7 @@ export async function GET(
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     const { id } = await params
 
     const { data, error } = await supabase
@@ -26,6 +27,6 @@ export async function GET(
     if (error) return NextResponse.json({ success: true, requests: [] })
     return NextResponse.json({ success: true, requests: data ?? [] })
   } catch {
-    return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed') }, { status: 500 })
   }
 }

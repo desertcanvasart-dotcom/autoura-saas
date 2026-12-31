@@ -11,7 +11,7 @@ describe('itinerary edit: Package Type is one compact row, like the pricing grid
 
   it('every type is a small button in one row, the description as a tooltip', () => {
     expect(page).toContain('{PACKAGE_TYPES.map(pkg => (')
-    expect(page).toContain('title={pkg.desc}')
+    expect(page).toContain('title={t(pkg.desc)}')
     expect(page).toContain('px-3 py-1.5 text-xs font-semibold rounded-lg border')
   })
 

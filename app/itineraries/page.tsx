@@ -4,7 +4,9 @@ import LoadError from '@/components/LoadError'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, FileText, Eye, Edit2, Trash2, CheckCircle2, AlertCircle, X, AlertTriangle } from 'lucide-react'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import Link from 'next/link'
+import { msg } from '@/lib/i18n/core'
 import { todayLocal } from '@/lib/today'
 
 interface Itinerary {
@@ -31,6 +33,7 @@ interface Toast {
 }
 
 export default function ItinerariesPage() {
+  const { t, tn, language, shortDay, shortDate, whole, bookingNote } = useTripWords()
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
   const [filteredItineraries, setFilteredItineraries] = useState<Itinerary[]>([])
   const [loading, setLoading] = useState(true)
@@ -50,7 +53,7 @@ export default function ItinerariesPage() {
 const showToast = (type: 'success' | 'error' | 'info', message: string) => {
   const id = Date.now().toString()
   setToasts(prev => [...prev, { id, type, message }])
-  setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000)
+  setTimeout(() => setToasts(prev => prev.filter(shown => shown.id !== id)), 4000)
 }
 
   useEffect(() => {
@@ -61,6 +64,18 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
   type: 'success' | 'error' | 'info'
   message: string
 }
+
+  // After the list, not before it: the counts must never hold the page up.
+  const hasTrips = itineraries.length > 0
+  useEffect(() => {
+    if (!hasTrips) return
+    let live = true
+    fetch(`/api/itineraries/attention?today=${todayLocal()}${language === 'en' ? '' : `&lang=${language}`}`)
+      .then(r => r.json())
+      .then(json => { if (live && json?.success && json.data) setAttention(json.data) })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [hasTrips, language])
 
   useEffect(() => {
     filterItineraries()
@@ -73,11 +88,6 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
       const data = await response.json()
       if (data.success) {
         setItineraries(data.data)
-        // After the list, not before it: the counts must never hold the page up.
-        fetch(`/api/itineraries/attention?today=${todayLocal()}`)
-          .then(r => r.json())
-          .then(json => { if (json?.success && json.data) setAttention(json.data) })
-          .catch(() => undefined)
       } else {
         setLoadError(true)
       }
@@ -129,11 +139,11 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
         setItineraries(itineraries.filter(it => it.id !== id))
         setDeleteConfirm(null)
       } else {
-        showToast('error', data.error || 'Failed to delete itinerary')
+        showToast('error', t(data.error || 'Failed to delete itinerary'))
       }
     } catch (error) {
       console.error('Error deleting itinerary:', error)
-      showToast('error', 'Failed to delete itinerary')
+      showToast('error', t('Failed to delete itinerary'))
     }
   }
 
@@ -150,19 +160,19 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
 
       if (data.success) {
         if (data.booking?.booking_number) {
-          showToast('success', `Booking ${data.booking.booking_number} created`)
+          showToast('success', t('Booking {number} created', { number: data.booking.booking_number }))
         } else if (data.booking_note) {
-          showToast('info', data.booking_note)
+          showToast('info', bookingNote(data))
         }
         setItineraries(itineraries.map(it => 
           it.id === id ? { ...it, status: newStatus } : it
         ))
       } else {
-        showToast('error', data.error || 'Failed to update status')
+        showToast('error', t(data.error || 'Failed to update status'))
       }
     } catch (error) {
       console.error('Error updating status:', error)
-      showToast('error', 'Failed to update status')
+      showToast('error', t('Failed to update status'))
     } finally {
       setUpdatingStatus(null)
     }
@@ -193,7 +203,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-12 h-12 border-3 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">Loading itineraries...</p>
+          <p className="text-sm text-gray-500">{t('Loading itineraries...')}</p>
         </div>
       </div>
     )
@@ -204,15 +214,15 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
       {/* ⭐ COMPACT HEADER */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Itineraries</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Create and manage client trip itineraries</p>
+          <h1 className="text-2xl font-semibold text-gray-900">{t('Itineraries')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('Create and manage client trip itineraries')}</p>
         </div>
         <button
           onClick={() => router.push('/itineraries/new')}
           className="bg-primary-600 text-white px-4 py-2 rounded-md hover:bg-primary-700 flex items-center gap-2 text-sm font-medium shadow-sm transition-all"
         >
           <Plus className="w-4 h-4" />
-          New Itinerary
+          {t('New Itinerary')}
         </button>
       </div>
 
@@ -228,7 +238,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           }`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Total</span>
+            <span className="text-xs font-medium text-gray-600">{t('Total')}</span>
             <FileText className="w-4 h-4 text-gray-400" />
           </div>
           <div className="text-2xl font-bold text-gray-900">{statusCounts.total}</div>
@@ -244,7 +254,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           }`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Draft</span>
+            <span className="text-xs font-medium text-gray-600">{t('Draft')}</span>
             <div className="w-2 h-2 rounded-full bg-gray-400"></div>
           </div>
           <div className="text-2xl font-bold text-gray-900">{statusCounts.draft}</div>
@@ -260,7 +270,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           }`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Sent</span>
+            <span className="text-xs font-medium text-gray-600">{t('Sent')}</span>
             <div className="w-2 h-2 rounded-full bg-primary-500"></div>
           </div>
           <div className="text-2xl font-bold text-gray-900">{statusCounts.sent}</div>
@@ -276,7 +286,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           }`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Confirmed</span>
+            <span className="text-xs font-medium text-gray-600">{t('Confirmed', undefined, 'trip')}</span>
             <div className="w-2 h-2 rounded-full bg-green-500"></div>
           </div>
           <div className="text-2xl font-bold text-gray-900">{statusCounts.confirmed}</div>
@@ -292,7 +302,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           }`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Completed</span>
+            <span className="text-xs font-medium text-gray-600">{t('Completed', undefined, 'trip')}</span>
             <div className="w-2 h-2 rounded-full bg-primary-500"></div>
           </div>
           <div className="text-2xl font-bold text-gray-900">{statusCounts.completed}</div>
@@ -308,7 +318,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           }`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Cancelled</span>
+            <span className="text-xs font-medium text-gray-600">{t('Cancelled', undefined, 'trip')}</span>
             <div className="w-2 h-2 rounded-full bg-red-500"></div>
           </div>
           <div className="text-2xl font-bold text-gray-900">{statusCounts.cancelled}</div>
@@ -319,7 +329,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
       <div className="relative">
         <input
           type="text"
-          placeholder="Search by client name, trip name, or code..."
+          placeholder={t('Search by client name, trip name, or code...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white"
@@ -328,7 +338,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-gray-500">
-          Showing <span className="font-semibold text-gray-700">{filteredItineraries.length}</span> of {itineraries.length} itineraries
+          {t('Showing {shown} of {total} itineraries', { shown: filteredItineraries.length, total: itineraries.length })}
         </div>
         {Object.keys(attention).length > 0 && (
           <button
@@ -340,7 +350,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
-            {Object.keys(attention).length} need attention
+            {tn(Object.keys(attention).length, { one: '{count} need attention', other: '{count} need attention' })}
           </button>
         )}
       </div>
@@ -351,15 +361,15 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           <table className="w-full min-w-[1200px]">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">Code</th>
-                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">Client</th>
-                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">Trip</th>
-                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">Dates</th>
-                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap">Days</th>
-                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap">Pax</th>
-                <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-600 whitespace-nowrap">Cost</th>
-                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap">Status</th>
-                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap sticky right-0 bg-gray-50">Actions</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">{t('Code')}</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">{t('Client')}</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">{t('Trip')}</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-600 whitespace-nowrap">{t('Dates')}</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap">{t('Days')}</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap">{t('Pax')}</th>
+                <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-600 whitespace-nowrap">{t('Cost')}</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap">{t('Status')}</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-gray-600 whitespace-nowrap sticky right-0 bg-gray-50">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -373,7 +383,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
                       <Link
                         href={`/itineraries/${itinerary.id}`}
                         title={attention[itinerary.id].items.join('\n')}
-                        aria-label={`${attention[itinerary.id].count} need attention: ${attention[itinerary.id].items.join('; ')}`}
+                        aria-label={`${tn(attention[itinerary.id].count, { one: '{count} need attention', other: '{count} need attention' })}: ${attention[itinerary.id].items.join('; ')}`}
                         className={`ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-semibold ${
                           attention[itinerary.id].warnings > 0 ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'
                         }`}
@@ -392,26 +402,26 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
                     <div className="text-xs text-gray-700">
-                      {new Date(itinerary.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      {shortDate(itinerary.start_date)}
                     </div>
                     <div className="text-xs text-gray-500">
-                      {new Date(itinerary.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      {shortDay(itinerary.end_date)}
                     </div>
                   </td>
                   <td className="px-3 py-3 text-center whitespace-nowrap">
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700">
-                      {itinerary.total_days}d
+                      {t('{n}d', { n: itinerary.total_days })}
                     </span>
                   </td>
                   <td className="px-3 py-3 text-center text-xs whitespace-nowrap">
                     <div className="text-gray-700">
-                      {itinerary.num_adults}A
-                      {itinerary.num_children > 0 && <span className="text-gray-500"> / {itinerary.num_children}C</span>}
+                      {t('{n}A', { n: itinerary.num_adults })}
+                      {itinerary.num_children > 0 && <span className="text-gray-500"> / {t('{n}C', { n: itinerary.num_children })}</span>}
                     </div>
                   </td>
                   <td className="px-3 py-3 text-right whitespace-nowrap">
                     <div className="text-sm font-semibold text-gray-900">
-                      {itinerary.currency} {Number(itinerary.effective_total ?? itinerary.total_cost ?? 0).toFixed(0)}
+                      {whole(Number(itinerary.effective_total ?? itinerary.total_cost ?? 0), itinerary.currency)}
                     </div>
                   </td>
                   <td className="px-3 py-3 text-center whitespace-nowrap">
@@ -419,15 +429,15 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
                       value={itinerary.status}
                       onChange={(e) => updateStatus(itinerary.id, e.target.value)}
                       disabled={updatingStatus === itinerary.id}
-                      className={`text-xs font-medium capitalize px-2 py-1 rounded border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 ${getStatusColor(itinerary.status)} ${
+                      className={`text-xs font-medium px-2 py-1 rounded border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 ${getStatusColor(itinerary.status)} ${
                         updatingStatus === itinerary.id ? 'opacity-50' : ''
                       }`}
                     >
-                      <option value="draft">Draft</option>
-                      <option value="sent">Sent</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="completed">Completed</option>
-                      <option value="cancelled">Cancelled</option>
+                      <option value="draft">{t('Draft')}</option>
+                      <option value="sent">{t('Sent')}</option>
+                      <option value="confirmed">{t('Confirmed', undefined, 'trip')}</option>
+                      <option value="completed">{t('Completed', undefined, 'trip')}</option>
+                      <option value="cancelled">{t('Cancelled', undefined, 'trip')}</option>
                     </select>
                   </td>
                   <td className="px-3 py-3 sticky right-0 bg-white">
@@ -435,14 +445,14 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
                       <button
                         onClick={() => router.push(`/itineraries/${itinerary.id}`)}
                         className="p-1.5 rounded hover:bg-gray-100 text-gray-600 hover:text-primary-600 transition-colors"
-                        title="View"
+                        title={t('View')}
                       >
                         <Eye className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => router.push(`/itineraries/${itinerary.id}/edit`)}
                         className="p-1.5 rounded hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
-                        title="Edit"
+                        title={t('Edit')}
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
@@ -453,7 +463,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
                             ? 'bg-red-500 text-white hover:bg-red-600'
                             : 'text-gray-600 hover:bg-red-50 hover:text-red-600'
                         }`}
-                        title={deleteConfirm === itinerary.id ? "Click again to confirm" : "Delete"}
+                        title={deleteConfirm === itinerary.id ? t("Click again to confirm") : t("Delete")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -465,12 +475,12 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
           </table>
         </div>
         {loadError ? (
-          <LoadError what="your itineraries" onRetry={fetchItineraries} />
+          <LoadError what={msg('your itineraries')} onRetry={fetchItineraries} />
         ) : filteredItineraries.length === 0 && (
           <div className="text-center py-12 text-gray-500">
             <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-base font-medium text-gray-900">No itineraries found</p>
-            <p className="mt-1 text-sm text-gray-500">Try adjusting your search or filters</p>
+            <p className="text-base font-medium text-gray-900">{t('No itineraries found')}</p>
+            <p className="mt-1 text-sm text-gray-500">{t('Try adjusting your search or filters')}</p>
           </div>
         )}
       </div>
@@ -497,7 +507,7 @@ const showToast = (type: 'success' | 'error' | 'info', message: string) => {
                 'text-blue-800'
               }`}>{toast.message}</span>
               <button 
-                onClick={() => setToasts(prev => prev.filter(t => t.id !== toast.id))}
+                onClick={() => setToasts(prev => prev.filter(shown => shown.id !== toast.id))}
                 className="ml-2 hover:opacity-70"
               >
                 <X className="w-4 h-4" />

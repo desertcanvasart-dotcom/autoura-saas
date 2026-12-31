@@ -11,6 +11,7 @@
 //
 // Pure: the Quote Builder, its save and the tests share it.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import type { MarkupType } from '@/lib/pricing/markup'
 
 /** The per person services a company can set a child's share for. */
@@ -18,12 +19,12 @@ export const CHILD_TYPES = ['stay', 'meals', 'tickets', 'activities', 'flights',
 export type ChildType = (typeof CHILD_TYPES)[number]
 
 export const CHILD_TYPE_LABELS: Record<ChildType, string> = {
-  stay: 'Hotels and cruises',
-  meals: 'Meals',
-  tickets: 'Entrance tickets',
-  activities: 'Activities and boat rides',
-  flights: 'Flights',
-  other: 'Everything else per person',
+  stay: msg('Hotels and cruises'),
+  meals: msg('Meals'),
+  tickets: msg('Entrance tickets'),
+  activities: msg('Activities and boat rides'),
+  flights: msg('Flights'),
+  other: msg('Everything else per person'),
 }
 
 /** Percent of the adult price. A type left out pays 100%; tickets left out = the discount saved on each ticket. */
@@ -174,10 +175,10 @@ export function withGroupRemoved(rules: ChildRules, group: number): ChildRules {
 }
 
 /** "Under 2", "2 to 5", "11". */
-export function childGroupName(rules: ChildRules, group: number): string {
+export function childGroupName(rules: ChildRules, group: number, { t }: Words = ENGLISH): string {
   const from = rules.groups[group - 1]?.under ?? 0
   const last = rules.groups[group].under - 1
-  return from === 0 ? `Under ${last + 1}` : from === last ? `${last}` : `${from} to ${last}`
+  return from === 0 ? t('Under {age}', { age: last + 1 }) : from === last ? `${last}` : t('{from} to {to}', { from, to: last }, 'age')
 }
 
 /** Whether two sets of rules price every child the same. Null = the defaults. */

@@ -3,6 +3,8 @@
 import { useState, useRef } from 'react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import { Clock, Eye, Send, CheckCircle, XCircle, AlertCircle, Loader2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 interface StatusManagerProps {
@@ -21,52 +23,52 @@ const STATUS_CONFIG: Record<string, {
   description: string
 }> = {
   draft: {
-    label: 'Draft',
+    label: msg('Draft'),
     color: 'text-gray-700',
     bg: 'bg-gray-100',
     border: 'border-gray-300',
     icon: Clock,
-    description: 'Quote is being prepared'
+    description: msg('Quote is being prepared')
   },
   sent: {
-    label: 'Sent',
+    label: msg('Sent'),
     color: 'text-blue-700',
     bg: 'bg-blue-100',
     border: 'border-blue-300',
     icon: Send,
-    description: 'Quote has been sent to client/partner'
+    description: msg('Quote has been sent to client/partner')
   },
   viewed: {
-    label: 'Viewed',
+    label: msg('Viewed'),
     color: 'text-primary-700',
     bg: 'bg-primary-100',
     border: 'border-primary-300',
     icon: Eye,
-    description: 'Client/partner has viewed the quote (B2C only)'
+    description: msg('Client/partner has viewed the quote (B2C only)')
   },
   accepted: {
-    label: 'Accepted',
+    label: msg('Accepted'),
     color: 'text-green-700',
     bg: 'bg-green-100',
     border: 'border-green-300',
     icon: CheckCircle,
-    description: 'Quote accepted - ready to proceed'
+    description: msg('Quote accepted - ready to proceed')
   },
   rejected: {
-    label: 'Rejected',
+    label: msg('Rejected'),
     color: 'text-red-700',
     bg: 'bg-red-100',
     border: 'border-red-300',
     icon: XCircle,
-    description: 'Quote was declined'
+    description: msg('Quote was declined')
   },
   expired: {
-    label: 'Expired',
+    label: msg('Expired'),
     color: 'text-amber-700',
     bg: 'bg-amber-100',
     border: 'border-amber-300',
     icon: AlertCircle,
-    description: 'Quote validity period has passed'
+    description: msg('Quote validity period has passed')
   }
 }
 
@@ -81,6 +83,7 @@ export default function StatusManager({
   onStatusChange
 }: StatusManagerProps) {
   const dialog = useConfirmDialog()
+  const { t } = useI18n()
   const [isChanging, setIsChanging] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -103,11 +106,9 @@ export default function StatusManager({
     // Confirmation for critical status changes
     const criticalStatuses = ['accepted', 'rejected', 'expired']
     if (criticalStatuses.includes(newStatus)) {
-      const statusLabel = STATUS_CONFIG[newStatus].label
+      const status = t(STATUS_CONFIG[newStatus].label)
       const confirmed = await dialog.confirm({
-        message:
-          `Are you sure you want to mark this quote as ${statusLabel}?\n\n` +
-          `This will update the quote status to "${statusLabel}".`,
+        message: t('Mark this quote as “{status}”?', { status }),
       })
       if (!confirmed) {
         setShowDropdown(false)
@@ -133,7 +134,7 @@ export default function StatusManager({
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to update status')
+        throw new Error(t(data.error || 'Failed to update status'))
       }
 
       // Notify parent component to refresh
@@ -165,7 +166,7 @@ export default function StatusManager({
         ) : (
           <Icon className="w-4 h-4" />
         )}
-        <span>{config.label}</span>
+        <span>{t(config.label)}</span>
         <svg
           className={`w-4 h-4 transition-transform ${showDropdown ? 'rotate-180' : ''}`}
           fill="none"
@@ -184,7 +185,7 @@ export default function StatusManager({
           <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 z-20 overflow-hidden">
             <div className="p-2">
               <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-2 py-1 mb-1">
-                Change Status
+                {t('Change Status')}
               </div>
               {availableStatuses.map((status) => {
                 const statusConfig = STATUS_CONFIG[status]
@@ -212,14 +213,14 @@ export default function StatusManager({
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium text-gray-900">
-                          {statusConfig.label}
+                          {t(statusConfig.label)}
                         </span>
                         {isCurrent && (
-                          <span className="text-xs text-gray-500">(Current)</span>
+                          <span className="text-xs text-gray-500">{t('(Current)')}</span>
                         )}
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        {statusConfig.description}
+                        {t(statusConfig.description)}
                       </p>
                     </div>
                   </button>
@@ -236,7 +237,7 @@ export default function StatusManager({
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-xs font-medium text-red-800">Failed to update status</p>
+              <p className="text-xs font-medium text-red-800">{t('Failed to update status')}</p>
               <p className="text-xs text-red-600 mt-1">{error}</p>
             </div>
           </div>

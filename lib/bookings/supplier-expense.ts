@@ -21,6 +21,7 @@
 //     here touches it again (`kept`).
 // One expense per row (expenses.booking_supplier_status_id, unique; 396).
 
+import { msg } from '@/lib/i18n/core'
 import { supplierCostCurrency } from '@/lib/bookings/booking-suppliers'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { nextDocumentNumber, insertWithUniqueRetry } from '@/lib/document-numbering'
@@ -129,7 +130,7 @@ export async function syncSupplierExpense(
     .select('id, booking_id, supplier_id, supplier_type, supplier_name, service_description, service_date, quoted_cost, confirmed_cost, cost_currency, confirmation_number, status, resource_kind')
     .eq('id', rowId)
     .maybeSingle()
-  if (rowErr || !row) return { ok: false, error: rowErr?.message || 'Supplier row not found' }
+  if (rowErr || !row) return { ok: false, error: rowErr?.message || msg('Supplier row not found') }
 
   const { data: existing, error: exErr } = await db
     .from('expenses')
@@ -143,7 +144,7 @@ export async function syncSupplierExpense(
     .select('id, booking_number, itinerary_id, currency')
     .eq('id', row.booking_id)
     .maybeSingle()
-  if (!booking) return { ok: false, error: 'Booking not found' }
+  if (!booking) return { ok: false, error: msg('Booking not found') }
 
   const today = new Date().toISOString().slice(0, 10)
   const plan = planSupplierExpense(row as SupplierRowForExpense, existing as LinkedExpense | null, today, booking.currency as string | null)

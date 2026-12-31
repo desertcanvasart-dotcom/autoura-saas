@@ -4,6 +4,7 @@
 // reads. "Not needed" is the dashboard's dismissal (migration 397): the same
 // key and fingerprint, so a check put aside in one place is put aside in both.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -23,12 +24,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const denied = roleDenied(auth.role, 'staff')
   if (denied) return denied
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
 
   const { data, error } = await supabase.from('bookings').select(TRIP_BOOKING_COLS).eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-  if (error) return NextResponse.json({ success: false, error: 'Could not read the booking' }, { status: 500 })
-  if (!data) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+  if (error) return NextResponse.json({ success: false, error: msg('Could not read the booking') }, { status: 500 })
+  if (!data) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
   const booking = data as unknown as TripBooking
 
   const today = await tenantToday(supabase, tenant_id)

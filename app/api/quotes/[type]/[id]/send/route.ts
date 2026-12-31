@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { appRedirectBase } from '@/lib/oauth-config'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { otherVersionIds, parseSendParts } from '@/lib/quotes/send-parts'
@@ -31,14 +32,14 @@ async function handle(
 
     if (type !== 'b2c' && type !== 'b2b') {
       return NextResponse.json(
-        { success: false, error: 'Invalid quote type. Must be b2c or b2b' },
+        { success: false, error: msg('Invalid quote type. Must be b2c or b2b') },
         { status: 400 }
       )
     }
 
     const { supabase, user, tenant_id } = await requireAuth()
     if (!supabase || !user || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     // The recipient may be given in the body (optional override).
@@ -46,11 +47,11 @@ async function handle(
     // Web page, PDF or both (lib/quotes/send-parts); left out = the PDF alone.
     const parts = parseSendParts(body.parts)
     if (!parts) {
-      return NextResponse.json({ success: false, error: 'parts must be page, pdf or both' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('parts must be page, pdf or both') }, { status: 400 })
     }
     const withVersions = otherVersionIds(body)
     if (!withVersions) {
-      return NextResponse.json({ success: false, error: 'This page has been updated. Reload it and send again.' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('This page has been updated. Reload it and send again.') }, { status: 409 })
     }
     // The sender's own wording (client quotes; lib/quotes/send-wording).
     const worded = parseWording(body)
@@ -77,7 +78,7 @@ async function handle(
   } catch (error: unknown) {
     console.error('Quote sending error:', error)
     return NextResponse.json(
-      { success: false, error: (error as Error)?.message || 'Failed to send quote' },
+      { success: false, error: (error as Error)?.message || msg('Failed to send quote') },
       { status: 500 }
     )
   }

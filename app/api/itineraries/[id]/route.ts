@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { ratesForTenant } from '@/lib/currency'
 import { NextResponse } from 'next/server'
 import { roleAllows } from '@/lib/api-role-gate'
@@ -7,7 +8,8 @@ import { validateAssignee, notifyTripAssignment } from '@/lib/trip-assignee'
 import { buildFrozenFx } from '@/lib/itinerary-fx'
 import { getTenantRunCurrency } from '@/lib/rates/run-currency'
 import { createBookingOnConfirm } from '@/lib/bookings/create-booking-on-confirm'
-import { cruiseSailingNotes, type CruiseShip, type ItineraryCruiseDay } from '@/lib/rates/cruise-sailing'
+import type { Phrase } from '@/lib/i18n/core'
+import { cruiseSailingGaps, type CruiseShip, type ItineraryCruiseDay } from '@/lib/rates/cruise-sailing'
 import { shiftDateISO } from '@/lib/today'
 
 /**
@@ -36,7 +38,7 @@ export async function GET(
 
     if (!data) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
@@ -74,7 +76,7 @@ export async function GET(
         const byRateId = new Map<string, CruiseShip>(
           shipRows.map(s => [s.id, { ship_name: s.ship_name, sailing_days: s.sailing_days }])
         )
-        ;(data as Record<string, unknown>).cruise_sailing_notes = cruiseSailingNotes(dayRows, byRateId)
+        ;(data as Record<string, unknown>).cruise_sailing_gaps = cruiseSailingGaps(dayRows, byRateId)
       }
     }
 
@@ -87,7 +89,7 @@ export async function GET(
     return NextResponse.json(
       {
         success: false,
-        error: 'Failed to fetch itinerary',
+        error: msg('Failed to fetch itinerary'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }
@@ -267,6 +269,7 @@ export async function PUT(
     // surfaced as booking_note, never allowed to block the confirm itself.
     let booking: Record<string, unknown> | null = null
     let bookingNote: string | null = null
+    let bookingPhrase: Phrase | undefined
     let capacityFull = false
     if (body.status === 'confirmed') {
       const result = await createBookingOnConfirm(id, data as Record<string, unknown>, {
@@ -275,6 +278,7 @@ export async function PUT(
       })
       booking = result.booking
       bookingNote = result.note
+      bookingPhrase = result.phrase
       capacityFull = result.capacityFull === true
     }
 
@@ -282,7 +286,7 @@ export async function PUT(
       success: true,
       data,
       ...(booking ? { booking } : {}),
-      ...(bookingNote ? { booking_note: bookingNote } : {}),
+      ...(bookingNote ? { booking_note: bookingNote, booking_note_phrase: bookingPhrase } : {}),
       ...(capacityFull ? { capacity_full: true } : {}),
     })
   } catch (error) {
@@ -290,7 +294,7 @@ export async function PUT(
     return NextResponse.json(
       {
         success: false,
-        error: 'Failed to update itinerary',
+        error: msg('Failed to update itinerary'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }
@@ -384,7 +388,7 @@ export async function DELETE(
       if (error.code === '23503') {
         return NextResponse.json({
           success: false,
-          error: 'Cannot delete this itinerary — a linked record was created while deleting. Nothing was deleted; please try again.',
+          error: msg('Cannot delete this itinerary — a linked record was created while deleting. Nothing was deleted; please try again.'),
         }, { status: 409 })
       }
       throw error
@@ -415,7 +419,7 @@ export async function DELETE(
     return NextResponse.json(
       {
         success: false,
-        error: 'Failed to delete itinerary',
+        error: msg('Failed to delete itinerary'),
         message: error.message
       },
       { status: 500 }

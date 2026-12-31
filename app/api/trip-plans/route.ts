@@ -6,6 +6,7 @@
 // POST — a new plan: { from_saved_id } copies a saved plan (and counts the
 //      use); otherwise the fields given (name, client, dates, days…).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { PLAN_COLS, gate, bad, ownClient } from '@/lib/trip-plans/server'
 import { cleanDays, cleanOptions, readPatch, savedPlanScore, suggestedName, type PlanRow } from '@/lib/trip-plans/core'
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await q.order('updated_at', { ascending: false }).limit(500)
   if (error) {
     console.error('GET trip-plans:', error)
-    return bad('Could not load the plans', 500)
+    return bad(msg('Could not load the plans'), 500)
   }
   let rows = (data ?? []) as PlanRow[]
   const suggest = url.searchParams.get('suggest')
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
   const g = await gate(true)
   if (!g.ok) return g.res
   const body = await request.json().catch(() => null) as Record<string, unknown> | null
-  if (!body) return bad('Nothing was sent')
+  if (!body) return bad(msg('Nothing was sent'))
   const { patch, error } = readPatch(body)
   if (error) return bad(error)
 
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
   if (fromSaved) {
     const { data } = await g.db.from('trip_plans').select(PLAN_COLS).eq('tenant_id', g.tenantId).eq('kind', 'saved').eq('id', fromSaved).maybeSingle()
     saved = (data as PlanRow | null) ?? null
-    if (!saved) return bad('That saved plan is not there any more.', 404)
+    if (!saved) return bad(msg('That saved plan is not there any more.'), 404)
     row.days = cleanDays(saved.days)
     row.option_label = saved.option_label
     row.options = cleanOptions(saved.options)
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
 
   if (row.client_id) {
     const client = await ownClient(g.db, g.tenantId, row.client_id as string)
-    if (!client) return bad('That client is not one of yours.')
+    if (!client) return bad(msg('That client is not one of yours.'))
     if (!row.client_name) row.client_name = client.full_name
   }
   if (!row.name) row.name = suggestedName(cleanDays(row.days))
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
   const { data, error: insErr } = await g.db.from('trip_plans').insert(row).select(PLAN_COLS).single()
   if (insErr) {
     console.error('POST trip-plans:', insErr)
-    return bad('Could not save the plan', 500)
+    return bad(msg('Could not save the plan'), 500)
   }
   if (saved) {
     await g.db.from('trip_plans').update({ times_used: (saved.times_used ?? 0) + 1 }).eq('tenant_id', g.tenantId).eq('id', saved.id)

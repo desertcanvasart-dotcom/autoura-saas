@@ -3,11 +3,16 @@ import { bookingCapacityProblems, describeCapacityProblems } from '@/lib/capacit
 import { otherVersionBooking } from '@/lib/quotes/quote-variants'
 import { itineraryBookingFacts } from '@/lib/bookings/booking-on-confirm'
 import { pastTripProblem } from '@/lib/bookings/past-trip'
+import { ENGLISH, msg, type Phrase, type Vars } from '@/lib/i18n/core'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import { syncBookingSuppliers } from '@/lib/bookings/booking-suppliers'
 import { roundToCurrency } from '@/lib/currency-totals'
 import { shiftDateISO } from '@/lib/today'
 import { tenantToday } from '@/lib/tenant-today'
+
+const ALREADY_BOOKED = msg('This itinerary already has booking {number}.')
+/** The note in English, with its parts for a screen in another language. */
+const said = (text: string, vars: Vars) => ({ note: ENGLISH.t(text, vars), phrase: { text, vars } })
 
 /**
  * Create the booking a freshly-confirmed itinerary implies (B-item 7).
@@ -22,11 +27,11 @@ export async function createBookingOnConfirm(
   itineraryId: string,
   itinerary: Record<string, unknown>,
   options: { overrideCapacity?: boolean } = {},
-): Promise<{ booking: Record<string, unknown> | null; note: string | null; capacityFull?: boolean }> {
+): Promise<{ booking: Record<string, unknown> | null; note: string | null; phrase?: Phrase; capacityFull?: boolean }> {
   try {
     const tenantId = itinerary.tenant_id
     if (typeof tenantId !== 'string') {
-      return { booking: null, note: 'Booking not created: could not resolve the tenant.' }
+      return { booking: null, note: msg('Booking not created: could not resolve the tenant.') }
     }
     const admin = createAdminClient()
 
@@ -42,26 +47,26 @@ export async function createBookingOnConfirm(
     if (existing) {
       return {
         booking: null,
-        note: `This itinerary already has booking ${existing.booking_number}.`,
+        ...said(ALREADY_BOOKED, { number: existing.booking_number }),
       }
     }
 
     // Each version of a quote is its own trip, and still one sale.
     const other = await otherVersionBooking(admin as never, tenantId, itineraryId)
     if (other) {
-      return { booking: null, note: `Booking not created: another version of this trip is already booked as ${other.booking_number}.` }
+      return { booking: null, ...said(msg('Booking not created: another version of this trip is already booked as {number}.'), { number: other.booking_number }) }
     }
 
     const facts = itineraryBookingFacts(itinerary)
     if (!facts.ok) {
-      return { booking: null, note: `Booking not created: ${facts.reason}.` }
+      return { booking: null, ...said(msg('Booking not created: {reason}.'), { reason: facts.reason }) }
     }
 
     // The company's own day: on the UTC server, a booking made in Tokyo
     // before 09:00 was dated yesterday and its deadline a day early.
     const today = await tenantToday(admin, tenantId)
     const past = pastTripProblem(facts.value.start_date, today)
-    if (past) return { booking: null, note: `Booking not created. ${past}, then create the booking.` }
+    if (past) return { booking: null, note: `Booking not created. ${past}, then create the booking.`, phrase: { text: msg('Booking not created: the trip starts in the past. Change its dates, then create the booking.') } }
 
     // The Capacity Calendar: a full or closed day takes no booking unless a
     // manager or admin confirmed with override (lib/capacity/booking-capacity).
@@ -72,6 +77,7 @@ export async function createBookingOnConfirm(
         return {
           booking: null,
           note: `Booking not created: the Capacity Calendar is ${describeCapacityProblems(problems)}. Free a day or raise its limit; a manager or admin can book it anyway.`,
+          phrase: { text: msg('Booking not created: the Capacity Calendar is full or closed on a day of this trip. Free a day or raise its limit; a manager or admin can book it anyway.') },
           capacityFull: true,
         }
       }
@@ -87,7 +93,7 @@ export async function createBookingOnConfirm(
 
     const { data: bookingNumber, error: numberError } = await admin.rpc('generate_booking_number')
     if (numberError || !bookingNumber) {
-      return { booking: null, note: 'Booking not created: could not generate a booking number.' }
+      return { booking: null, note: msg('Booking not created: could not generate a booking number.') }
     }
 
     const deposit_amount = roundToCurrency((facts.value.total_amount * rule.depositPercent) / 100, facts.value.currency)
@@ -130,11 +136,11 @@ export async function createBookingOnConfirm(
           .eq('tenant_id', tenantId)
           .maybeSingle()
         if (raced) {
-          return { booking: null, note: `This itinerary already has booking ${raced.booking_number}.` }
+          return { booking: null, ...said(ALREADY_BOOKED, { number: raced.booking_number }) }
         }
       }
       console.error('booking-on-confirm insert failed:', insertError)
-      return { booking: null, note: 'Booking not created: the insert failed — see server logs.' }
+      return { booking: null, note: msg('Booking not created: the insert failed — see server logs.') }
     }
 
     // Its suppliers, listed from the itinerary straight away. Best effort:
@@ -145,6 +151,6 @@ export async function createBookingOnConfirm(
     return { booking, note: null }
   } catch (err) {
     console.error('booking-on-confirm failed:', err)
-    return { booking: null, note: 'Booking not created: unexpected error — see server logs.' }
+    return { booking: null, note: msg('Booking not created: unexpected error — see server logs.') }
   }
 }

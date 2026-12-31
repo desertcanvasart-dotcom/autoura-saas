@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { pricedWithChildren } from '@/lib/quotes/quote-travellers';
 import { NextRequest, NextResponse } from 'next/server';
 import { quoteSeasonFor } from '@/lib/quotes/quote-season'
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     // A 0% margin (an at-cost trip) is a margin; only a missing one is not.
     if (!itinerary_id || !num_travelers || !tier || margin_percent === undefined || margin_percent === null || margin_percent === '') {
       return NextResponse.json(
-        { success: false, error: 'Missing required fields: itinerary_id, num_travelers, tier, margin_percent' },
+        { success: false, error: msg('Missing required fields: itinerary_id, num_travelers, tier, margin_percent') },
         { status: 400 }
       );
     }
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
 
     if (itinError || !itinerary) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       );
     }
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
     // which is nobody's price. The Quote Builder makes that quote.
     if (pricedWithChildren(itinerary)) {
       return NextResponse.json(
-        { success: false, error: 'This trip has child prices. Make its quote in the Quote Builder.' },
+        { success: false, error: msg('This trip has child prices. Make its quote in the Quote Builder.') },
         { status: 400 }
       );
     }
@@ -162,7 +163,7 @@ export async function POST(request: NextRequest) {
     if (seqError) {
       console.error('Error generating quote number:', seqError);
       return NextResponse.json(
-        { success: false, error: 'Failed to generate quote number' },
+        { success: false, error: msg('Failed to generate quote number') },
         { status: 500 }
       );
     }

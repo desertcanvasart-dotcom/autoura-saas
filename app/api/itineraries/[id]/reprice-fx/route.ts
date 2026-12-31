@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { ratesForTenant } from '@/lib/currency'
 import { NextResponse } from 'next/server'
 import type { Json } from '@/types/database.types'
@@ -38,10 +39,10 @@ export async function POST(
     }
     const { supabase, tenant_id, role, user } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     if (!ADMIN_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Admin access required' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Admin access required') }, { status: 403 })
     }
 
     const { id } = await params
@@ -52,20 +53,20 @@ export async function POST(
       .eq('id', id)
       .maybeSingle()
     if (!itinerary) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
 
     const row = itinerary as Record<string, unknown>
     if (!('fx_frozen' in row)) {
       return NextResponse.json(
-        { success: false, error: 'FX freeze is not available yet (database migration pending)' },
+        { success: false, error: msg('FX freeze is not available yet (database migration pending)') },
         { status: 409 }
       )
     }
     const frozen = parseFrozenFx(row.fx_frozen)
     if (!frozen) {
       return NextResponse.json(
-        { success: false, error: 'Nothing frozen to reprice — the itinerary has not been confirmed under the FX-freeze model' },
+        { success: false, error: msg('Nothing frozen to reprice — the itinerary has not been confirmed under the FX-freeze model') },
         { status: 409 }
       )
     }
@@ -84,7 +85,7 @@ export async function POST(
     const currentRates = ratesForTenant(allRates, tenant_id)
 
     if (!currentRates || currentRates.length === 0) {
-      return NextResponse.json({ success: false, error: 'No active exchange rates available' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('No active exchange rates available') }, { status: 409 })
     }
 
     const runCurrency = await getTenantRunCurrency(supabase, tenant_id)
@@ -155,6 +156,6 @@ export async function POST(
     })
   } catch (error) {
     console.error('reprice-fx error:', error)
-    return NextResponse.json({ success: false, error: 'Reprice failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Reprice failed') }, { status: 500 })
   }
 }

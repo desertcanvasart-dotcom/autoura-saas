@@ -13,6 +13,7 @@
 //
 // Pure: the editor hands in the lines and the booked hotels' cities.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import { bookingKind, type BookingLine } from './day-bookings'
 import { propertyFromService } from './overnight-property'
 import { dayReturnsTo } from './overnight-city'
@@ -125,7 +126,7 @@ export interface CheckOptions {
 }
 
 /** What disagrees, day by day. Only priced itineraries have lines to compare. */
-export function tripChecks(days: readonly CheckDay[], cities: LineCities, opts: CheckOptions): TripCheck[] {
+export function tripChecks(days: readonly CheckDay[], cities: LineCities, opts: CheckOptions, { t }: Words = ENGLISH): TripCheck[] {
   const sorted = [...days].sort((a, b) => a.day_number - b.day_number)
   const priced = sorted.some(d => d.lines.length > 0)
   const lastDay = sorted[sorted.length - 1]?.day_number
@@ -135,27 +136,27 @@ export function tripChecks(days: readonly CheckDay[], cities: LineCities, opts: 
   for (const day of sorted) {
     const booked = nightFromBooking(day.lines, cities)
     const night = day.overnight_city
-    const name = booked?.property ?? (booked?.kind === 'cruise' ? 'The cruise' : 'The hotel')
+    const name = booked?.property ?? (booked?.kind === 'cruise' ? t('The cruise') : t('The hotel'))
 
     if (booked?.city && night && norm(booked.city) !== norm(night) && !(booked.kind === 'cruise' && ON_BOARD.test(night))) {
       out.push({
         day_number: day.day_number,
         kind: 'hotel-elsewhere',
-        message: `${name} is in ${booked.city}, but the night says ${night}.`,
+        message: t('{name} is in {city}, but the night says {night}.', { name, city: booked.city, night }),
       })
     }
     if (booked && !night) {
       out.push({
         day_number: day.day_number,
         kind: 'bed-no-night',
-        message: `${name} is booked, but the day has no overnight.`,
+        message: t('{name} is booked, but the day has no overnight.', { name }),
       })
     }
     if (priced && opts.sellsHotels && !booked && night && day.day_number !== lastDay) {
       out.push({
         day_number: day.day_number,
         kind: 'no-bed',
-        message: `No hotel is booked for the night in ${night}.`,
+        message: t('No hotel is booked for the night in {night}.', { night }),
       })
     }
     // "Return to Cairo for overnight" over a night elsewhere.
@@ -167,7 +168,7 @@ export function tripChecks(days: readonly CheckDay[], cities: LineCities, opts: 
       out.push({
         day_number: day.day_number,
         kind: 'returns-elsewhere',
-        message: `The description returns to ${nightBefore}, but the night is in ${sleptIn}.`,
+        message: t('The description returns to {city}, but the night is in {night}.', { city: nightBefore, night: sleptIn }),
       })
     }
     const ashore = sleptIn && !ON_BOARD.test(sleptIn) ? sleptIn : null

@@ -7,6 +7,8 @@ import { citiesOf, facetsOf, filterOptions, humanize, onePerRoute, optionCities,
 import { optionItems } from '../lib/option-item'
 import { optionNote } from '../lib/expired-notes'
 import BigGroupVehicles from './BigGroupVehicles'
+import { msg } from '@/lib/i18n/core'
+import { useGridWords } from '../useGridWords'
 import { MAX_GUIDES, addSecondGuide, secondGuideOptions } from '../lib/two-guides'
 
 /** Single-choice services picked from the filtered list rather than a plain
@@ -14,8 +16,9 @@ import { MAX_GUIDES, addSecondGuide, secondGuideOptions } from '../lib/two-guide
  *  and water, so every service reads the same way. */
 const PICKER_SLOTS = new Set(['accommodation', 'guide', 'cruise', 'water'])
 
-/** Rates reach the grid in the run currency (EUR); one place writes them. */
-const money = (n: number) => `€${n.toFixed(2)}`
+const ANY_FACET: Record<FacetField, string> = {
+  service_type: msg('Any type'), category: msg('Any category'), language: msg('Any language'), board_basis: msg('Any board'),
+}
 
 interface SlotRowProps {
   definition: SlotDefinition
@@ -47,6 +50,9 @@ const QUIET = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 
 const ACTION = 'whitespace-nowrap rounded-md border border-gray-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50'
 
 export default function SlotRow({ definition, value, options, allOptions, passport, onChange, hidden, onApplyToAllDays, pax = 2, date, guideCities, guideMealDefault, startOpen = false }: SlotRowProps) {
+  const { t, signed, noteWords } = useGridWords()
+  /** Rates reach the grid in the run currency (EUR); one place writes them. */
+  const money = (n: number) => signed(n, 'EUR')
   const [search, setSearch] = useState('')
   const [cityFilter, setCityFilter] = useState(startOpen && options.length === 0 ? '*' : '')
   const [facetFilters, setFacetFilters] = useState<Partial<Record<FacetField, string>>>({})
@@ -95,7 +101,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   const allPool = isRoute ? onePerRoute(guides, pax)
     : adding ? guides.filter(g => g.id !== value.selectedItems[0].rateId)
     : guides
-  const expiredNote = (rateId: string) => optionNote(guides.find(o => o.id === rateId) ?? options.find(o => o.id === rateId), date)
+  const expiredNote = (rateId: string) => optionNote(guides.find(o => o.id === rateId) ?? options.find(o => o.id === rateId), date, noteWords)
   const facets = facetsOf(allPool)
   const dropdownOptions = filterOptions(dayPool, allPool, { city: cityFilter, facets: facetFilters, search })
   // Guides all read "English (egyptologist)": the city tells them apart.
@@ -152,11 +158,11 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                   <select
                     value={cityFilter}
                     onChange={(e) => setCityFilter(e.target.value)}
-                    aria-label="City"
+                    aria-label={t('City')}
                     className="px-2 py-1 text-sm border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
                   >
-                    <option value="">This day&rsquo;s cities</option>
-                    <option value="*">All cities</option>
+                    <option value="">{t('This day’s cities')}</option>
+                    <option value="*">{t('All cities')}</option>
                     {citiesOf(allPool).map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                   {facets.map(f => (
@@ -164,40 +170,40 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                       key={f.field}
                       value={facetFilters[f.field] ?? ''}
                       onChange={(e) => setFacetFilters(prev => ({ ...prev, [f.field]: e.target.value }))}
-                      aria-label={FACET_LABEL[f.field]}
+                      aria-label={t(FACET_LABEL[f.field])}
                       className="px-2 py-1 text-sm border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
                     >
-                      <option value="">Any {FACET_LABEL[f.field]}</option>
-                      {f.values.map(v => <option key={v} value={v}>{f.field === 'service_type' ? humanize(v) : v}</option>)}
+                      <option value="">{t(ANY_FACET[f.field])}</option>
+                      {f.values.map(v => <option key={v} value={v}>{t(f.field === 'service_type' ? humanize(v) : v)}</option>)}
                     </select>
                   ))}
                   <input
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search…"
-                    aria-label="Search"
+                    placeholder={t('Search…')}
+                    aria-label={t('Search')}
                     className="flex-1 min-w-[8rem] px-2 py-1 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-300"
                   />
                 </div>
                 {definition.slotId === 'accommodation' && !search && cityFilter === '' && (
                   <div className="px-2 py-1 text-xs text-gray-500 border-b border-gray-50">
-                    Hotels of this trip&rsquo;s level. Search to find any hotel, at any level.
+                    {t('Hotels of this trip’s level. Search to find any hotel, at any level.')}
                   </div>
                 )}
                 {isRoute && (
                   <div className="px-2 py-1 text-xs text-gray-500 border-b border-gray-50">
-                    Each route once, at the vehicle for {pax} pax — the vehicle follows the group size.
+                    {t('Each route once, at the vehicle for {pax} pax — the vehicle follows the group size.', { pax })}
                   </div>
                 )}
                 <div className="max-h-[280px] overflow-y-auto">
                   {dropdownOptions.length === 0 && (
-                    <div className="text-xs text-gray-500 px-2 py-2">No matching options — try All cities</div>
+                    <div className="text-xs text-gray-500 px-2 py-2">{t('No matching options — try All cities')}</div>
                   )}
                   {dropdownOptions.slice(0, 100).map(opt => {
                     const isSelected = isChosen(opt)
                     const vehicle = isRoute ? vehicleLabel(opt.name) : null
-                    const kind = isRoute && opt.service_type ? humanize(opt.service_type) : null
+                    const kind = isRoute && opt.service_type ? t(humanize(opt.service_type)) : null
                     const where = showCity ? optionCities(opt).filter((c, i, a) => a.findIndex(x => x.toLowerCase() === c.toLowerCase()) === i).join(isGuide ? ', ' : ' → ') : ''
                     return (
                       <label
@@ -214,7 +220,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                         />
                         <span className="flex-1 min-w-0">
                           <span className="block truncate" title={opt.name}>{isRoute ? routeLabel(opt.name) : opt.name}</span>
-                          {optionNote(opt, date) && <span className="block text-xs text-amber-800">{optionNote(opt, date)}</span>}
+                          {optionNote(opt, date, noteWords) && <span className="block text-xs text-amber-800">{optionNote(opt, date, noteWords)}</span>}
                           {(vehicle || kind || where || (!multi && opt.details)) && (
                             <span className="block truncate text-xs text-gray-500 font-normal">
                               {[vehicle, kind, !multi ? opt.details : null, where].filter(Boolean).join(' · ')}
@@ -227,7 +233,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
                   })}
                   {dropdownOptions.length > 100 && (
                     <div className="text-xs text-gray-500 px-2 py-1 border-t border-gray-100">
-                      +{dropdownOptions.length - 100} more — narrow by city, type or search
+                      {t('+{count} more — narrow by city, type or search', { count: dropdownOptions.length - 100 })}
                     </div>
                   )}
                 </div>
@@ -252,14 +258,15 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
           : <span className={`min-w-0 ${remove ? 'text-gray-900' : 'text-gray-500'}`} title={item.name}>{shown}</span>}
         {(several || item.pricingBasis === 'per_person' || item.pricingBasis === 'per_unit') && (
           <span className="tabular-nums text-xs text-gray-500">
-            {money(item[rateKey])}
-            {item.pricingBasis === 'per_person' && ' a person'}
-            {item.pricingBasis === 'per_unit' && ` each${item.unitCapacity ? `, seats ${item.unitCapacity}` : ''}`}
+            {item.pricingBasis === 'per_person' ? t('{price} a person', { price: money(item[rateKey]) })
+              : item.pricingBasis !== 'per_unit' ? money(item[rateKey])
+                : item.unitCapacity ? t('{price} each, seats {seats}', { price: money(item[rateKey]), seats: item.unitCapacity })
+                  : t('{price} each', { price: money(item[rateKey]) })}
           </span>
         )}
         {note && <span className="rounded bg-amber-100 px-1.5 text-xs font-medium text-amber-900">{note}</span>}
         {remove && (
-          <button type="button" onClick={remove} aria-label={`Remove ${item.name}`} title="Remove"
+          <button type="button" onClick={remove} aria-label={t('Remove {name}', { name: item.name })} title={t('Remove')}
             className={`self-center rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-600 ${quiet}`}><X className="h-3.5 w-3.5" aria-hidden /></button>
         )}
       </div>
@@ -279,7 +286,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
   )
 
   const applyToAll = onApplyToAllDays && picked && (
-    <button type="button" onClick={onApplyToAllDays} className={ACTION} title="Put this on every day of the trip">Apply to all days</button>
+    <button type="button" onClick={onApplyToAllDays} className={ACTION} title={t('Put this on every day of the trip')}>{t('Apply to all days')}</button>
   )
 
   const custom = () => (
@@ -289,8 +296,8 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
       step={0.01}
       value={value.customAmount || ''}
       onChange={(e) => onChange({ ...value, customAmount: parseFloat(e.target.value) || 0 })}
-      placeholder="Enter amount"
-      aria-label={definition.label}
+      placeholder={t('Enter amount')}
+      aria-label={t(definition.label)}
       className="w-40 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm focus:ring-1 focus:ring-primary-200"
     />
   )
@@ -313,17 +320,17 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
           if (chosen.length > 1) onChange({ ...value, selectedItems: chosen.filter((_, n) => n !== i) })
           else selectSingle(null)
         } : null, canChange ? () => openList(false) : undefined))}
-        {!picked && <span className="text-sm leading-6 text-gray-400">{guides.length === 0 ? 'None in your rates yet' : 'Nothing picked yet'}</span>}
+        {!picked && <span className="text-sm leading-6 text-gray-400">{guides.length === 0 ? t('None in your rates yet') : t('Nothing picked yet')}</span>}
       </>,
       <>
         {canChange && (
-          <button type="button" onClick={() => openList(false)} aria-expanded={isDropdownOpen && !adding} className={ACTION} title={`${options.length} for this day`}>
-            {isDropdownOpen && !adding ? 'Close' : picked ? 'Change' : 'Choose'}
+          <button type="button" onClick={() => openList(false)} aria-expanded={isDropdownOpen && !adding} className={ACTION} title={t('{count} for this day', { count: options.length })}>
+            {isDropdownOpen && !adding ? t('Close') : picked ? t('Change') : t('Choose')}
           </button>
         )}
         {isGuide && chosen.length === 1 && guides.length > 1 && (
-          <button type="button" onClick={() => openList(true)} aria-expanded={isDropdownOpen && adding} className={ACTION} title="For a day in two cities, with a guide in each">
-            {isDropdownOpen && adding ? 'Close' : 'Add a second guide'}
+          <button type="button" onClick={() => openList(true)} aria-expanded={isDropdownOpen && adding} className={ACTION} title={t('For a day in two cities, with a guide in each')}>
+            {isDropdownOpen && adding ? t('Close') : t('Add a second guide')}
           </button>
         )}
         {applyToAll}
@@ -346,7 +353,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
       <div className="flex items-center gap-2">
         <select
           value={selected?.rateId || ''}
-          aria-label={definition.label}
+          aria-label={t(definition.label)}
           onChange={(e) => {
             const opt = displayOpts.find(o => o.id === e.target.value)
               || (allOptions || []).find(o => o.id === e.target.value)
@@ -355,7 +362,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
           }}
           className={`w-full min-w-0 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm focus:ring-1 focus:ring-primary-200 ${selected ? 'text-gray-900' : 'text-gray-500'}`}
         >
-          <option value="">Choose…</option>
+          <option value="">{t('Choose…')}</option>
           {displayOpts.map(opt => (
             <option key={opt.id} value={opt.id}>
               {opt.name} — {money(opt[rateKey])}
@@ -400,22 +407,22 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
             <div key={`${item.rateId}-${i}`}>
               {line}
               <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-gray-500">
-                <span>Guide&rsquo;s meal:</span>
+                <span>{t('Guide’s meal:')}</span>
                 <button type="button" aria-pressed={on} onClick={toggle}
-                  title={on ? 'The guide\u2019s meal is paid: click to take it off' : 'This restaurant does not feed the guide: pay the guide\u2019s meal'}
+                  title={on ? t('The guide’s meal is paid: click to take it off') : t('This restaurant does not feed the guide: pay the guide’s meal')}
                   className={`rounded-md border px-1.5 leading-5 ${on ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'}`}>
-                  {on ? '\u2713 Added' : '+ Add'}
+                  {on ? `✓ ${t('Added')}` : `+ ${t('Add')}`}
                 </button>
               </div>
             </div>
           )
         })}
-        {!picked && <span className="text-sm leading-6 text-gray-400">{!canChange ? 'None in your rates yet' : elsewhere ? <>None for this day&rsquo;s city</> : 'Nothing picked yet'}</span>}
+        {!picked && <span className="text-sm leading-6 text-gray-400">{!canChange ? t('None in your rates yet') : elsewhere ? t('None for this day’s city') : t('Nothing picked yet')}</span>}
       </>,
       canChange && (
         <button type="button" onClick={openList} aria-expanded={isDropdownOpen} className={ACTION}
-          title={elsewhere ? 'From all cities' : `${unselectedCount} more for this day`}>
-          {isDropdownOpen ? 'Close' : elsewhere ? 'Choose from all cities' : picked ? 'Change' : 'Choose'}
+          title={elsewhere ? t('From all cities') : t('{count} more for this day', { count: unselectedCount })}>
+          {isDropdownOpen ? t('Close') : elsewhere ? t('Choose from all cities') : picked ? t('Change') : t('Choose')}
         </button>
       ),
       isDropdownOpen && renderPanel(toggleItem, true),
@@ -426,7 +433,7 @@ export default function SlotRow({ definition, value, options, allOptions, passpo
 
   return (
     <div className={`group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 px-5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)_5.5rem] ${isDropdownOpen ? 'bg-gray-900/[0.03]' : 'hover:bg-gray-900/[0.03]'}`}>
-      <span className="text-sm font-medium leading-6 text-gray-700">{definition.label}</span>
+      <span className="text-sm font-medium leading-6 text-gray-700">{t(definition.label)}</span>
       <div ref={area} className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
         {definition.selectionMode === 'custom' ? custom()
           : PICKER_SLOTS.has(definition.slotId) ? picker()

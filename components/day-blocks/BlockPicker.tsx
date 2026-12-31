@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Blocks } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { nightLabel } from '@/lib/day-blocks/blocks'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { searchMatches } from '@/app/pricing-grid/lib/option-filters'
@@ -37,6 +38,7 @@ export function blockMatches(b: Pick<GridBlock, 'code' | 'name' | 'city' | 'to_c
 }
 
 export default function BlockPicker({ blocks, onPick, label, title, disabled, compact, current }: BlockPickerProps) {
+  const { t, tn } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const box = useRef<HTMLDivElement>(null)
@@ -63,7 +65,7 @@ export default function BlockPicker({ blocks, onPick, label, title, disabled, co
         type="button"
         onClick={() => setOpen(o => !o)}
         disabled={disabled || blocks.length === 0}
-        title={blocks.length === 0 ? 'No day blocks yet: add them in Settings → Day blocks' : title}
+        title={blocks.length === 0 ? t('No day blocks yet: add them in Settings → Day blocks') : title}
         className={compact && current
           ? 'flex items-center gap-1 px-1.5 py-0.5 text-xs font-mono font-medium text-green-800 bg-green-50 border border-green-200 rounded-md hover:bg-green-100 transition-colors disabled:opacity-40 whitespace-nowrap'
           : compact
@@ -80,8 +82,8 @@ export default function BlockPicker({ blocks, onPick, label, title, disabled, co
               autoFocus
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search blocks: code, name, city, shorthand"
-              aria-label="Search day blocks"
+              placeholder={t('Search blocks: code, name, city, shorthand')}
+              aria-label={t('Search day blocks')}
               className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-green-200"
             />
           </div>
@@ -96,15 +98,15 @@ export default function BlockPicker({ blocks, onPick, label, title, disabled, co
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs px-1 py-0.5 bg-gray-100 rounded text-gray-600">{b.code}</span>
                     <span className="text-sm text-gray-900 truncate">{b.name}</span>
-                    {b.code === current && <span className="ml-auto shrink-0 text-xs font-medium text-green-700">This day</span>}
+                    {b.code === current && <span className="ml-auto shrink-0 text-xs font-medium text-green-700">{t('This day')}</span>}
                   </div>
                   <div className="text-xs text-gray-500 mt-0.5">
-                    {b.city ?? 'Any city'}{b.to_city && b.to_city !== b.city ? ` → ${b.to_city}` : ''} · {nightLabel(b)}
+                    {b.city ?? t('Any city')}{b.to_city && b.to_city !== b.city ? ` → ${b.to_city}` : ''} · {nightLabel(b, { t, tn })}
                   </div>
                 </button>
               </li>
             ))}
-            {shown.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">No block matches &ldquo;{query.trim()}&rdquo;. Try a word of its name or city, or the start of its code.</li>}
+            {shown.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">{t('No block matches “{query}”. Try a word of its name or city, or the start of its code.', { query: query.trim() })}</li>}
           </ul>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { createNotification } from '@/lib/notifications'
@@ -55,7 +56,7 @@ export async function POST(
       .maybeSingle()
     if (itinError) throw itinError
     if (!itinerary) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
 
     const { data: days, error: daysError } = await supabase
@@ -67,7 +68,7 @@ export async function POST(
       .order('day_number')
     if (daysError) throw daysError
     if (!days?.length) {
-      return NextResponse.json({ success: false, error: 'This itinerary has no days yet' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('This itinerary has no days yet') }, { status: 400 })
     }
 
     const [servicesRes, departmentsRes, existingRes] = await Promise.all([
@@ -125,7 +126,7 @@ export async function POST(
 
     if (plan.tasks.length === 0 && plan.skipped.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'Nothing on this itinerary needs a task yet — add its services or day details first.' },
+        { success: false, error: msg('Nothing on this itinerary needs a task yet — add its services or day details first.') },
         { status: 400 }
       )
     }
@@ -293,7 +294,7 @@ export async function POST(
     })
   } catch (error) {
     console.error('Error generating tasks:', error)
-    return NextResponse.json({ success: false, error: 'Failed to generate tasks' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to generate tasks') }, { status: 500 })
   }
 }
 

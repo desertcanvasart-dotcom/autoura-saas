@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Save, FileText, MapPin, DollarSign } from 'lucide-react'
 import { getCurrencySymbol, SUPPORTED_CURRENCIES } from '@/lib/currency'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 interface Invoice {
   id: string
@@ -124,7 +125,7 @@ export default function RecordPaymentPage() {
 
   const fetchItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       const data = await response.json()
       
       if (data.success) {

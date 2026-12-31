@@ -7,6 +7,7 @@
 // PUT { showNames: boolean } — "Show hotel names on this trip"
 // (itineraries.show_property_names, migration 525).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { loadPropertyNameStatus, pdfNameMask, unknownPropertyNames } from '@/lib/customer-page/property-names'
@@ -18,7 +19,7 @@ async function ownTrip(id: string) {
   if (auth.error !== null) return { error: NextResponse.json({ success: false, error: auth.error }, { status: auth.status }) }
   const { data: trip } = await auth.supabase!
     .from('itineraries').select('id').eq('id', id).eq('tenant_id', auth.tenant_id!).maybeSingle()
-  if (!trip) return { error: NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 }) }
+  if (!trip) return { error: NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 }) }
   return { auth }
 }
 
@@ -65,8 +66,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .from('itineraries').update({ show_property_names: body.showNames }).eq('id', id).eq('tenant_id', own.auth.tenant_id!).select('id')
   if (error) {
     console.error('Hotel names setting:', error.message)
-    return NextResponse.json({ success: false, error: 'Could not save. Try again.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not save. Try again.') }, { status: 500 })
   }
-  if (!data?.length) return NextResponse.json({ success: false, error: 'You cannot edit this trip.' }, { status: 403 })
+  if (!data?.length) return NextResponse.json({ success: false, error: msg('You cannot edit this trip.') }, { status: 403 })
   return NextResponse.json({ success: true, data: { showNames: body.showNames } })
 }

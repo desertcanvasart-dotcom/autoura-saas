@@ -1,8 +1,9 @@
 'use client'
+import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
+import { createClient } from '@/app/supabase'
 import { fetchItineraryClientTotal } from '@/lib/invoices/fetch-itinerary-client-total'
 
 import { receiptNumberFor } from '@/lib/receipt-pdf-generator'
-import { formatDateOnly } from '@/lib/date-utils'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { todayLocal } from '@/lib/today'
@@ -34,8 +35,9 @@ import {
   Tag
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
+import { msg } from '@/lib/i18n/core'
+import { useInvoiceWords } from '@/app/invoices/useInvoiceWords'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
-import { formatMoney } from '@/lib/currency-totals'
 import { getCurrencySymbol } from '@/lib/currency'
 import { tripCostBreakdown } from '@/lib/invoices/trip-cost-breakdown'
 import { BackLink, TripBreadcrumb } from '@/components/nav/TripNav'
@@ -112,44 +114,45 @@ interface PaymentFormData {
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: any }> = {
-  draft: { label: 'Draft', color: 'text-gray-600', bg: 'bg-gray-100', icon: FileText },
-  sent: { label: 'Sent', color: 'text-blue-700', bg: 'bg-blue-100', icon: Send },
-  viewed: { label: 'Viewed', color: 'text-primary-700', bg: 'bg-primary-100', icon: FileText },
+  draft: { label: msg('Draft'), color: 'text-gray-600', bg: 'bg-gray-100', icon: FileText },
+  sent: { label: msg('Sent'), color: 'text-blue-700', bg: 'bg-blue-100', icon: Send },
+  viewed: { label: msg('Viewed'), color: 'text-primary-700', bg: 'bg-primary-100', icon: FileText },
   // The stored word; with no entry a part-paid invoice showed as Draft, and
   // a deposit linked to one crashed this page.
-  partially_paid: { label: 'Part paid', color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
-  partial: { label: 'Part paid', color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
-  paid: { label: 'Paid', color: 'text-green-700', bg: 'bg-green-100', icon: CheckCircle },
-  overdue: { label: 'Overdue', color: 'text-red-700', bg: 'bg-red-100', icon: AlertCircle },
-  cancelled: { label: 'Cancelled', color: 'text-gray-500', bg: 'bg-gray-100', icon: X }
+  partially_paid: { label: msg('Part paid'), color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
+  partial: { label: msg('Part paid'), color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
+  paid: { label: msg('Paid'), color: 'text-green-700', bg: 'bg-green-100', icon: CheckCircle },
+  overdue: { label: msg('Overdue'), color: 'text-red-700', bg: 'bg-red-100', icon: AlertCircle },
+  cancelled: { label: msg('Cancelled'), color: 'text-gray-500', bg: 'bg-gray-100', icon: X }
 }
 
 const TYPE_CONFIG: Record<string, { label: string; color: string; bg: string; icon: any }> = {
-  standard: { label: 'Standard', color: 'text-gray-600', bg: 'bg-gray-50', icon: FileText },
-  deposit: { label: 'Deposit', color: 'text-amber-700', bg: 'bg-amber-50', icon: Wallet },
-  final: { label: 'Final', color: 'text-primary-700', bg: 'bg-primary-50', icon: Receipt }
+  standard: { label: msg('Standard'), color: 'text-gray-600', bg: 'bg-gray-50', icon: FileText },
+  deposit: { label: msg('Deposit'), color: 'text-amber-700', bg: 'bg-amber-50', icon: Wallet },
+  final: { label: msg('Final'), color: 'text-primary-700', bg: 'bg-primary-50', icon: Receipt }
 }
 
 const PAYMENT_METHODS = [
-  { value: 'bank_transfer', label: 'Bank Transfer' },
-  { value: 'credit_card', label: 'Credit Card' },
-  { value: 'cash', label: 'Cash' },
+  { value: 'bank_transfer', label: msg('Bank Transfer') },
+  { value: 'credit_card', label: msg('Credit Card') },
+  { value: 'cash', label: msg('Cash') },
   { value: 'paypal', label: 'PayPal' },
   { value: 'stripe', label: 'Stripe' },
   { value: 'tab', label: 'Tab' },
-  { value: 'other', label: 'Other' },
+  { value: 'other', label: msg('Other') },
 ]
 
 const REMINDER_TYPE_LABELS: Record<string, string> = {
-  before_due_7: '7 days before',
-  before_due_3: '3 days before',
-  on_due: 'On due date',
-  overdue_7: '7 days overdue',
-  overdue_14: '14 days overdue',
-  overdue_30: '30+ days overdue',
-  manual: 'Manual'
+  before_due_7: msg('7 days before'),
+  before_due_3: msg('3 days before'),
+  on_due: msg('On due date'),
+  overdue_7: msg('7 days overdue'),
+  overdue_14: msg('14 days overdue'),
+  overdue_30: msg('30+ days overdue'),
+  manual: msg('Manual')
 }
 export default function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t, money, day, plainDay, method, written, moment, language } = useInvoiceWords()
   const { tenant } = useTenant()
   const resolvedParams = use(params)
   const router = useRouter()
@@ -286,11 +289,11 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         })
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to record payment')
+        showToast('error', t(error.error || 'Failed to record payment'))
       }
     } catch (error) {
       console.error('Error recording payment:', error)
-      showToast('error', 'Failed to record payment')
+      showToast('error', t('Failed to record payment'))
     } finally {
       setSavingPayment(false)
     }
@@ -302,36 +305,36 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     if (!invoice || deleting) return
     if (Number(invoice.amount_paid || 0) > 0 || payments.length > 0) {
       await dialog.alert(
-        'Delete the payments first',
-        `Payments are recorded on ${invoice.invoice_number}. Delete each one in Payment History (the bin icon), then delete the invoice.`,
+        t('Delete the payments first'),
+        t('Payments are recorded on {number}. Delete each one in Payment History (the bin icon), then delete the invoice.', { number: invoice.invoice_number }),
         'warning',
       )
       return
     }
     const linked = childInvoice
-      ? ` Its final invoice ${childInvoice.invoice_number} stays, no longer linked to it.`
+      ? ` ${t('Its final invoice {number} stays, no longer linked to it.', { number: childInvoice.invoice_number })}`
       : ''
     if (!(await dialog.confirm({
-      title: `Delete ${invoice.invoice_number}?`,
-      message: `This invoice will be removed for good. Any booking extras it billed can be billed again.${linked}`,
+      title: t('Delete {name}?', { name: invoice.invoice_number }),
+      message: `${t('This invoice will be removed for good. Any booking extras it billed can be billed again.')}${linked}`,
       variant: 'danger',
-      confirmText: 'Delete invoice',
-      cancelText: 'Keep it',
+      confirmText: t('Delete invoice'),
+      cancelText: t('Keep it'),
     }))) return
 
     setDeleting(true)
     try {
       const response = await fetch(`/api/invoices/${resolvedParams.id}`, { method: 'DELETE' })
       if (response.ok) {
-        showToast('success', `${invoice.invoice_number} deleted`)
+        showToast('success', t('{number} deleted', { number: invoice.invoice_number }))
         router.push('/invoices')
         return
       }
       const err = await response.json().catch(() => ({}))
-      showToast('error', err.error || 'Could not delete the invoice')
+      showToast('error', t(err.error || 'Could not delete the invoice'))
     } catch (error) {
       console.error('Error deleting invoice:', error)
-      showToast('error', 'Could not delete the invoice')
+      showToast('error', t('Could not delete the invoice'))
     } finally {
       setDeleting(false)
     }
@@ -343,10 +346,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const openPayment = async () => {
     if (invoice?.status === 'draft') {
       const ok = await dialog.confirm({
-        title: 'Mark it as sent first?',
-        message: `${invoice.invoice_number} is still a draft. A payment can only be recorded on a sent invoice. Mark it as sent now and record the payment?`,
-        confirmText: 'Mark sent and continue',
-        cancelText: 'Cancel',
+        title: t('Mark it as sent first?'),
+        message: t('{number} is still a draft. A payment can only be recorded on a sent invoice. Mark it as sent now and record the payment?', { number: invoice.invoice_number }),
+        confirmText: t('Mark sent and continue'),
+        cancelText: t('Cancel'),
       })
       if (!ok) return
       if (!(await handleMarkAsSent())) return
@@ -364,7 +367,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     if (!invoice) return
     const preview = previewDiscount(parseFloat(discountValue) || 0, discountUnit, invoice)
     if (preview.problem) {
-      showToast('error', preview.problem)
+      showToast('error', t(preview.problem))
       return
     }
     setSavingDiscount(true)
@@ -376,16 +379,16 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       })
       if (!response.ok) {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not save the discount')
+        showToast('error', t(err.error || 'Could not save the discount'))
         return
       }
       await fetchInvoice()
       setDiscountOpen(false)
       showToast('success', preview.discount > 0
-        ? `Discount saved. New total ${formatMoney(preview.total, invoice.currency)}`
-        : 'Discount removed')
+        ? t('Discount saved. New total {amount}', { amount: money(preview.total, invoice.currency) })
+        : t('Discount removed'))
     } catch {
-      showToast('error', 'Could not save the discount')
+      showToast('error', t('Could not save the discount'))
     } finally {
       setSavingDiscount(false)
     }
@@ -403,11 +406,11 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         return true
       }
       const err = await response.json().catch(() => ({}))
-      showToast('error', err.error || 'Could not mark the invoice sent')
+      showToast('error', t(err.error || 'Could not mark the invoice sent'))
       return false
     } catch (error) {
       console.error('Error updating invoice:', error)
-      showToast('error', 'Could not mark the invoice sent')
+      showToast('error', t('Could not mark the invoice sent'))
       return false
     }
   }
@@ -418,10 +421,11 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     setGeneratingPDF(true)
     try {
       const { downloadInvoicePDF } = await import('@/lib/invoice-pdf-generator')
-      downloadInvoicePDF(invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoice, identityFromTenant(tenant)))
+      const language = await loadDocumentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
+      downloadInvoicePDF(invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoice, identityFromTenant(tenant)), language)
     } catch (error) {
       console.error('Error generating PDF:', error)
-      showToast('error', 'Failed to generate PDF. Please try again.')
+      showToast('error', t('Failed to generate PDF. Please try again.'))
     } finally {
       setGeneratingPDF(false)
     }
@@ -441,14 +445,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       const data = await response.json()
       
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to send invoice')
+        throw new Error(data.error || msg('Failed to send invoice'))
       }
       
-      showToast('success', 'Invoice sent via WhatsApp!')
+      showToast('success', t('Invoice sent via WhatsApp!'))
       fetchInvoice()
     } catch (error: any) {
       console.error('Error sending WhatsApp:', error)
-      showToast('error', `Failed to send: ${error.message}`)
+      showToast('error', t('Failed to send: {reason}', { reason: t(error.message) }))
     } finally {
       setSendingWhatsApp(false)
     }
@@ -471,11 +475,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     }
     
     const { downloadReceiptPDF } = await import('@/lib/receipt-pdf-generator')
-    downloadReceiptPDF(receiptData, invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(receiptData, identityFromTenant(tenant)))
+    const language = await loadDocumentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
+    downloadReceiptPDF(receiptData, invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(receiptData, identityFromTenant(tenant)), language)
   }
 
   const handleDeletePayment = async (paymentId: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this payment?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this payment?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/invoices/${resolvedParams.id}/payments/${paymentId}`, {
@@ -486,18 +491,18 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         fetchPayments()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not delete the payment')
+        showToast('error', t(err.error || 'Could not delete the payment'))
       }
     } catch (error) {
       console.error('Error deleting payment:', error)
-      showToast('error', 'Could not delete the payment')
+      showToast('error', t('Could not delete the payment'))
     }
   }
 
   const handleCreateFinalInvoice = async () => {
     if (!invoice) return
     
-    if (!(await dialog.confirm({ message: 'Create a Final Invoice for the remaining balance?' }))) return
+    if (!(await dialog.confirm({ message: t('Create a Final Invoice for the remaining balance?') }))) return
 
     setCreatingFinalInvoice(true)
     try {
@@ -549,11 +554,11 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         router.push(`/invoices/${newInvoice.id}`)
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to create final invoice')
+        showToast('error', t(error.error || 'Failed to create final invoice'))
       }
     } catch (error) {
       console.error('Error creating final invoice:', error)
-      showToast('error', 'Failed to create final invoice')
+      showToast('error', t('Failed to create final invoice'))
     } finally {
       setCreatingFinalInvoice(false)
     }
@@ -561,12 +566,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
 
 
   const formatReminderDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
+    return moment(dateString)
   }
 
   const getDisplayStatus = () => {
@@ -601,9 +601,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   if (!invoice) {
     return (
       <div className="p-6 text-center">
-        <p className="text-gray-500">Invoice not found</p>
+        <p className="text-gray-500">{t('Invoice not found')}</p>
         <Link href="/invoices" className="text-primary-500 hover:underline mt-2 inline-block">
-          Back to Invoices
+          {t('Back to Invoices')}
         </Link>
       </div>
     )
@@ -629,27 +629,27 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     <div className="p-6">
       <TripBreadcrumb itineraryId={invoice.itinerary_id} current={invoice.invoice_number} />
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
-          <BackLink fallbackHref="/invoices" fallbackLabel="Invoices" />
+          <BackLink fallbackHref="/invoices" fallbackLabel={t('Invoices')} />
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-semibold text-gray-900">{invoice.invoice_number}</h1>
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${typeConfig.bg} ${typeConfig.color}`}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="text-2xl font-semibold text-gray-900 whitespace-nowrap">{invoice.invoice_number}</h1>
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${typeConfig.bg} ${typeConfig.color}`}>
                 <TypeIcon className="h-3.5 w-3.5" />
-                {typeConfig.label}
-                {invoice.invoice_type !== 'standard' && ` (${invoice.deposit_percent}%)`}
+                {t(typeConfig.label)}
+                {invoice.invoice_type !== 'standard' && ` (${t('{percent}%', { percent: invoice.deposit_percent })})`}
               </span>
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${statusConfig.bg} ${statusConfig.color}`}>
                 <StatusIcon className="h-3.5 w-3.5" />
-                {statusConfig.label}
+                {t(statusConfig.label, undefined, 'invoice')}
               </span>
             </div>
             <p className="text-sm text-gray-500 mt-0.5">{invoice.client_name}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Send via WhatsApp Button */}
           <button
             onClick={handleSendWhatsApp}
@@ -659,12 +659,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             {sendingWhatsApp ? (
               <>
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                Sending...
+                {t('Sending...')}
               </>
             ) : (
               <>
                 <MessageCircle className="h-4 w-4" />
-                Send via WhatsApp
+                {t('Send via WhatsApp')}
               </>
             )}
           </button>
@@ -677,12 +677,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             {generatingPDF ? (
               <>
                 <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
-                Generating...
+                {t('Generating...')}
               </>
             ) : (
               <>
                 <Download className="h-4 w-4" />
-                Download PDF
+                {t('Download PDF')}
               </>
             )}
           </button>
@@ -693,7 +693,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
             >
               <Send className="h-4 w-4" />
-              Mark as Sent
+              {t('Mark as Sent')}
             </button>
           )}
 
@@ -706,12 +706,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               {creatingFinalInvoice ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Creating...
+                  {t('Creating...')}
                 </>
               ) : (
                 <>
                   <Receipt className="h-4 w-4" />
-                  Create Final Invoice
+                  {t('Create Final Invoice')}
                 </>
               )}
             </button>
@@ -723,7 +723,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
             >
               <Plus className="h-4 w-4" />
-              Record Payment
+              {t('Record Payment')}
             </button>
           )}
 
@@ -732,10 +732,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               onClick={handleDeleteInvoice}
               disabled={deleting}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-50"
-              title="Delete this invoice"
+              title={t('Delete this invoice')}
             >
               <Trash2 className="h-4 w-4" />
-              {deleting ? 'Deleting…' : 'Delete'}
+              {deleting ? t('Deleting…') : t('Delete')}
             </button>
           )}
         </div>
@@ -753,12 +753,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               <LinkIcon className={`h-5 w-5 ${invoice.invoice_type === 'final' ? 'text-amber-600' : 'text-primary-600'}`} />
               <div>
                 <p className={`text-sm font-medium ${invoice.invoice_type === 'final' ? 'text-amber-800' : 'text-primary-800'}`}>
-                  {invoice.invoice_type === 'final' ? 'Deposit Invoice' : 'Final Invoice'}
+                  {invoice.invoice_type === 'final' ? t('Deposit Invoice') : t('Final Invoice')}
                 </p>
                 <p className={`text-xs ${invoice.invoice_type === 'final' ? 'text-amber-600' : 'text-primary-600'}`}>
                   {linkedInvoice?.invoice_number || childInvoice?.invoice_number} • 
-                  {' '}{formatMoney(linkedInvoice?.total_amount || childInvoice?.total_amount, linkedInvoice?.currency || childInvoice?.currency || 'EUR')} • 
-                  {' '}{(STATUS_CONFIG[linkedInvoice?.status || childInvoice?.status || 'draft'] ?? STATUS_CONFIG.draft).label}
+                  {' '}{money(linkedInvoice?.total_amount || childInvoice?.total_amount, linkedInvoice?.currency || childInvoice?.currency || 'EUR')} • 
+                  {' '}{t((STATUS_CONFIG[linkedInvoice?.status || childInvoice?.status || 'draft'] ?? STATUS_CONFIG.draft).label, undefined, 'invoice')}
                 </p>
               </div>
             </div>
@@ -770,7 +770,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   : 'text-primary-700 hover:text-primary-800'
               }`}
             >
-              View
+              {t('View')}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -780,27 +780,27 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       {/* Trip Cost Summary */}
       {invoice.invoice_type !== 'standard' && (
         <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Trip Cost Breakdown</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">{t('Trip Cost Breakdown')}</h3>
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <p className="text-xs text-gray-500">Full Trip Cost</p>
-              <p className="text-lg font-bold text-gray-900">
-                {formatMoney(trip.fullTripCost, invoice.currency)}
+              <p className="text-xs text-gray-500">{t('Full Trip Cost')}</p>
+              <p className="text-sm sm:text-lg font-bold text-gray-900">
+                {money(trip.fullTripCost, invoice.currency)}
               </p>
             </div>
             <div>
-              <p className="text-xs text-gray-500">Deposit ({invoice.deposit_percent}%)</p>
-              <p className="text-lg font-bold text-amber-600">
-                {formatMoney(trip.depositAmount, invoice.currency)}
+              <p className="text-xs text-gray-500">{t('Deposit ({percent}%)', { percent: invoice.deposit_percent })}</p>
+              <p className="text-sm sm:text-lg font-bold text-amber-600">
+                {money(trip.depositAmount, invoice.currency)}
                 {invoice.invoice_type === 'deposit' && linkedInvoice === null && childInvoice === null && invoice.status === 'paid' && (
-                  <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Paid</span>
+                  <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">{t('Paid', undefined, 'invoice')}</span>
                 )}
               </p>
             </div>
             <div>
-              <p className="text-xs text-gray-500">Balance Due on Arrival</p>
-              <p className="text-lg font-bold text-primary-600">
-                {formatMoney(trip.balanceAmount, invoice.currency)}
+              <p className="text-xs text-gray-500">{t('Balance Due on Arrival')}</p>
+              <p className="text-sm sm:text-lg font-bold text-primary-600">
+                {money(trip.balanceAmount, invoice.currency)}
               </p>
             </div>
           </div>
@@ -815,7 +815,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           <div className="bg-white rounded-lg border border-gray-200 p-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">Bill To</h3>
+                <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">{t('Bill To')}</h3>
                 <div className="flex items-start gap-3">
                   <div className="p-2 bg-gray-100 rounded-lg">
                     <Building className="h-4 w-4 text-gray-500" />
@@ -834,8 +834,8 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                     <Calendar className="h-4 w-4 text-gray-500" />
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Issue Date</p>
-                    <p className="text-sm font-medium text-gray-900">{new Date(invoice.issue_date).toLocaleDateString()}</p>
+                    <p className="text-xs text-gray-500">{t('Issue Date')}</p>
+                    <p className="text-sm font-medium text-gray-900">{invoice.issue_date ? plainDay(invoice.issue_date) : '-'}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -843,9 +843,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                     <Clock className="h-4 w-4 text-gray-500" />
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Due Date</p>
+                    <p className="text-xs text-gray-500">{t('Due Date')}</p>
                     <p className={`text-sm font-medium ${displayStatus === 'overdue' ? 'text-red-600' : 'text-gray-900'}`}>
-                      {invoice.due_date ? formatDateOnly(invoice.due_date, 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'See payment terms'}
+                      {invoice.due_date ? day(invoice.due_date, { day: 'numeric', month: 'long', year: 'numeric' }) : t('See payment terms')}
                     </p>
                   </div>
                 </div>
@@ -859,53 +859,53 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3">Description</th>
-                    <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3 w-24">Qty</th>
-                    <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3 w-32">Unit Price</th>
-                    <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3 w-32">Amount</th>
+                    <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3">{t('Description')}</th>
+                    <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3 w-24">{t('Qty')}</th>
+                    <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3 w-32">{t('Unit Price')}</th>
+                    <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-5 py-3 w-32">{t('Amount')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {(invoice.line_items || []).map((item, index) => (
                     <tr key={index} className="hover:bg-gray-50">
-                      <td className="px-5 py-4 text-sm text-gray-900">{item.description}</td>
+                      <td className="px-5 py-4 text-sm text-gray-900">{written(item.description)}</td>
                       <td className="px-5 py-4 text-sm text-gray-600 text-center">{item.quantity}</td>
                       <td className="px-5 py-4 text-sm text-gray-600 text-right">
-                        {formatMoney(item.unit_price, invoice.currency)}
+                        {money(item.unit_price, invoice.currency)}
                       </td>
                       <td className="px-5 py-4 text-sm font-medium text-gray-900 text-right">
-                        {formatMoney(item.amount, invoice.currency)}
+                        {money(item.amount, invoice.currency)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="bg-gray-50">
                   <tr className="border-t border-gray-200">
-                    <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">Subtotal</td>
+                    <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">{t('Subtotal')}</td>
                     <td className="px-5 py-3 text-sm font-medium text-gray-900 text-right">
-                      {formatMoney(invoice.subtotal, invoice.currency)}
+                      {money(invoice.subtotal, invoice.currency)}
                     </td>
                   </tr>
                   {Number(invoice.tax_amount) > 0 && (
                     <tr>
                       <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">
-                        Tax ({invoice.tax_rate}%)
+                        {t('Tax ({percent}%)', { percent: invoice.tax_rate })}
                       </td>
                       <td className="px-5 py-3 text-sm text-gray-900 text-right">
-                        {formatMoney(invoice.tax_amount, invoice.currency)}
+                        {money(invoice.tax_amount, invoice.currency)}
                       </td>
                     </tr>
                   )}
                   {Number(invoice.discount_amount) > 0 && !discountOpen && (
                     <tr>
                       <td colSpan={3} className="px-5 py-3 text-sm text-gray-500 text-right">
-                        Discount
+                        {t('Discount')}
                         {!isViewer && canDiscount(invoice) && (
-                          <button type="button" onClick={openDiscount} className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-primary-700 bg-white border border-primary-300 rounded-md hover:bg-primary-50">Change</button>
+                          <button type="button" onClick={openDiscount} className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-primary-700 bg-white border border-primary-300 rounded-md hover:bg-primary-50">{t('Change')}</button>
                         )}
                       </td>
                       <td className="px-5 py-3 text-sm text-green-600 text-right">
-                        -{formatMoney(invoice.discount_amount, invoice.currency)}
+                        -{money(invoice.discount_amount, invoice.currency)}
                       </td>
                     </tr>
                   )}
@@ -918,7 +918,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-700 bg-white border border-primary-300 rounded-lg shadow-sm hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
                         >
                           <Tag className="w-4 h-4" />
-                          Add discount
+                          {t('Add discount')}
                         </button>
                       </td>
                     </tr>
@@ -929,7 +929,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       <tr>
                         <td colSpan={4} className="px-5 py-3">
                           <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-                            <label htmlFor="invoice-discount" className="text-gray-600">Discount</label>
+                            <label htmlFor="invoice-discount" className="text-gray-600">{t('Discount')}</label>
                             <input
                               id="invoice-discount"
                               type="number"
@@ -942,16 +942,16 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                               className="w-28 px-3 py-1.5 text-right border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
                             <select
-                              aria-label="Discount as"
+                              aria-label={t('Discount as')}
                               value={discountUnit}
                               onChange={e => setDiscountUnit(e.target.value as DiscountUnit)}
                               className="px-2 py-1.5 border border-gray-300 rounded-lg bg-white"
                             >
                               <option value="amount">{getCurrencySymbol(invoice.currency) || invoice.currency}</option>
-                              <option value="percent">% of subtotal</option>
+                              <option value="percent">{t('% of subtotal')}</option>
                             </select>
                             <span className="text-gray-500">
-                              = −{formatMoney(preview.discount, invoice.currency)} · new total <strong className="text-gray-900">{formatMoney(preview.total, invoice.currency)}</strong>
+                              = −{money(preview.discount, invoice.currency)} · {t('new total')} <strong className="text-gray-900">{money(preview.total, invoice.currency)}</strong>
                             </span>
                             <button
                               type="button"
@@ -959,22 +959,22 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                               disabled={savingDiscount || !!preview.problem}
                               className="px-3 py-1.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
                             >
-                              {savingDiscount ? 'Saving…' : 'Save'}
+                              {savingDiscount ? t('Saving…') : t('Save')}
                             </button>
-                            <button type="button" onClick={() => setDiscountOpen(false)} className="px-3 py-1.5 text-gray-600 hover:text-gray-900">Cancel</button>
+                            <button type="button" onClick={() => setDiscountOpen(false)} className="px-3 py-1.5 text-gray-600 hover:text-gray-900">{t('Cancel')}</button>
                           </div>
-                          {preview.problem && <p className="mt-1 text-right text-xs text-red-600">{preview.problem}</p>}
+                          {preview.problem && <p className="mt-1 text-right text-xs text-red-600">{t(preview.problem)}</p>}
                         </td>
                       </tr>
                     )
                   })()}
                   <tr className="border-t-2 border-gray-200">
                     <td colSpan={3} className="px-5 py-4 text-sm font-semibold text-gray-900 text-right">
-                      {invoice.invoice_type === 'deposit' ? 'Deposit Amount' : 
-                       invoice.invoice_type === 'final' ? 'Balance Due' : 'Total'}
+                      {invoice.invoice_type === 'deposit' ? t('Deposit Amount') : 
+                       invoice.invoice_type === 'final' ? t('Balance Due') : t('Total')}
                     </td>
                     <td className="px-5 py-4 text-lg font-bold text-gray-900 text-right">
-                      {formatMoney(invoice.total_amount, invoice.currency)}
+                      {money(invoice.total_amount, invoice.currency)}
                     </td>
                   </tr>
                 </tfoot>
@@ -988,14 +988,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {invoice.payment_terms && (
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Payment Terms</h3>
-                    <p className="text-sm text-gray-700">{invoice.payment_terms}</p>
+                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('Payment Terms')}</h3>
+                    <p className="text-sm text-gray-700">{written(invoice.payment_terms)}</p>
                   </div>
                 )}
                 {invoice.notes && (
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Notes</h3>
-                    <p className="text-sm text-gray-700">{invoice.notes}</p>
+                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('Notes')}</h3>
+                    <p className="text-sm text-gray-700">{written(invoice.notes)}</p>
                   </div>
                 )}
               </div>
@@ -1007,28 +1007,28 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         <div className="space-y-6">
           {/* Payment Summary */}
           <div className="bg-white rounded-lg border border-gray-200 p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Payment Summary</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Payment Summary')}</h3>
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-500">
-                  {invoice.invoice_type === 'deposit' ? 'Deposit Amount' : 
-                   invoice.invoice_type === 'final' ? 'Balance Amount' : 'Total Amount'}
+                  {invoice.invoice_type === 'deposit' ? t('Deposit Amount') : 
+                   invoice.invoice_type === 'final' ? t('Balance Amount') : t('Total Amount')}
                 </span>
                 <span className="text-sm font-medium text-gray-900">
-                  {formatMoney(invoice.total_amount, invoice.currency)}
+                  {money(invoice.total_amount, invoice.currency)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-500">Amount Paid</span>
+                <span className="text-sm text-gray-500">{t('Amount Paid')}</span>
                 <span className="text-sm font-medium text-green-600">
-                  {formatMoney(invoice.amount_paid, invoice.currency)}
+                  {money(invoice.amount_paid, invoice.currency)}
                 </span>
               </div>
               <div className="pt-3 border-t border-gray-200">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm font-semibold text-gray-900">Balance Due</span>
+                  <span className="text-sm font-semibold text-gray-900">{t('Balance Due')}</span>
                   <span className={`text-xl font-bold ${Number(invoice.balance_due) > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                    {formatMoney(invoice.balance_due, invoice.currency)}
+                    {money(invoice.balance_due, invoice.currency)}
                   </span>
                 </div>
               </div>
@@ -1040,7 +1040,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 className="w-full mt-5 flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
               >
                 <Plus className="h-4 w-4" />
-                Record Payment
+                {t('Record Payment')}
               </button>
             )}
 
@@ -1053,12 +1053,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 {creatingFinalInvoice ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Creating...
+                    {t('Creating...')}
                   </>
                 ) : (
                   <>
                     <Receipt className="h-4 w-4" />
-                    Create Final Invoice
+                    {t('Create Final Invoice')}
                   </>
                 )}
               </button>
@@ -1072,12 +1072,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               {generatingPDF ? (
                 <>
                   <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
-                  Generating...
+                  {t('Generating...')}
                 </>
               ) : (
                 <>
                   <Download className="h-4 w-4" />
-                  Download PDF
+                  {t('Download PDF')}
                 </>
               )}
             </button>
@@ -1085,13 +1085,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Payment History */}
           <div className="bg-white rounded-lg border border-gray-200 p-5">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Payment History</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Payment History')}</h3>
             {payments.length === 0 ? (
               <div className="text-center py-6">
                 <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
                   <CreditCard className="h-5 w-5 text-gray-400" />
                 </div>
-                <p className="text-sm text-gray-500">No payments recorded</p>
+                <p className="text-sm text-gray-500">{t('No payments recorded')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1103,10 +1103,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       </div>
                       <div>
                         <p className="text-sm font-semibold text-gray-900">
-                          {formatMoney(payment.amount, payment.currency)}
+                          {money(payment.amount, payment.currency)}
                         </p>
                         <p className="text-xs text-gray-500 mt-0.5">
-                          {new Date(payment.payment_date).toLocaleDateString()} • {payment.payment_method?.replace('_', ' ')}
+                          {plainDay(payment.payment_date)} • {method(payment.payment_method)}
                         </p>
                         {payment.transaction_reference && (
                           <p className="text-xs text-gray-400 font-mono mt-0.5">{payment.transaction_reference}</p>
@@ -1117,14 +1117,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       <button
                         onClick={() => handleGenerateReceipt(payment)}
                         className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors"
-                        title="Download Receipt"
+                        title={t('Download Receipt')}
                       >
                         <Receipt className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => handleDeletePayment(payment.id)}
                         className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Delete Payment"
+                        title={t('Delete Payment')}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1138,12 +1138,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           {/* Reminder History */}
           <div className="bg-white rounded-lg border border-gray-200 p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-gray-900">Reminder History</h3>
+              <h3 className="text-sm font-semibold text-gray-900">{t('Reminder History')}</h3>
               <Link 
                 href="/reminders" 
                 className="text-xs text-primary-500 hover:underline"
               >
-                View All
+                {t('View All')}
               </Link>
             </div>
             {reminders.length === 0 ? (
@@ -1151,7 +1151,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
                   <Bell className="h-5 w-5 text-gray-400" />
                 </div>
-                <p className="text-sm text-gray-500">No reminders sent</p>
+                <p className="text-sm text-gray-500">{t('No reminders sent')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1167,24 +1167,24 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium text-gray-900">
-                          {REMINDER_TYPE_LABELS[reminder.reminder_type] || reminder.reminder_type}
+                          {t(REMINDER_TYPE_LABELS[reminder.reminder_type] || reminder.reminder_type)}
                         </p>
                         <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-medium ${
                           reminder.status === 'sent' 
                             ? 'bg-green-100 text-green-700' 
                             : 'bg-red-100 text-red-700'
                         }`}>
-                          {reminder.status}
+                          {language === 'en' ? reminder.status : t(reminder.status === 'sent' ? 'Sent' : 'Failed', undefined, 'reminder')}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
                         {formatReminderDate(reminder.sent_at)}
                       </p>
                       <p className="text-xs text-gray-400 truncate mt-0.5">
-                        To: {reminder.recipient_email}
+                        {t('To: {address}', { address: reminder.recipient_email })}
                       </p>
                       {reminder.error_message && (
-                        <p className="text-xs text-red-500 mt-1">{reminder.error_message}</p>
+                        <p className="text-xs text-red-500 mt-1">{t(reminder.error_message)}</p>
                       )}
                     </div>
                   </div>
@@ -1200,7 +1200,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-              <h2 className="text-base font-semibold text-gray-900">Record Payment</h2>
+              <h2 className="text-base font-semibold text-gray-900">{t('Record Payment')}</h2>
               <button
                 onClick={() => setShowPaymentModal(false)}
                 className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
@@ -1212,14 +1212,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             <form onSubmit={handleRecordPayment} className="p-5 space-y-4">
               <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-sm text-blue-800">
-                  Balance Due: <span className="font-bold">{formatMoney(invoice.balance_due, invoice.currency)}</span>
+                  {t('Balance Due:')} <span className="font-bold">{money(invoice.balance_due, invoice.currency)}</span>
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">
-                    Amount <span className="text-red-500">*</span>
+                    {t('Amount')} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -1233,7 +1233,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Currency</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Currency')}</label>
                   {/* The invoice's own currency: its balance is in it (lib/payment-currency). */}
                   <div className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 text-gray-700">
                     {paymentForm.currency} ({getCurrencySymbol(paymentForm.currency)})
@@ -1243,19 +1243,19 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Payment Method</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Payment Method')}</label>
                   <select
                     value={paymentForm.payment_method}
                     onChange={(e) => setPaymentForm(prev => ({ ...prev, payment_method: e.target.value }))}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white"
                   >
-                    {PAYMENT_METHODS.map(method => (
-                      <option key={method.value} value={method.value}>{method.label}</option>
+                    {PAYMENT_METHODS.map(m => (
+                      <option key={m.value} value={m.value}>{t(m.label)}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Payment Date</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Payment Date')}</label>
                   <input
                     type="date"
                     value={paymentForm.payment_date}
@@ -1266,23 +1266,23 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Transaction Reference</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Transaction Reference')}</label>
                 <input
                   type="text"
                   value={paymentForm.transaction_reference}
                   onChange={(e) => setPaymentForm(prev => ({ ...prev, transaction_reference: e.target.value }))}
-                  placeholder="e.g., TXN-12345"
+                  placeholder={t('e.g., TXN-12345')}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Notes')}</label>
                 <textarea
                   value={paymentForm.notes}
                   onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
                   rows={2}
-                  placeholder="Optional notes..."
+                  placeholder={t('Optional notes...')}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 resize-none"
                 />
               </div>
@@ -1293,14 +1293,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   onClick={() => setShowPaymentModal(false)}
                   className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingPayment}
                   className="px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
                 >
-                  {savingPayment ? 'Recording...' : 'Record Payment'}
+                  {savingPayment ? t('Recording...') : t('Record Payment')}
                 </button>
               </div>
             </form>

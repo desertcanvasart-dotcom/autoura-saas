@@ -13,9 +13,11 @@
 // name on your invoice is not. There is no non-tenant default identity, and
 // there must never be one.
 
-import { contractSettingsFromTenant, contractDepositPercent, paymentTermsText } from '@/lib/contract-terms'
+import { contractSettingsFromTenant, contractDepositPercent, paymentTermsText } from '@/lib/contract-payment'
 
 export interface CompanyIdentity {
+  /** The footer's labels in a customer document's language; English when absent. */
+  footerLabels?: { license: string; tax: string }
   name: string
   email?: string
   phone?: string
@@ -94,8 +96,8 @@ export function letterheadFooterLines(company: CompanyIdentity): string[] {
     .filter((p): p is string => !!p)
     .join('  ·  ')
   const legal = [
-    company.licenseNumber ? `License No. ${company.licenseNumber}` : '',
-    company.taxNumber ? `Tax No. ${company.taxNumber}` : '',
+    company.licenseNumber ? `${company.footerLabels?.license ?? 'License No.'} ${company.licenseNumber}` : '',
+    company.taxNumber ? `${company.footerLabels?.tax ?? 'Tax No.'} ${company.taxNumber}` : '',
   ].filter(Boolean).join('  ·  ')
   const address = (company.address ?? '').replace(/\s*\n\s*/g, ', ')
   return [address, contact, legal].filter(l => l.trim().length > 0)

@@ -11,6 +11,8 @@
 //
 // Display only: what is stored is unchanged. Pure, for the page and tests.
 
+import { msg } from '@/lib/i18n/core'
+
 const WORDS: Record<string, string> = {
   checkin: 'check-in',
   checkout: 'check-out',
@@ -35,10 +37,19 @@ export function serviceLabel(name: string | null | undefined): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** The kinds a service line has, so a screen can translate them. */
+const SERVICE_TYPES: Record<string, string> = {
+  accommodation: msg('Accommodation'), hotel: msg('Hotel'), cruise: msg('Cruise'), transportation: msg('Transportation'),
+  transport: msg('Transport'), transfer: msg('Transfer'), guide: msg('Guide'), entrance: msg('Entrance'), entrance_fee: msg('Entrance fee'),
+  activity: msg('Activity'), meal: msg('Meal'), flight: msg('Flight'), tips: msg('Tips'), tip: msg('Tip'), supplies: msg('Supplies'),
+  service_fee: msg('Service fee'), airport_service: msg('Airport service'), airport_staff: msg('Airport staff'), hotel_service: msg('Hotel service'),
+  other: msg('Other'),
+}
+
 /** "hotel_service" → "Hotel service". */
 export function serviceTypeLabel(type: string | null | undefined): string {
   const text = String(type ?? '').replace(/_+/g, ' ').trim().toLowerCase()
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : ''
+  return SERVICE_TYPES[text.replace(/ /g, '_')] ?? (text ? text.charAt(0).toUpperCase() + text.slice(1) : '')
 }
 
 const SYSTEM_NOTE = /^created via ([^|\n]+?)((?:\s*\|\s*[^|\n]+)*)\s*(?:\n|$)/i

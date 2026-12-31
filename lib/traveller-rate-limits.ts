@@ -15,11 +15,11 @@ function tooMany(resetTime: number, message = TRAVELLER_SLOW_DOWN) {
 }
 
 /** null = go ahead; otherwise the 429 to send back (the same for everyone). */
-export async function travellerSignInLimited(request: NextRequest, tenantId: string, identity: Identity, step: 'code' | 'verify'): Promise<NextResponse | null> {
+export async function travellerSignInLimited(request: NextRequest, tenantId: string, identity: Identity, step: 'code' | 'verify', message = TRAVELLER_SLOW_DOWN): Promise<NextResponse | null> {
   const byIp = await checkSharedRateLimit(`traveller-sign-in:${getClientIdentifier(request)}`, 'travellerSignInIp')
-  if (!byIp.success) return tooMany(byIp.resetTime)
+  if (!byIp.success) return tooMany(byIp.resetTime, message)
   const byIdentity = await checkSharedRateLimit(`traveller-${step}:${tenantId}:${identity.kind}:${identity.value}`, step === 'code' ? 'travellerCodeIdentity' : 'travellerVerifyIdentity')
-  if (!byIdentity.success) return tooMany(byIdentity.resetTime)
+  if (!byIdentity.success) return tooMany(byIdentity.resetTime, message)
   return null
 }
 

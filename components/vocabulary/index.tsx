@@ -9,6 +9,8 @@
 
 import type { MouseEvent, SelectHTMLAttributes } from 'react'
 import { Crown } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import type { VocabularyKind } from '@/lib/vocabulary'
 import { paletteAt, tierPosition, variationDefaultsAt, type TierPalette, type VariationDefaults } from '@/lib/vocabulary-ui'
@@ -24,7 +26,8 @@ export { useVocabulary } from '@/hooks/useVocabulary'
  *  themselves; empty shows `fallback`. */
 export function VocabLabel({ kind, value, fallback = '' }: { kind: VocabularyKind; value: string | null | undefined; fallback?: string }) {
   const { labelFor } = useVocabulary(kind)
-  return <>{value ? labelFor(value) : fallback}</>
+  const { t } = useI18n()
+  return <>{value ? t(labelFor(value)) : fallback}</>
 }
 
 /** Tier label + colour by ladder position. */
@@ -39,10 +42,11 @@ export function useTierPalette(): { labelFor: (key: string | null | undefined) =
 
 export function TierBadge({ tier, className = '' }: { tier: string | null | undefined; className?: string }) {
   const { labelFor, paletteFor } = useTierPalette()
+  const { t } = useI18n()
   if (!tier) return null
   return (
     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${paletteFor(tier).badge} ${className}`}>
-      {labelFor(tier)}
+      {t(labelFor(tier))}
     </span>
   )
 }
@@ -71,11 +75,12 @@ interface VocabSelectProps {
  *  vocabulary no longer offers stays selectable, so editing an old row
  *  never silently blanks it. */
 export function VocabSelect({
-  kind, value, onChange, placeholder = 'Select…', emptyValue = '',
+  kind, value, onChange, placeholder = msg('Select…'), emptyValue = '',
   className = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg',
   name, required, disabled, onClick, 'aria-label': ariaLabel,
 }: VocabSelectProps) {
   const { items, all } = useVocabulary(kind)
+  const { t } = useI18n()
   const known = items.some(i => i.key === value)
   const legacy = value && value !== emptyValue && !known ? (all.find(i => i.key === value)?.label ?? value) : null
   return (
@@ -92,9 +97,9 @@ export function VocabSelect({
       // box. Harmless in forms, where selects are w-full or grid-sized.
       className={`min-w-0 ${className}`}
     >
-      {placeholder !== null && <option value={emptyValue}>{placeholder}</option>}
-      {legacy !== null && <option value={value}>{legacy}</option>}
-      {items.map(i => <option key={i.key} value={i.key}>{i.label}</option>)}
+      {placeholder !== null && <option value={emptyValue}>{t(placeholder)}</option>}
+      {legacy !== null && <option value={value}>{t(legacy)}</option>}
+      {items.map(i => <option key={i.key} value={i.key}>{t(i.label)}</option>)}
     </select>
   )
 }

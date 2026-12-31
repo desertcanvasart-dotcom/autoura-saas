@@ -9,6 +9,7 @@
 // Only a standard invoice has one: a deposit or final invoice is a share of
 // the trip and carries no discount of its own (invoice-money.ts).
 
+import { msg } from '@/lib/i18n/core'
 import { roundToCurrency } from '@/lib/currency-totals'
 
 export type DiscountUnit = 'amount' | 'percent'
@@ -45,8 +46,8 @@ export function previewDiscount(value: number, unit: DiscountUnit, inv: Discount
   const discount = discountAmount(value, unit, inv)
   const total = roundToCurrency(Number(inv.subtotal) + Number(inv.tax_amount) - discount, inv.currency)
   let problem: string | null = null
-  if (unit === 'percent' && value > 100) problem = 'A percentage can be at most 100.'
-  else if (total <= 0) problem = 'The discount must leave a total above zero.'
-  else if (total < Number(inv.amount_paid || 0) - 0.01) problem = 'The total cannot go below what has already been paid. Record a refund first.'
+  if (unit === 'percent' && value > 100) problem = msg('A percentage can be at most 100.')
+  else if (total <= 0) problem = msg('The discount must leave a total above zero.')
+  else if (total < Number(inv.amount_paid || 0) - 0.01) problem = msg('The total cannot go below what has already been paid. Record a refund first.')
   return { discount, total, problem }
 }

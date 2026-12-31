@@ -8,6 +8,8 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import NotificationBell from '@/components/NotificationBell'
 import CommandPalette from '@/components/nav/CommandPalette'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 // Which build you are looking at — shown beside the tenant's name.
 //
@@ -27,12 +29,12 @@ const APP_LABEL =
 /** One role, in the words people use: an owner is shown as Owner, a member as Staff. */
 export function roleLabel(membershipRole: string | null | undefined): string {
   switch (membershipRole) {
-    case 'owner': return 'Owner'
-    case 'admin': return 'Admin'
-    case 'manager': return 'Manager'
-    case 'member': return 'Staff'
-    case 'viewer': return 'Viewer'
-    default: return 'Staff'
+    case 'owner': return msg('Owner')
+    case 'admin': return msg('Admin')
+    case 'manager': return msg('Manager')
+    case 'member': return msg('Staff')
+    case 'viewer': return msg('Viewer')
+    default: return msg('Staff')
   }
 }
 
@@ -49,6 +51,7 @@ interface TopBarProps {
 }
 
 export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }: TopBarProps) {
+  const { t } = useI18n()
   const { tenant } = useTenant()
   const [paletteOpen, setPaletteOpen] = useState(false)
 
@@ -82,7 +85,7 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
           type="button"
           onClick={onToggleSidebar}
           className="lg:hidden p-2 -ml-1 rounded-md text-gray-600 hover:bg-gray-100"
-          aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
+          aria-label={sidebarOpen ? t('Close menu') : t('Open menu')}
           aria-expanded={!!sidebarOpen}
           aria-controls="main-sidebar"
         >
@@ -110,10 +113,10 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
         type="button"
         onClick={() => setPaletteOpen(true)}
         className="hidden sm:flex items-center gap-2 flex-1 min-w-0 max-w-xl h-9 px-3 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-500 hover:border-gray-300"
-        aria-label="Search or jump to"
+        aria-label={t('Search or jump to')}
       >
         <Search size={16} strokeWidth={1.7} aria-hidden />
-        <span className="truncate">Search or jump to… bookings, clients, rate pages, settings</span>
+        <span className="truncate">{t('Search or jump to… bookings, clients, rate pages, settings')}</span>
         <kbd className="ml-auto text-xs border border-gray-200 rounded px-1.5 py-0.5 bg-white">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
 
@@ -122,7 +125,7 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
           type="button"
           onClick={() => setPaletteOpen(true)}
           className="sm:hidden p-2 rounded-md text-gray-600 hover:bg-gray-100"
-          aria-label="Search or jump to"
+          aria-label={t('Search or jump to')}
         >
           <Search size={18} strokeWidth={1.7} />
         </button>
@@ -137,6 +140,7 @@ export default function TopBar({ variant = 'app', sidebarOpen, onToggleSidebar }
 
 function AccountMenu() {
   const router = useRouter()
+  const { t } = useI18n()
   const { profile, user, signOut, isSuperAdmin } = useAuth()
   const { tenant, tenantMember } = useTenant()
   const [open, setOpen] = useState(false)
@@ -179,19 +183,19 @@ function AccountMenu() {
         body: JSON.stringify({ tenant_id: tenantId }),
       })
       const j = await res.json().catch(() => ({}))
-      if (!res.ok || !j.success) throw new Error(j.error || 'Could not switch company')
+      if (!res.ok || !j.success) throw new Error(j.error || t('Could not switch company'))
       // A full load: every context, cache and open page starts again in the
       // new company — nothing from the old one stays on screen.
       window.location.href = '/dashboard'
     } catch (e) {
-      setSwitchError(e instanceof Error ? e.message : 'Could not switch company')
+      setSwitchError(e instanceof Error ? e.message : t('Could not switch company'))
       setSwitching(false)
     }
   }
 
-  const name = profile?.full_name || user?.email || 'You'
+  const name = profile?.full_name || user?.email || t('You')
   // Nothing until the membership has loaded — never a guessed role.
-  const role = tenantMember ? roleLabel(tenantMember.role) : ''
+  const role = tenantMember ? t(roleLabel(tenantMember.role)) : ''
   const go = (href: string) => { setOpen(false); router.push(href) }
 
   return (
@@ -202,7 +206,7 @@ function AccountMenu() {
         className="flex items-center gap-2.5 pl-1 pr-1 sm:pr-2 py-1 rounded-lg hover:bg-gray-100"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Account menu"
+        aria-label={t('Account menu')}
       >
         <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-800 text-xs font-semibold flex items-center justify-center shrink-0">
           {initials(name)}
@@ -222,14 +226,14 @@ function AccountMenu() {
             </p>
             {isSuperAdmin && (
               <span className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                <Shield size={11} strokeWidth={1.7} /> Platform staff
+                <Shield size={11} strokeWidth={1.7} /> {t('Platform staff')}
               </span>
             )}
           </div>
 
           {companies.length > 1 && (
             <div className="py-1 border-b border-gray-100">
-              <p className="px-4 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wider text-gray-400">Switch company</p>
+              <p className="px-4 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wider text-gray-400">{t('Switch company')}</p>
               {companies.map(c => (
                 <button
                   key={c.tenant_id}
@@ -240,7 +244,7 @@ function AccountMenu() {
                   className="w-full flex items-center gap-2 px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   <span className="truncate">{c.company_name}</span>
-                  <span className="text-xs text-gray-400">{roleLabel(c.role)}</span>
+                  <span className="text-xs text-gray-400">{t(roleLabel(c.role))}</span>
                   {c.tenant_id === tenant?.id && <Check size={14} strokeWidth={1.7} className="ml-auto text-primary-700" />}
                 </button>
               ))}
@@ -249,14 +253,14 @@ function AccountMenu() {
           )}
 
           <div className="py-1">
-            <MenuItem icon={User} label="Profile" onClick={() => go('/settings/profile')} />
-            <MenuItem icon={Settings} label="Settings" onClick={() => go('/settings/profile')} />
-            {isSuperAdmin && <MenuItem icon={Shield} label="Platform admin" onClick={() => go('/super-admin')} />}
+            <MenuItem icon={User} label={t('Profile')} onClick={() => go('/settings/profile')} />
+            <MenuItem icon={Settings} label={t('Settings')} onClick={() => go('/settings/profile')} />
+            {isSuperAdmin && <MenuItem icon={Shield} label={t('Platform admin')} onClick={() => go('/super-admin')} />}
           </div>
           <div className="pt-1 border-t border-gray-100">
             <MenuItem
               icon={LogOut}
-              label="Sign out"
+              label={t('Sign out')}
               onClick={async () => {
                 setOpen(false)
                 try { await signOut() } catch (error) { console.error('Sign out error:', error) }

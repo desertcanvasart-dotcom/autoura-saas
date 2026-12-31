@@ -14,7 +14,10 @@
 // ship left from, or "round trip" on a one-way sailing. Ports it cannot place
 // on the river, and a ship that starts and ends in one port, are left alone.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export type Heading = 'north' | 'south'
+const HEADING_WORDS: Record<Heading, string> = { north: msg('north'), south: msg('south') }
 
 /** A picked ship's sailing, as the Rates hold it. */
 export interface ShipSailing {
@@ -128,7 +131,9 @@ export function cruiseDirectionMismatches(
 }
 
 /** "Day 5 says “continue sailing north”, but CROWN III sails Luxor → Aswan (south)." */
-export function directionLine(m: CruiseDirectionMismatch): string {
-  const said = m.kind === 'round_trip' ? 'calls it a round trip' : `says “${m.said}”`
-  return `Day ${m.dayNumber} ${said}, but ${m.ship} sails ${m.from} → ${m.to} (${m.heading}).`
+export function directionLine(m: CruiseDirectionMismatch, { t }: Words = ENGLISH): string {
+  const vars = { day: m.dayNumber, said: m.said, ship: m.ship, from: m.from, to: m.to, heading: t(HEADING_WORDS[m.heading]) }
+  return m.kind === 'round_trip'
+    ? t('Day {day} calls it a round trip, but {ship} sails {from} → {to} ({heading}).', vars)
+    : t('Day {day} says “{said}”, but {ship} sails {from} → {to} ({heading}).', vars)
 }

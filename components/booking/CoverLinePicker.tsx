@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { Loader2, UserCheck } from 'lucide-react'
+import { useBookingWords } from '@/components/booking/useBookingWords'
+import { msg } from '@/lib/i18n/core'
 
 // Who covers one service line: one of the agency's own people or cars
 // (assigned at once, with a warning when they are booked elsewhere that day),
@@ -14,7 +16,7 @@ interface SupplierOption { supplier_id: string; name: string; cost: number | nul
 interface Options { can_change: boolean; own: OwnOption[]; suppliers: SupplierOption[]; compares_rates: boolean; uses_network?: boolean }
 
 const OWN_KIND: Record<string, string> = {
-  vehicle: 'Car', driver: 'Driver', guide: 'Guide', airport_staff: 'Airport staff', hotel_staff: 'Hotel staff',
+  vehicle: msg('Car'), driver: msg('Driver'), guide: msg('Guide'), airport_staff: msg('Airport staff'), hotel_staff: msg('Hotel staff'),
 }
 
 export default function CoverLinePicker({
@@ -30,6 +32,7 @@ export default function CoverLinePicker({
   onSaved: () => void
   notify: (type: 'success' | 'error' | 'info', message: string) => void
 }) {
+  const { t, amount } = useBookingWords()
   const [open, setOpen] = useState(false)
   const [options, setOptions] = useState<Options | null>(null)
   const [choice, setChoice] = useState('')
@@ -45,7 +48,7 @@ export default function CoverLinePicker({
     const res = await fetch(url)
     const data = await res.json().catch(() => ({}))
     if (res.ok && data.success) setOptions(data.data)
-    else { notify('error', data.error || 'Could not load who can cover this'); setOpen(false) }
+    else { notify('error', t(data.error || 'Could not load who can cover this')); setOpen(false) }
   }
 
   const save = async () => {
@@ -59,13 +62,13 @@ export default function CoverLinePicker({
         body: JSON.stringify(kind === 'own' ? { kind, resource_type: a, resource_id: b } : { kind, supplier_id: a }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { notify('error', data.error || 'Could not save'); return }
+      if (!res.ok || !data.success) { notify('error', t(data.error || 'Could not save')); return }
       if (data.clashes?.length) {
-        notify('info', `Assigned — note: also booked on ${data.clashes.map((c: { conflicting_itinerary: string }) => c.conflicting_itinerary).join(', ')} that day`)
+        notify('info', t('Assigned — note: also booked on {trips} that day', { trips: data.clashes.map((c: { conflicting_itinerary: string }) => c.conflicting_itinerary).join(', ') }))
       } else if (data.no_cost_reason) {
-        notify('info', `Supplier set — no cost yet (${data.no_cost_reason}). Enter what they agreed.`)
+        notify('info', t('Supplier set — no cost yet ({why}). Enter what they agreed.', { why: t(data.no_cost_reason) }))
       } else {
-        notify('success', kind === 'own' ? 'Assigned' : 'Supplier set')
+        notify('success', kind === 'own' ? t('Assigned') : t('Supplier set'))
       }
       setOpen(false)
       onSaved()
@@ -81,77 +84,76 @@ export default function CoverLinePicker({
         onClick={toggle}
         className="inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"
       >
-        <UserCheck className="w-3.5 h-3.5" /> Who covers it
+        <UserCheck className="w-3.5 h-3.5" /> {t('Who covers it')}
       </button>
       {open && (
         <div className="absolute z-20 mt-1 w-72 rounded-lg border border-gray-200 bg-white p-3 shadow-lg text-left">
           {!options ? (
-            <p className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…</p>
+            <p className="text-xs text-gray-500 flex items-center gap-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('Loading…')}</p>
           ) : !options.can_change ? (
-            <p className="text-xs text-gray-600">Move the line back to <b>To arrange</b> first to change who covers it.</p>
+            <p className="text-xs text-gray-600">{t('Move the line back to “To arrange” first to change who covers it.')}</p>
           ) : options.own.length === 0 && options.suppliers.length === 0 ? (
             <p className="text-xs text-gray-600">
-              Nobody to offer: no own people or cars, and no supplier of this kind in your supplier book.
-              Add one under Contacts → Suppliers{options.uses_network ? <>, or <a href="/suppliers?tab=network" className="text-blue-700 underline">find one in the network</a></> : null}.
+              {t('Nobody to offer: no own people or cars, and no supplier of this kind in your supplier book. Add one under Contacts → Suppliers.')}{options.uses_network ? <> <a href="/suppliers?tab=network" className="text-blue-700 underline">{t('Or find one in the network')}</a></> : null}
             </p>
           ) : (
             <>
               <select
-                aria-label="Who covers this line"
+                aria-label={t('Who covers this line')}
                 value={choice}
                 onChange={e => setChoice(e.target.value)}
                 className="!text-xs !py-1.5"
               >
-                <option value="">Choose…</option>
+                <option value="">{t('Choose…')}</option>
                 {options.own.length > 0 && (
-                  <optgroup label="Assign directly (your team and cars)">
+                  <optgroup label={t('Assign directly (your team and cars)')}>
                     {options.own.map(o => (
                       <option key={`${o.resource_type}:${o.resource_id}`} value={`own|${o.resource_type}|${o.resource_id}`}>
-                        {OWN_KIND[o.resource_type] ?? o.resource_type}: {o.name}{o.detail ? ` · ${o.detail}` : ''}{o.day_off ? ' · day off' : ''}
+                        {t(OWN_KIND[o.resource_type] ?? o.resource_type)}: {o.name}{o.detail ? ` · ${o.detail}` : ''}{o.day_off ? ` · ${t('day off')}` : ''}
                       </option>
                     ))}
                   </optgroup>
                 )}
                 {options.suppliers.some(s => !s.other && !s.network) && (
-                  <optgroup label="Suppliers with a rate for this">
+                  <optgroup label={t('Suppliers with a rate for this')}>
                     {options.suppliers.filter(s => !s.other && !s.network).map(s => (
                       <option key={s.supplier_id} value={`supplier|${s.supplier_id}`}>
-                        {s.preferred ? '★ ' : ''}{s.name} — {s.cost !== null ? `${currency} ${s.cost.toFixed(2)}` : 'no rate'}{s.day_off ? ' · day off' : ''}
+                        {s.preferred ? '★ ' : ''}{s.name} — {s.cost !== null ? amount(s.cost, currency) : t('no rate')}{s.day_off ? ` · ${t('day off')}` : ''}
                       </option>
                     ))}
                   </optgroup>
                 )}
                 {options.suppliers.some(s => s.other && !s.network) && (
-                  <optgroup label="Other suppliers of this kind (no rate — enter what they agree)">
+                  <optgroup label={t('Other suppliers of this kind (no rate — enter what they agree)')}>
                     {options.suppliers.filter(s => s.other && !s.network).map(s => (
                       <option key={s.supplier_id} value={`supplier|${s.supplier_id}`}>
-                        {s.name}{s.day_off ? ' · day off' : ''}
+                        {s.name}{s.day_off ? ` · ${t('day off')}` : ''}
                       </option>
                     ))}
                   </optgroup>
                 )}
                 {options.suppliers.some(s => s.network) && (
-                  <optgroup label="Network suppliers (verified by Autoura — agree the price)">
+                  <optgroup label={t('Network suppliers (verified by Autoura — agree the price)')}>
                     {options.suppliers.filter(s => s.network).map(s => (
                       <option key={s.supplier_id} value={`supplier|${s.supplier_id}`}>
-                        {s.name}{s.cost !== null ? ` — ${currency} ${s.cost.toFixed(2)}` : ''}{s.day_off ? ' · day off' : ''}
+                        {s.name}{s.cost !== null ? ` — ${amount(s.cost, currency)}` : ''}{s.day_off ? ` · ${t('day off')}` : ''}
                       </option>
                     ))}
                   </optgroup>
                 )}
               </select>
               {options.uses_network && (
-                <a href="/suppliers?tab=network" className="mt-2 block text-xs text-blue-700 hover:underline">Find more in the network →</a>
+                <a href="/suppliers?tab=network" className="mt-2 block text-xs text-blue-700 hover:underline">{t('Find more in the network →')}</a>
               )}
               <div className="mt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setOpen(false)} className="px-2 py-1 text-xs text-gray-600">Cancel</button>
+                <button type="button" onClick={() => setOpen(false)} className="px-2 py-1 text-xs text-gray-600">{t('Cancel')}</button>
                 <button
                   type="button"
                   onClick={save}
                   disabled={!choice || busy}
                   className="px-2.5 py-1 text-xs font-medium rounded-md bg-primary-600 text-white disabled:opacity-50"
                 >
-                  {busy ? 'Saving…' : 'Save'}
+                  {busy ? t('Saving…') : t('Save')}
                 </button>
               </div>
             </>

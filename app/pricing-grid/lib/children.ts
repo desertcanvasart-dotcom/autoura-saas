@@ -6,6 +6,7 @@
 // depend on who is a child. An amount typed for a child is kept by the child's
 // place in the list: when a child leaves, the amounts of the others move with them.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { GridConfig, GridDay, GridTotals } from '../types'
 import { childParty, cleanChildAges, roomNeedsCheck, type ChildAge } from '@/lib/pricing/child-price'
 import { childLabel, partyText, quotePriceRows, type PriceRow } from '@/lib/quotes/quote-travellers'
@@ -60,31 +61,31 @@ export function gridPriceRows(totals: GridTotals, config: GridConfig): PriceRow[
   return totals.children ? quotePriceRows({ num_travelers: config.pax, price_per_person: totals.sellingPricePerPerson, child_prices: totals.children }) : null
 }
 
-const MENTIONS_CHILDREN = /\b(child(ren)?|kids?|bab(y|ies)|infants?|toddlers?)\b/i
+const MENTIONS_CHILDREN = /\b(child(ren)?|kids?|bab(y|ies)|infants?|toddlers?|niñ[oa]s?|hij[oa]s?)\b|\bbeb[eé]/i
 
 /** Pasted text gives a number of people, not who is a child. */
-export function pastedChildrenNote(text: string, hadChildren: boolean): string | null {
+export function pastedChildrenNote(text: string, hadChildren: boolean, { t }: Words = ENGLISH): string | null {
   return hadChildren || MENTIONS_CHILDREN.test(text)
-    ? 'Children: the text was read as a number of travellers only. Check Adults and Children at the top, with each child’s age.'
+    ? t('Children: the text was read as a number of travellers only. Check Adults and Children at the top, with each child’s age.')
     : null
 }
 
 /** What staff should check about the children, in words. */
-export function childNotes(config: GridConfig, days: GridDay[]): string[] {
+export function childNotes(config: GridConfig, days: GridDay[], { t }: Words = ENGLISH): string[] {
   const ages = cleanChildAges(config.childAges, config.pax)
   if (ages.length === 0) return []
   const party = childParty(config)
-  if (!party) return ['Partner quotes use the adult price for children.']
+  if (!party) return [t('Partner quotes use the adult price for children.')]
   const notes: string[] = []
   const missing = ages.filter(a => a === null).length
   if (missing > 0) {
     notes.push(missing === 1
-      ? `${ages.length === 1 ? 'The child has' : 'One child has'} no age, so pays the adult price. Add the age at the top.`
-      : `${missing} children have no age, so they pay the adult price. Add their ages at the top.`)
+      ? (ages.length === 1 ? t('The child has no age, so pays the adult price. Add the age at the top.') : t('One child has no age, so pays the adult price. Add the age at the top.'))
+      : t('{count} children have no age, so they pay the adult price. Add their ages at the top.', { count: missing }))
   }
   const sleeps = days.some(d => d.slots.some(s => (s.slotId === 'accommodation' || s.slotId === 'cruise') && (s.selectedItems.length > 0 || s.customAmount > 0)))
   if (sleeps && roomNeedsCheck(ages, config.pax, party.rules)) {
-    notes.push('Check the rooms: many hotels and ships allow only one child per two adults at a child price. You can type a child’s price under the hotel or cruise.')
+    notes.push(t('Check the rooms: many hotels and ships allow only one child per two adults at a child price. You can type a child’s price under the hotel or cruise.'))
   }
   return notes
 }

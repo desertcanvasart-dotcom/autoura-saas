@@ -15,6 +15,7 @@
 // or a line reloaded from before its rate id was stored) keeps the price it
 // carries, and the save says so — it is never silently priced at 0.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { GridDay, RateOption, SelectedItem } from '@/app/pricing-grid/types'
 import { optionsOfEveryTier } from '@/app/pricing-grid/lib/rate-options'
 import { isStaySlot } from '@/app/pricing-grid/lib/single-supplement'
@@ -41,11 +42,11 @@ export const unseatedRoutes = (days: GridDay[]): Array<{ dayNumber: number; name
     .filter(i => isNoVehicle(i.rateId)).map(i => ({ dayNumber: d.dayNumber, name: routeLabel(i.name) })))
 
 /** What the save says about them; null when there are none. */
-export function unseatedWarning(days: GridDay[], pax: number): string | null {
+export function unseatedWarning(days: GridDay[], pax: number, { t }: Words = ENGLISH): string | null {
   const routes = unseatedRoutes(days)
   if (routes.length === 0) return null
-  const list = routes.slice(0, 5).map(r => `${r.name} (day ${r.dayNumber})`).join('; ')
-  return `Not priced: no vehicle seats ${pax} people on ${list}${routes.length > 5 ? ' …' : ''}. Choose the vehicle and how many in the day's Transport.`
+  const list = routes.slice(0, 5).map(r => t('{name} (day {n})', { name: r.name, n: r.dayNumber })).join('; ')
+  return t('Not priced: no vehicle seats {pax} people on {list}. Choose the vehicle and how many in the day\'s Transport.', { pax, list: `${list}${routes.length > 5 ? ' …' : ''}` })
 }
 
 export interface KeptLine {
@@ -145,25 +146,32 @@ export function repriceGridDays(
 }
 
 /** What the save tells the operator about the prices it changed or kept. */
-export function repriceWarnings(repriced: RepricedLine[], kept: KeptLine[], passport: 'eu' | 'non_eu', unpriced: UnpricedNight[] = []): string[] {
+export function repriceWarnings(repriced: RepricedLine[], kept: KeptLine[], passport: 'eu' | 'non_eu', unpriced: UnpricedNight[] = [], { t, tn }: Words = ENGLISH): string[] {
+  const lineOf = (name: string, day: number) => t('{name} (day {n})', { name, n: day })
+  const more = (all: readonly unknown[]) => (all.length > 5 ? ' …' : '')
   const warnings: string[] = []
   if (unpriced.length > 0) {
-    const list = unpriced.slice(0, 5).map(u => `${u.name} on ${u.date} (day ${u.dayNumber})`).join('; ')
-    warnings.push(`${unpriced.length === 1 ? 'One night has' : `${unpriced.length} nights have`} no price, because no price period covers the date: ${list}${unpriced.length > 5 ? ' …' : ''}. The quote cannot be sent until ${unpriced.length === 1 ? 'it has' : 'they have'} one.`)
+    const list = unpriced.slice(0, 5).map(u => t('{name} on {date} (day {n})', { name: u.name, date: u.date, n: u.dayNumber })).join('; ')
+    warnings.push(tn(unpriced.length, {
+      one: 'One night has no price, because no price period covers the date: {list}. The quote cannot be sent until it has one.',
+      other: '{count} nights have no price, because no price period covers the date: {list}. The quote cannot be sent until they have one.',
+    }, { list: list + more(unpriced) }))
   }
   const rate = (r: { eur: number; nonEur: number }) => (passport === 'eu' ? r.eur : r.nonEur)
   const moved = repriced.filter(r => rate(r.from) !== rate(r.to))
   if (moved.length > 0) {
-    const list = moved.slice(0, 5).map(r => `${r.name} (day ${r.dayNumber}): ${rate(r.from)} → ${rate(r.to)}`).join('; ')
-    warnings.push(
-      `${moved.length} rate${moved.length === 1 ? ' has' : 's have'} changed since ${moved.length === 1 ? 'it was' : 'they were'} picked, and the trip was saved at today's ${moved.length === 1 ? 'rate' : 'rates'}: ${list}${moved.length > 5 ? ' …' : ''}`
-    )
+    const list = moved.slice(0, 5).map(r => `${lineOf(r.name, r.dayNumber)}: ${rate(r.from)} → ${rate(r.to)}`).join('; ')
+    warnings.push(tn(moved.length, {
+      one: '{count} rate has changed since it was picked, and the trip was saved at today\'s rate: {list}',
+      other: '{count} rates have changed since they were picked, and the trip was saved at today\'s rates: {list}',
+    }, { list: list + more(moved) }))
   }
   if (kept.length > 0) {
-    const list = kept.slice(0, 5).map(k => `${k.name} (day ${k.dayNumber})`).join('; ')
-    warnings.push(
-      `${kept.length} line${kept.length === 1 ? ' was' : 's were'} saved at the price ${kept.length === 1 ? 'it' : 'they'} already had — ${kept.length === 1 ? 'its rate is' : 'their rates are'} not in your current rates: ${list}${kept.length > 5 ? ' …' : ''}. Pick ${kept.length === 1 ? 'it' : 'them'} again to price from your rates.`
-    )
+    const list = kept.slice(0, 5).map(k => lineOf(k.name, k.dayNumber)).join('; ')
+    warnings.push(tn(kept.length, {
+      one: '{count} line was saved at the price it already had — its rate is not in your current rates: {list}. Pick it again to price from your rates.',
+      other: '{count} lines were saved at the price they already had — their rates are not in your current rates: {list}. Pick them again to price from your rates.',
+    }, { list: list + more(kept) }))
   }
   return warnings
 }

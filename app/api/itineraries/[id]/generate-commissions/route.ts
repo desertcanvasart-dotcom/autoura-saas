@@ -12,6 +12,7 @@
 // services yields zero rows, and that must be distinguishable from a broken
 // run.
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -38,7 +39,7 @@ export async function POST(
     }
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
     const { id: itineraryId } = await params
 
@@ -48,11 +49,11 @@ export async function POST(
       .eq('id', itineraryId)
       .single()
     if (itinError || !itinerary) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
     // A cancelled trip earns and owes no commission (documents audit, round 12).
     if (itinerary.status === 'cancelled') {
-      return NextResponse.json({ success: false, error: 'The trip is cancelled — no commissions to generate' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('The trip is cancelled — no commissions to generate') }, { status: 409 })
     }
 
     // select('*') everywhere: sold_by_supplier_id (migration 303) must ride
@@ -62,7 +63,7 @@ export async function POST(
       .select('*')
       .eq('itinerary_id', itineraryId)
     if (servicesError) {
-      return NextResponse.json({ success: false, error: 'Failed to fetch services' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to fetch services') }, { status: 500 })
     }
 
     const rows = (services ?? []) as Array<Record<string, unknown>>
@@ -84,7 +85,7 @@ export async function POST(
       .select('id, name, default_commission_rate, commission_type')
       .in('id', partyIds)
     if (suppliersError) {
-      return NextResponse.json({ success: false, error: 'Failed to fetch suppliers' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to fetch suppliers') }, { status: 500 })
     }
     const supplierById = new Map<string, CommissionSupplier>(
       (suppliers ?? []).map(sup => [sup.id, sup as CommissionSupplier])
@@ -136,7 +137,7 @@ export async function POST(
       .select('id')
     if (claimError) {
       console.error('Error claiming services for commissions:', claimError)
-      return NextResponse.json({ success: false, error: 'Failed to create commissions' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to create commissions') }, { status: 500 })
     }
     const claimed = new Set((claimedRows ?? []).map(r => r.id as string))
     const claimedPairs = pairs.filter(p => claimed.has(p.serviceId))
@@ -163,7 +164,7 @@ export async function POST(
     if (createError) {
       console.error('Error creating commissions:', createError)
       await release()
-      return NextResponse.json({ success: false, error: 'Failed to create commissions' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to create commissions') }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -175,6 +176,6 @@ export async function POST(
     })
   } catch (error) {
     console.error('Error generating commissions:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

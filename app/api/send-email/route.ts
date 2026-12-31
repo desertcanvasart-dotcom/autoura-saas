@@ -1,9 +1,12 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { expiredGate } from '@/lib/pricing/expired-check'
 import { NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
-import { generateEmailTemplate } from '@/lib/communication-utils'
+import { generateEmailTemplate } from '@/lib/email/itinerary-email'
+import { messageWording } from '@/lib/itineraries/language'
+import { sayer } from '@/lib/itineraries/wording'
 import { formatCurrency } from '@/lib/currency'
 import { currencyDecimals } from '@/lib/currency-totals'
 import { contractDepositPercent, contractSettingsFromTenant } from '@/lib/contract-terms'
@@ -47,11 +50,11 @@ async function handle(request: Request, preview: boolean) {
       .eq('id', auth.tenant_id!)
       .maybeSingle()
 
-    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete, confirm_expired } = await request.json()
+    const { itineraryId, clientName, clientEmail, pdfBase64, allow_incomplete, confirm_expired, breakdown } = await request.json()
 
     if (!clientEmail) {
       return NextResponse.json(
-        { success: false, error: 'Client email is required' },
+        { success: false, error: msg('Client email is required') },
         { status: 400 }
       )
     }
@@ -75,7 +78,7 @@ async function handle(request: Request, preview: boolean) {
 
     if (!itinerary) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
@@ -95,7 +98,7 @@ async function handle(request: Request, preview: boolean) {
     // A failed read must not become a smaller total (silent-empty is the enemy).
     if (daysError || servicesError) {
       return NextResponse.json(
-        { success: false, error: 'Could not read the itinerary services' },
+        { success: false, error: msg('Could not read the itinerary services') },
         { status: 500 }
       )
     }
@@ -129,7 +132,7 @@ async function handle(request: Request, preview: boolean) {
     const priceCheck = checkAmountDeliverable(totalCost, { currency })
     if (!priceCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary price is not deliverable', violations: priceCheck.violations },
+        { success: false, error: msg('Itinerary price is not deliverable'), violations: priceCheck.violations },
         { status: 422 }
       )
     }
@@ -164,13 +167,16 @@ async function handle(request: Request, preview: boolean) {
     }
 
     // No client quote (a partner's trip, say): the PDF alone.
+    // In the customer's language when the PDF is (every sentence approved).
+    const wording = await messageWording(createAdminClient() as never, auth.tenant_id!, itinerary.id, breakdown === true)
+    const { phrase, say, money } = sayer(wording)
     // Generate email HTML
     const emailHtml = generateEmailTemplate(
       recipientName,
       itineraryCode,
-      tripName,
+      say(tripName),
       // ¥450,000, not "JPY 450000.00".
-      formatCurrency(totalCost, currency, { decimals: currencyDecimals(currency) }),
+      wording ? money(totalCost, currency) : formatCurrency(totalCost, currency, { decimals: currencyDecimals(currency) }),
       {
         company: tenant?.company_name || '',
         email: tenant?.contact_email || '',
@@ -178,10 +184,11 @@ async function handle(request: Request, preview: boolean) {
         website: tenant?.company_website || '',
       },
       // The deposit the operator asks for (Settings → Organization).
-      contractDepositPercent(contractSettingsFromTenant(tenant))
+      contractDepositPercent(contractSettingsFromTenant(tenant)),
+      wording,
     )
 
-    const subject = `Your Tour Itinerary - ${tripName} (${itineraryCode})`
+    const subject = phrase('Your Tour Itinerary - {trip} ({code})', { trip: say(tripName), code: itineraryCode })
     if (preview) {
       return previewResponse({ to: clientEmail, bcc: tenant?.contact_email || undefined, subject, html: emailHtml, attachments: [pdfName] })
     }
@@ -206,7 +213,7 @@ async function handle(request: Request, preview: boolean) {
         return NextResponse.json(
           {
             success: false,
-            error: 'Email is not configured.',
+            error: msg('Email is not configured.'),
             details:
               'Set RESEND_API_KEY and RESEND_FROM_EMAIL, and verify the sending domain in Resend.'
           },
@@ -214,7 +221,7 @@ async function handle(request: Request, preview: boolean) {
         )
       }
       return NextResponse.json(
-        { success: false, error: 'Failed to send email', message: result.error },
+        { success: false, error: msg('Failed to send email'), message: result.error },
         { status: 500 }
       )
     }
@@ -230,7 +237,7 @@ async function handle(request: Request, preview: boolean) {
     return NextResponse.json(
       {
         success: false,
-        error: 'Failed to send email',
+        error: msg('Failed to send email'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }

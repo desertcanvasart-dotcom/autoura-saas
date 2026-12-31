@@ -1,5 +1,7 @@
 'use client'
 
+import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
+import { createClient } from '@/app/supabase'
 import { receiptNumberFor } from '@/lib/receipt-number'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
@@ -178,7 +180,8 @@ export default function ReceiptsPage() {
         client_name: payment.client_name,
         total_amount: payment.amount,
         currency: payment.currency
-      }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(payment, identityFromTenant(tenant)))
+      }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(payment, identityFromTenant(tenant)),
+        await loadDocumentLanguage(createClient(), tenant?.id, payment.source === 'itinerary' ? { itineraryId: payment.source_id } : { invoiceId: payment.source_id }))
     } catch (error) {
       console.error('Error downloading receipt:', error)
       showToast('error', 'Failed to download receipt')

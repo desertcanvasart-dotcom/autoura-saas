@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/app/supabase'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 /** Where a confirmation link lands: the sign-in page, told the email is confirmed. */
 export const confirmationRedirect = () => `${window.location.origin}/login?confirmed=1`
@@ -11,13 +12,14 @@ export const confirmationRedirect = () => `${window.location.origin}/login?confi
  * person whose email never arrived was stuck at "Email not confirmed".
  */
 export default function ResendConfirmation({ email, className }: { email: string; className?: string }) {
+  const { t } = useI18n()
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [message, setMessage] = useState('')
 
   const resend = async () => {
     if (!email) {
       setState('error')
-      setMessage('Enter your email address above first.')
+      setMessage(t('Enter your email address above first.'))
       return
     }
     setState('sending')
@@ -28,10 +30,10 @@ export default function ResendConfirmation({ email, className }: { email: string
     })
     if (error) {
       setState('error')
-      setMessage(error.message || 'The email could not be sent. Please try again in a minute.')
+      setMessage(t(error.message || 'The email could not be sent. Please try again in a minute.'))
     } else {
       setState('sent')
-      setMessage(`A new confirmation link is on its way to ${email}.`)
+      setMessage(t('A new confirmation link is on its way to {email}.', { email }))
     }
   }
 
@@ -43,7 +45,7 @@ export default function ResendConfirmation({ email, className }: { email: string
         disabled={state === 'sending'}
         className="text-sm font-medium text-[#263A29] underline disabled:opacity-50"
       >
-        {state === 'sending' ? 'Sending…' : 'Resend the confirmation email'}
+        {state === 'sending' ? t('Sending…') : t('Resend the confirmation email')}
       </button>
       {message && (
         <p role="status" className={`text-sm mt-1 ${state === 'error' ? 'text-red-700' : 'text-gray-600'}`}>{message}</p>

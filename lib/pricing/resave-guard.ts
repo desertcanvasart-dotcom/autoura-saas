@@ -12,6 +12,7 @@
 // Asked before anything is written. A read that fails refuses the save: "not
 // booked" is never a guess.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** The customer (or partner) has these: a price change is one they can see. */
@@ -36,13 +37,13 @@ export async function bookingOfTrip(db: SupabaseClient, tenantId: string, itiner
 /** Why this save must stop and ask, or null. `updateSent`: staff said to change the quote already sent. */
 export async function resaveStop(
   db: SupabaseClient, tenantId: string,
-  trip: { itineraryId: string; type: 'b2c' | 'b2b' }, updateSent: boolean,
+  trip: { itineraryId: string; type: 'b2c' | 'b2b' }, updateSent: boolean, { t }: Words = ENGLISH,
 ): Promise<ResaveStop | null> {
   const booked = await bookingOfTrip(db, tenantId, trip.itineraryId)
   if (booked) {
     return {
       reason: 'booked', number: booked,
-      error: `${booked} is a booking of this trip, so its costs stay as they were agreed. Save your changes as a new trip instead.`,
+      error: t('{number} is a booking of this trip, so its costs stay as they were agreed. Save your changes as a new trip instead.', { number: booked }),
     }
   }
   if (updateSent) return null
@@ -57,6 +58,6 @@ export async function resaveStop(
   if (!open || !isSentQuote(trip.type, open.status)) return null
   return {
     reason: 'sent', quoteId: open.id, number: open.quote_number,
-    error: `${open.quote_number} was already sent. Say whether to change it or to make a new quote.`,
+    error: t('{number} was already sent. Say whether to change it or to make a new quote.', { number: open.quote_number }),
   }
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { isViewer, withoutNotes, withoutPassport } from '@/lib/viewer-reads'
@@ -65,7 +66,7 @@ export async function GET(
     if (error || !booking) {
       console.error('❌ Booking not found:', error)
       return NextResponse.json(
-        { success: false, error: 'Booking not found' },
+        { success: false, error: msg('Booking not found') },
         { status: 404 }
       )
     }
@@ -99,7 +100,7 @@ export async function GET(
   } catch (error: any) {
     console.error('❌ Error in booking GET:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -127,7 +128,7 @@ export async function PATCH(
     // Only managers and above can update bookings
     if (!['owner', 'admin', 'manager'].includes(role || '')) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -167,7 +168,7 @@ export async function PATCH(
         adminClient.from('booking_supplier_status').select('status').eq('booking_id', id).eq('tenant_id', tenant_id),
       ])
       if (!current) {
-        return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
       }
 
       const check = checkStatusChange(choice, supplierRows, status_override_ack === true)
@@ -247,7 +248,7 @@ export async function PATCH(
     if (error) {
       console.error('❌ Error updating booking:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to update booking' },
+        { success: false, error: msg('Failed to update booking') },
         { status: 500 }
       )
     }
@@ -272,7 +273,7 @@ export async function PATCH(
   } catch (error: any) {
     console.error('❌ Error in booking PATCH:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -300,7 +301,7 @@ export async function DELETE(
     // Only managers and above can delete bookings
     if (!['owner', 'admin', 'manager'].includes(role || '')) {
       return NextResponse.json(
-        { success: false, error: 'Insufficient permissions' },
+        { success: false, error: msg('Insufficient permissions') },
         { status: 403 }
       )
     }
@@ -317,7 +318,7 @@ export async function DELETE(
 
     if (fetchError || !booking) {
       return NextResponse.json(
-        { success: false, error: 'Booking not found' },
+        { success: false, error: msg('Booking not found') },
         { status: 404 }
       )
     }
@@ -325,7 +326,7 @@ export async function DELETE(
     // Don't allow deletion of confirmed or in-progress bookings
     if (['confirmed', 'paid_full', 'in_progress'].includes(booking.status)) {
       return NextResponse.json(
-        { success: false, error: 'Cannot delete confirmed or in-progress bookings. Cancel them instead.' },
+        { success: false, error: msg('Cannot delete confirmed or in-progress bookings. Cancel them instead.') },
         { status: 400 }
       )
     }
@@ -339,11 +340,11 @@ export async function DELETE(
       .eq('booking_id', id)
       .eq('tenant_id', tenant_id)
     if (paymentError) {
-      return NextResponse.json({ success: false, error: 'Could not check the booking\'s payments' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Could not check the booking\'s payments') }, { status: 500 })
     }
     if ((paymentCount ?? 0) > 0) {
       return NextResponse.json(
-        { success: false, error: 'This booking has payments recorded, so it is kept for your records. Cancel it instead of deleting it.' },
+        { success: false, error: msg('This booking has payments recorded, so it is kept for your records. Cancel it instead of deleting it.') },
         { status: 409 }
       )
     }
@@ -354,7 +355,7 @@ export async function DELETE(
     if (filesError) {
       console.error('❌ Error removing traveller documents:', filesError)
       return NextResponse.json(
-        { success: false, error: 'Could not remove the travellers\' uploaded documents, so the booking was kept. Please try again.' },
+        { success: false, error: msg('Could not remove the travellers\' uploaded documents, so the booking was kept. Please try again.') },
         { status: 500 }
       )
     }
@@ -369,7 +370,7 @@ export async function DELETE(
     if (error) {
       console.error('❌ Error deleting booking:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to delete booking' },
+        { success: false, error: msg('Failed to delete booking') },
         { status: 500 }
       )
     }
@@ -383,7 +384,7 @@ export async function DELETE(
   } catch (error: any) {
     console.error('❌ Error in booking DELETE:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal server error' },
+      { success: false, error: error?.message || msg('Internal server error') },
       { status: 500 }
     )
   }

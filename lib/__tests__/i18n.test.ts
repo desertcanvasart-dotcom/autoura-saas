@@ -1,0 +1,320 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+import {
+  DICTIONARY_AREAS, UI_LANGUAGES, resolveUiLanguage, translate, translatePlural,
+  type Dictionary, type UiLanguage,
+} from '@/lib/i18n/core'
+import { TRIP_WORDS_EN } from '@/lib/customer-language/trip-words'
+import { FLIGHT_WORDS } from '@/lib/flights/flight'
+import { formatAmount, formatDate } from '@/lib/i18n/format'
+import {
+  MAIN_NAV, SETTINGS_NAV, RATE_GROUPS, JUMP_ONLY_PAGES, PLATFORM_ADMIN_LINK, SETTINGS_LINK, settingsItems,
+} from '@/lib/nav/config'
+
+const ROOT = join(__dirname, '../..')
+
+/**
+ * Screens that are fully translated. Add a file here when it is done: from then
+ * on English typed straight into it fails this test.
+ */
+const TRANSLATED = [
+  'components/Sidebar.tsx',
+  'components/nav/TopBar.tsx',
+  'components/nav/SettingsFrame.tsx',
+  'components/nav/CommandPalette.tsx',
+  'components/ConfirmDialog.tsx',
+  'components/SupportChatWidget.tsx',
+  'components/account/ClosureBanner.tsx',
+  'components/auth/ResendConfirmation.tsx',
+  'components/i18n/LanguageSetting.tsx',
+  'app/login/login-content.tsx',
+  'app/forgot-password/page.tsx',
+  'app/reset-password/page.tsx',
+  'app/sales-board/page.tsx',
+  'app/sales-board/CardMenu.tsx',
+  'app/sales-board/CasePanel.tsx',
+  'app/sales-board/NewRequestDialog.tsx',
+  'app/sales-board/QuietList.tsx',
+  'app/sales-board/RequestActions.tsx',
+  'app/sales-board/WorkingHoursDialog.tsx',
+  'app/trip-plans/page.tsx',
+  'app/trip-plans/new/page.tsx',
+  'app/trip-plans/[id]/page.tsx',
+  'components/trip-plans/ClientField.tsx',
+  'components/trip-plans/NewPlanDialog.tsx',
+  'components/trip-plans/PlanSendings.tsx',
+  'components/trip-plans/SendPlanDialog.tsx',
+  'components/inbox/RequestCard.tsx',
+  'components/AssigneeSelect.tsx',
+  'components/LoadError.tsx',
+  'components/quotes/QuoteLanguageCard.tsx',
+  'app/quotes/page.tsx',
+  'app/quotes/_views/B2CQuotesView.tsx',
+  'app/quotes/_views/B2BQuotesView.tsx',
+  'app/quotes/b2c/[id]/page.tsx',
+  'app/quotes/b2b/[id]/page.tsx',
+  'app/quotes/b2c/[id]/edit/page.tsx',
+  'app/quotes/b2b/[id]/edit/page.tsx',
+  'components/quotes/ConvertToBookingButton.tsx',
+  'components/quotes/HotelNamesToggle.tsx',
+  'components/quotes/PricingTable.tsx',
+  'components/quotes/QuoteListViews.tsx',
+  'components/quotes/QuotePageLinkCard.tsx',
+  'components/quotes/QuotePageParts.tsx',
+  'components/quotes/QuoteSaleCard.tsx',
+  'components/quotes/QuoteVariantsCard.tsx',
+  'components/quotes/SendQuoteDialog.tsx',
+  'components/quotes/StatusManager.tsx',
+  'components/quotes/TripWritingCard.tsx',
+  'components/list/ListControls.tsx',
+  'components/nav/UrlTabs.tsx',
+  'components/pricing/DayBand.tsx',
+  'components/inbox/AppEmailPreview.tsx',
+  'components/inbox/EmailPreviewFrame.tsx',
+  'app/bookings/page.tsx',
+  'app/bookings/[id]/page.tsx',
+  'components/BookingExtrasPanel.tsx',
+  'components/booking/BookingStatusControl.tsx',
+  'components/booking/BookingSuppliersPanel.tsx',
+  'components/booking/ChatBookingBar.tsx',
+  'components/booking/ClientDayMessage.tsx',
+  'components/booking/CoverLinePicker.tsx',
+  'components/booking/LineHistory.tsx',
+  'components/booking/LineWhenWhere.tsx',
+  'components/booking/RequestByEmail.tsx',
+  'components/booking/RequestOnWhatsApp.tsx',
+  'components/booking/ReviewRequestDialog.tsx',
+  'components/booking/RoomingPanel.tsx',
+  'components/booking/TripCashPanel.tsx',
+  'components/booking/TripCheckCard.tsx',
+  'components/bookings/BookingListViews.tsx',
+  'components/flights/FlightsForm.tsx',
+  'components/nav/TripNav.tsx',
+  'app/itineraries/page.tsx',
+  'app/pricing-grid/page.tsx',
+  'app/pricing-grid/components/BigGroupVehicles.tsx',
+  'app/pricing-grid/components/ChildSlotPrices.tsx',
+  'app/pricing-grid/components/ClientInfoBar.tsx',
+  'app/pricing-grid/components/DayRow.tsx',
+  'app/pricing-grid/components/GridHeader.tsx',
+  'app/pricing-grid/components/GridSummary.tsx',
+  'app/pricing-grid/components/InputPanel.tsx',
+  'app/pricing-grid/components/MoreMenu.tsx',
+  'app/pricing-grid/components/RequestChecklist.tsx',
+  'app/pricing-grid/components/SlotRow.tsx',
+  'components/day-blocks/BlockPicker.tsx',
+  'components/day-blocks/SaveAsBlockDialog.tsx',
+  'components/pricing/MarkupByType.tsx',
+  'components/pricing/ChildRules.tsx',
+  'app/b2b/calculator/[id]/page.tsx',
+  'app/b2b/partners/page.tsx',
+  'app/itineraries/new/page.tsx',
+  'app/itineraries/[id]/page.tsx',
+  'app/itineraries/[id]/edit/page.tsx',
+  'components/itineraries/CancelTripDialog.tsx',
+  'components/itineraries/CoverageGrid.tsx',
+  'components/itineraries/InvoicesPayments.tsx',
+  'components/itineraries/PickupDetailsDialog.tsx',
+  'components/itineraries/ServiceSupplierSelect.tsx',
+  'components/itineraries/TripCommissions.tsx',
+  'components/itineraries/TripTasksCard.tsx',
+  'components/ItineraryBookingAction.tsx',
+  'components/AddExpenseFromItinerary.tsx',
+  'components/expenses/ExpenseSupplierPicker.tsx',
+  'components/tasks/TaskChecklist.tsx',
+  'components/tasks/GenerateTasksButton.tsx',
+  'components/unified/ComposeEmailModal.tsx',
+  'app/components/ResourceAssignmentV2.tsx',
+  'app/components/ItineraryPL.tsx',
+  'app/components/GenerateDocumentsButton.tsx',
+  'app/components/PDFPreviewModal.tsx',
+  'app/components/ItineraryExpenses.tsx',
+  'app/components/TripTimeline.tsx',
+  'app/components/TravellerChat.tsx',
+  'app/components/whatsapp/whatsapp-button.tsx',
+  'app/invoices/page.tsx',
+  'app/invoices/invoices-content.tsx',
+  'app/invoices/_views/ReceivablesView.tsx',
+  'app/invoices/[id]/page.tsx',
+  'app/reminders/page.tsx',
+]
+
+/** The same in every language: names, keys, examples. */
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...'])
+
+/** Words that reach t() through a variable, so reading the code cannot find them. */
+const FROM_SERVICES = [
+  // Supabase's sign-in errors.
+  'Invalid login credentials',
+  'Email link is invalid or has expired',
+  'User already registered',
+  // The words every company starts with (migration 507). One it renamed shows as it wrote it.
+  'Too expensive', 'No reply from the customer', 'Booked elsewhere', 'Dates not available', 'Not travelling now', "We don't offer it", 'Other',
+  'Budget', 'Standard', 'Deluxe', 'Luxury',
+  // The customer languages (lib/customer-language/languages.ts).
+  'English', 'Spanish', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Dutch', 'Russian', 'Chinese', 'Korean', 'Not translated.',
+  // The traveller's flight form, as the office reads it (components/flights/FlightsForm).
+  ...FLIGHT_WORDS.map(k => TRIP_WORDS_EN[k]),
+]
+
+function sources(dir: string): string[] {
+  return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap(entry => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return entry.name === '__tests__' || entry.name === 'node_modules' ? [] : sources(path)
+    return /\.tsx?$/.test(entry.name) ? [path] : []
+  })
+}
+
+const parse = (file: string) =>
+  ts.createSourceFile(file, readFileSync(join(ROOT, file), 'utf8'), ts.ScriptTarget.Latest, true,
+    file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+
+const walk = (node: ts.Node, visit: (n: ts.Node) => void) => {
+  visit(node)
+  ts.forEachChild(node, child => walk(child, visit))
+}
+
+/** The strings an expression can be, through ?: || ?? and brackets. */
+function literals(node: ts.Expression): string[] {
+  if (ts.isStringLiteralLike(node)) return [node.text]
+  if (ts.isTemplateExpression(node)) return [node.head.text + node.templateSpans.map(s => `{}${s.literal.text}`).join('')]
+  if (ts.isConditionalExpression(node)) return [...literals(node.whenTrue), ...literals(node.whenFalse)]
+  if (ts.isBinaryExpression(node)) {
+    const op = node.operatorToken.kind
+    if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+      return [...literals(node.left), ...literals(node.right)]
+    }
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken) return literals(node.right)
+    return []
+  }
+  if (ts.isParenthesizedExpression(node)) return literals(node.expression)
+  return []
+}
+
+/** Every phrase the code hands to t(), tn() or msg(). */
+function phrasesInCode() {
+  const plain = new Set<string>()
+  const plural = new Set<string>()
+  for (const file of ['app', 'components', 'lib', 'hooks'].flatMap(sources)) {
+    walk(parse(file), node => {
+      if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return
+      const name = node.expression.text
+      if ((name === 't' || name === 'msg') && node.arguments[0]) {
+        literals(node.arguments[0]).forEach(s => plain.add(s))
+      }
+      if (name === 'tn' && node.arguments[1] && ts.isObjectLiteralExpression(node.arguments[1])) {
+        for (const p of node.arguments[1].properties) {
+          if (ts.isPropertyAssignment(p) && p.name.getText() === 'other') literals(p.initializer).forEach(s => plural.add(s))
+        }
+      }
+    })
+  }
+  return { plain, plural }
+}
+
+/** The menu's words: data in lib/nav/config.ts, translated where drawn. */
+function navPhrases(): string[] {
+  const out: (string | undefined)[] = ['Main', SETTINGS_LINK.label, PLATFORM_ADMIN_LINK.label]
+  for (const section of MAIN_NAV) out.push(section.title, ...section.items.map(i => i.label))
+  for (const group of SETTINGS_NAV) {
+    out.push(group.title, ...(group.groups ?? []).map(g => g.title))
+    for (const item of settingsItems(group)) out.push(item.label, item.description)
+  }
+  for (const group of RATE_GROUPS) out.push(group.title, ...group.categories.map(c => c.label))
+  for (const page of JUMP_ONLY_PAGES) out.push(page.label, ...page.hint.split(' › '))
+  return out.filter((s): s is string => Boolean(s))
+}
+
+const code = phrasesInCode()
+const needed = new Set([...code.plain, ...navPhrases(), ...FROM_SERVICES])
+const translated = Object.keys(UI_LANGUAGES).filter(l => l !== 'en') as UiLanguage[]
+const listFor = (language: string) =>
+  DICTIONARY_AREAS.map(area => JSON.parse(readFileSync(join(ROOT, 'public/locales', language, `${area}.json`), 'utf8')) as Dictionary)
+
+const placeholders = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort().join()
+
+describe.each(translated)('the %s lists', language => {
+  const lists = listFor(language)
+  const dict = Object.assign({}, ...lists) as Dictionary
+  const plainKey = (key: string) => key.replace(/^\w+::/, '')
+
+  it('has every phrase the screens use', () => {
+    expect([...needed].filter(p => typeof dict[p] !== 'string')).toEqual([])
+    expect([...code.plural].filter(p => typeof dict[p] !== 'object')).toEqual([])
+  })
+
+  it('has nothing the screens no longer use', () => {
+    expect(Object.keys(dict).filter(k => !needed.has(plainKey(k)) && !code.plural.has(k))).toEqual([])
+  })
+
+  it('says each phrase in one list only', () => {
+    const keys = lists.flatMap(Object.keys)
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([])
+  })
+
+  it('keeps every {placeholder}', () => {
+    const wrong = Object.entries(dict).filter(([key, value]) => {
+      const texts = typeof value === 'string' ? [value] : Object.values(value)
+      return texts.some(text => !text || placeholders(text) !== placeholders(plainKey(key)))
+    })
+    expect(wrong).toEqual([])
+  })
+})
+
+describe('translated screens', () => {
+  const ATTRIBUTES = new Set(['placeholder', 'title', 'label', 'alt', 'aria-label'])
+  const SETTERS = /^(showToast|notify|set(Error|Message|Notice|LinkProblem|SwitchError))$/
+
+  it.each(TRANSLATED)('%s has no English typed straight into it', file => {
+    const found: string[] = []
+    const check = (text: string) => {
+      const s = text.replace(/&\w+;/g, '').replace(/\s+/g, ' ').trim()
+      if (/[A-Za-z]{2}/.test(s) && !SAME_EVERYWHERE.has(s)) found.push(s)
+    }
+    walk(parse(relative(ROOT, join(ROOT, file))), node => {
+      if (ts.isJsxText(node)) check(node.text)
+      else if (ts.isJsxAttribute(node) && ATTRIBUTES.has(node.name.getText()) && node.initializer) {
+        if (ts.isStringLiteral(node.initializer)) check(node.initializer.text)
+        else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) literals(node.initializer.expression).forEach(check)
+      } else if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
+        literals(node.expression).forEach(check)
+      } else if (ts.isCallExpression(node) && SETTERS.test(node.expression.getText())) {
+        const argument = node.arguments[node.expression.getText() === 'showToast' || node.expression.getText() === 'notify' ? 1 : 0]
+        if (argument) literals(argument).forEach(check)
+      }
+    })
+    expect(found).toEqual([])
+  })
+})
+
+describe('choosing and writing a language', () => {
+  it('follows the person, then a released company language, then English', () => {
+    expect(resolveUiLanguage('es', 'en')).toBe('es')
+    expect(resolveUiLanguage('en', 'es')).toBe('en')
+    // Spanish is not released: a company that asked for it at sign-up stays
+    // English until the daily screens are translated.
+    expect(resolveUiLanguage(undefined, 'es')).toBe('en')
+    expect(resolveUiLanguage('xx', null)).toBe('en')
+  })
+
+  it('shows English for a phrase with no translation, and fills placeholders', () => {
+    expect(translate({}, 'Hello {name}', { name: 'Ana' })).toBe('Hello Ana')
+    expect(translate({ Open: 'Abrir', 'state::Open': 'Abierto' }, 'Open', undefined, 'state')).toBe('Abierto')
+  })
+
+  it('picks the plural form', () => {
+    const forms = { one: '{count} day', other: '{count} days' }
+    const es = { '{count} days': { one: '{count} día', other: '{count} días' } }
+    expect(translatePlural(es, 'es', 1, forms)).toBe('1 día')
+    expect(translatePlural(es, 'es', 3, forms)).toBe('3 días')
+    expect(translatePlural({}, 'es', 1, forms)).toBe('1 day')
+  })
+
+  it('writes dates and money the way Spain does', () => {
+    expect(formatDate('2026-12-30', 'es', { day: '2-digit', month: '2-digit', year: 'numeric' })).toBe('30/12/2026')
+    expect(formatAmount(12500.5, 'EUR', 'es').replace(/\s/g, ' ')).toBe(`12.500,50 ${String.fromCharCode(0x20ac)}`)
+    expect(formatDate(null, 'es')).toBe('')
+  })
+})

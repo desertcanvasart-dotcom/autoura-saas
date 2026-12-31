@@ -27,6 +27,7 @@
 // Whatever no rate answers is listed for the operator, and that service is
 // left as it was. Pure: the page and the tests share it.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import type { AllRates, GridDay, RateOption, SelectedItem, SlotValue, Intercity } from '@/app/pricing-grid/types'
 import { DAY_TYPE_DEFAULTS } from '@/app/pricing-grid/types'
 import { airportCodeForCity } from '@/lib/ai/staff-rate-resolution'
@@ -287,9 +288,12 @@ export interface ApplyOptions {
   /** The trip's guide language: the block's guide is picked in it when the
    *  city has one (app/pricing-grid/lib/guide-language.ts). */
   guideLanguage?: string | null
+  /** What was filled and what is left, in the reader's words. */
+  words?: Words
 }
 
 export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRates, pax: number, opts: ApplyOptions = {}): BlockApplied {
+  const { t } = opts.words ?? ENGLISH
   const filled: string[] = []
   const toPick: string[] = []
   const city = block.city ?? day.city
@@ -319,7 +323,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     : undefined
   const pkg = pkgOpt?.land_package
   const cover = pkg ? coverDay(pkg, Math.max(0, (block.land_package_day ?? 1) - 1)) : null
-  if (block.land_package_id && !pkg) toPick.push('Land package (it is gone or inactive in Rates → Land packages)')
+  if (block.land_package_id && !pkg) toPick.push(t('Land package (it is gone or inactive in Rates → Land packages)'))
   if (pkgOpt && cover?.index === 0) {
     set('experiences', [item(pkgOpt)])
     filled.push(pkgOpt.name)
@@ -327,7 +331,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
 
   // Entrance fees: the paid attractions, as the library resolved them.
   const paidAttractions = pkg ? block.attractions.filter(a => !sightCovered(pkg, a)) : block.attractions
-  if (pkg && paidAttractions.length < block.attractions.length) filled.push('entrance (in the package)')
+  if (pkg && paidAttractions.length < block.attractions.length) filled.push(t('entrance (in the package)'))
   const feeCities: (string | null | undefined)[] = []
   if (paidAttractions.length > 0) {
     const fees: SelectedItem[] = []
@@ -341,12 +345,12 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
           feeCities.push(opt.city)
           if (!fees.some(f => f.rateId === opt.id)) fees.push(item(opt))
         } else {
-          toPick.push(`Entrance fee: ${name}`)
+          toPick.push(t('Entrance fee: {name}', { name }))
         }
       }
     }
     set('entrance_fees', fees)
-    if (fees.length) filled.push(`${fees.length} entrance fee(s)`)
+    if (fees.length) filled.push(t('{count} entrance fee(s)', { count: fees.length }))
   } else {
     set('entrance_fees', [])
   }
@@ -363,7 +367,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   // Guide.
   if (cover?.guide) {
     set('guide', [])
-    filled.push('guide (in the package)')
+    filled.push(t('guide (in the package)'))
   } else if (block.guide === 'none') {
     set('guide', [])
   } else {
@@ -381,12 +385,12 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     const pool = preferLanguage(local.length ? local : rates.guide.filter(o => !o.city), opts.guideLanguage)
     const kind = block.guide === 'assistant' ? /assistant/i : block.guide === 'spot' ? /spot/i : null
     const opt = kind ? pool.find(o => kind.test(o.name)) : pool.find(o => !/assistant|meet|spot/i.test(o.name)) ?? pool[0]
-    const label = block.guide === 'assistant' ? 'English-speaking assistant' : block.guide === 'spot' ? 'Spot guide' : 'Guide'
+    const label = block.guide === 'assistant' ? msg('English-speaking assistant') : block.guide === 'spot' ? msg('Spot guide') : msg('Guide')
     if (opt) {
       set('guide', [item(opt)])
-      filled.push(label.toLowerCase())
+      filled.push(t(label).toLowerCase())
     } else {
-      toPick.push(`${label} in ${place || 'this city'}`)
+      toPick.push(t('{what} in {city}', { what: t(label), city: place || t('this city') }))
     }
   }
 
@@ -402,9 +406,9 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       ?? (otherwise ? rates.meals.find(o => sameCity(o.city, otherwise) && kind.test(o.category || o.name)) : undefined)
     if (opt) {
       meals.push(item(opt))
-      filled.push(m)
+      filled.push(m === 'lunch' ? t('lunch') : t('dinner'))
     } else {
-      toPick.push(`${m[0].toUpperCase()}${m.slice(1)} in ${place || 'this city'}`)
+      toPick.push(t('{what} in {city}', { what: t(m === 'lunch' ? 'Lunch' : 'Dinner'), city: place || t('this city') }))
     }
   }
   set('meals', meals)
@@ -432,7 +436,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   if (cover?.transport) {
     // The package's car, out and back: no transfer or day tour of our own.
     set('route', [])
-    filled.push('transport (in the package)')
+    filled.push(t('transport (in the package)'))
   } else if (comps.intercity === 'flight' && block.to_city) {
     const from = airportCodeForCity(block.city), to = airportCodeForCity(block.to_city)
     const flight = rates.flights.find(o => {
@@ -441,12 +445,12 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     })
     if (flight) {
       set('flights', [item(flight)])
-      filled.push('flight')
+      filled.push(t('flight'))
     } else {
-      toPick.push(`Flight ${block.city} → ${block.to_city}`)
+      toPick.push(t('Flight {from} → {to}', { from: block.city ?? '', to: block.to_city }))
     }
-    add(airport(block.city), `Airport transfer in ${block.city}`)
-    add(airport(block.to_city), `Airport transfer in ${block.to_city}`)
+    add(airport(block.city), t('Airport transfer in {city}', { city: block.city ?? '' }))
+    add(airport(block.to_city), t('Airport transfer in {city}', { city: block.to_city }))
   } else if (comps.intercity === 'road' && block.to_city) {
     // A move by road and a night there: the agency's "Intercity Drop-off".
     // ('intercity_transfer' is the name the rates used to carry — no row
@@ -461,15 +465,15 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     const oneWay = route(rates, pax, o => ROAD_MOVE.has(String(o.service_type)) && sameCity(o.origin_city ?? o.city, block.city) && sameCity(o.destination_city, block.to_city))
     const out = oneWay ? null : route(rates, pax, overnight(block.city, block.to_city))
     if (!oneWay && !out && route(rates, pax, overnight(block.to_city, block.city))) {
-      filled.push(`transport (the way back is in the ${block.to_city} → ${block.city} overnight trip)`)
+      filled.push(t('transport (the way back is in the {from} → {to} overnight trip)', { from: block.to_city, to: block.city ?? '' }))
     } else {
-      add(oneWay ?? out, `Road transfer ${block.city} → ${block.to_city}`)
+      add(oneWay ?? out, t('Road transfer {from} → {to}', { from: block.city ?? '', to: block.to_city }))
     }
   } else if (block.day_type === 'arrival' || block.day_type === 'departure') {
-    if (block.day_type === 'departure' || comps.airportArrival) add(airport(city), `Airport transfer in ${city || 'this city'}`)
+    if (block.day_type === 'departure' || comps.airportArrival) add(airport(city), t('Airport transfer in {city}', { city: city || t('this city') }))
   } else if (NO_CAR.test(block.transport ?? '')) {
     // Guests come to the dock themselves; a car from the hotel is an extra.
-    filled.push('no car')
+    filled.push(t('no car'))
   } else if (comps.hasSightseeing && block.day_type !== 'cruise' && !jeeps.only) {
     const dayTour = (o: RouteOption) => o.service_type === 'day_tour'
     const dayTrip = (o: RouteOption) => o.service_type === 'intercity_day_trip'
@@ -533,7 +537,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
     const sights = fees.length ? fees : [...block.attractions]
     const car = city && !docksideCruiseStop({ city, accommodation_type: 'cruise' }) ? cruiseDayCar(city, sights, rates, pax) : null
     if (car) transport.unshift(...carItems(car.option))
-    else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(leavesShip ? `Sightseeing car in ${city}` : `Car aboard in ${city}`)
+    else if (city && !docksideCruiseStop({ city, accommodation_type: 'cruise' })) toPick.push(leavesShip ? t('Sightseeing car in {city}', { city }) : t('Car aboard in {city}', { city }))
   }
   for (const j of jeeps.cars) transport.push(item(j))
   if (keepsFlight && transport.length) {
@@ -543,7 +547,7 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
   }
   if (transport.length) {
     set('route', transport)
-    filled.push('transport')
+    filled.push(t('transport'))
   } else if (NO_CAR.test(block.transport ?? '') && !cover?.transport) {
     set('route', [])
   }
@@ -562,25 +566,25 @@ export function applyBlockToGridDay(day: GridDay, block: GridBlock, rates: AllRa
       set(slotId, [...has, ...options.filter(o => !has.some(i => i.rateId === o.id)).map(o => item(o))])
       filled.push(...options.map(o => o.name))
     }
-    if (!found) toPick.push(`Activity in ${city || 'this city'}`)
+    if (!found) toPick.push(t('Activity in {city}', { city: city || t('this city') }))
   }
 
   // The night.
   if (cover?.night) {
     set('accommodation', [])
-    filled.push(`night (in the package: ${cover.night === 'camp' ? 'desert camp' : cover.night})`)
+    filled.push(t('night (in the package: {place})', { place: cover.night === 'camp' ? t('desert camp') : t(cover.night) }))
   } else if (block.night === 'none') {
     set('accommodation', [])
     set('cruise', [])
   } else if (block.night === 'included') {
     set('accommodation', [])
-    filled.push(`night included${block.night_place ? ` (${block.night_place})` : ''}`)
+    filled.push(`${t('night included')}${block.night_place ? ` (${block.night_place})` : ''}`)
   } else if (block.night === 'move' && block.to_city) {
     const hotel = slots.get('accommodation')?.selectedItems[0]
     const hotelOpt = hotel ? rates.accommodation.find(o => o.id === hotel.rateId) : null
     if (!hotelOpt || !sameCity(hotelOpt.city, block.to_city)) {
       if (hotelOpt) set('accommodation', [])
-      toPick.push(`Hotel in ${block.to_city}`)
+      toPick.push(t('Hotel in {city}', { city: block.to_city }))
     }
   }
 

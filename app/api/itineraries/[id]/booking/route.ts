@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleAllows } from '@/lib/api-role-gate'
@@ -29,11 +30,11 @@ export async function POST(
       .eq('id', id)
       .maybeSingle()
     if (error || !itinerary) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
     if (itinerary.status !== 'confirmed') {
       return NextResponse.json(
-        { success: false, error: 'Only a confirmed itinerary is booked — confirm it first' },
+        { success: false, error: msg('Only a confirmed itinerary is booked — confirm it first') },
         { status: 409 }
       )
     }
@@ -42,13 +43,13 @@ export async function POST(
     const body = await request.json().catch(() => ({})) as { override_capacity?: unknown }
     const auth = body.override_capacity === true ? await requireAuth() : null
     const overrideCapacity = auth !== null && auth.error === null && roleAllows(auth.role, 'manage')
-    const { booking, note, capacityFull } = await createBookingOnConfirm(id, itinerary as Record<string, unknown>, { overrideCapacity })
+    const { booking, note, phrase, capacityFull } = await createBookingOnConfirm(id, itinerary as Record<string, unknown>, { overrideCapacity })
     if (!booking) {
-      return NextResponse.json({ success: false, error: note ?? 'Booking not created', ...(capacityFull ? { capacity_full: true } : {}) }, { status: 409 })
+      return NextResponse.json({ success: false, error: note ?? msg('Booking not created'), ...(phrase ? { booking_note_phrase: phrase } : {}), ...(capacityFull ? { capacity_full: true } : {}) }, { status: 409 })
     }
     return NextResponse.json({ success: true, booking })
   } catch (err) {
     console.error('POST /api/itineraries/[id]/booking failed:', err)
-    return NextResponse.json({ success: false, error: 'Failed to create booking' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to create booking') }, { status: 500 })
   }
 }

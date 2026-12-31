@@ -7,6 +7,7 @@
 //
 // Pure: the Quote Builder, the routes and the tests share it.
 
+import { translate, type Vars } from '@/lib/i18n/core'
 import { listWords } from '@/lib/trip-page/story'
 
 /** Hotels or a ship at another level (tier). `level`: its key in the rates.
@@ -90,9 +91,23 @@ export function withStart(c: VariantChoices | null, start: string | null | undef
 export const variantKey = (c: VariantChoices): string =>
   [c.hotels === 'without' ? 'without' : c.hotels ? `level ${c.hotels.level}` : '', c.ship?.level ?? '', c.guide?.language.toLowerCase() ?? '', c.restaurants ? 'without' : '', c.dates?.start ?? ''].join('|')
 
-/** "Deluxe hotels, Spanish guide, without restaurants" */
-export const variantName = (c: VariantChoices): string =>
-  [c.hotels && (c.hotels === 'without' ? 'without hotels' : `${c.hotels.name} hotels`), c.ship && `${c.ship.name} ship`, c.guide && `${c.guide.language} guide`, c.restaurants && 'without restaurants', c.dates && `starting ${dayText(c.dates.start)}`].filter(Boolean).join(', ')
+type Say = (english: string, vars?: Vars) => string
+const inEnglish: Say = (english, vars) => translate({}, english, vars)
+
+/** A level the company named, or a language, inside a phrase: "guía en español". */
+export const inside = (t: Say, name: string) => {
+  const said = t(name)
+  return said === name ? name : said.toLowerCase()
+}
+
+/** "Deluxe hotels, Spanish guide, without restaurants". A staff screen gives its own t and dates. */
+export const variantName = (c: VariantChoices, t: Say = inEnglish, day: (iso: string) => string = dayText): string => [
+  c.hotels && (c.hotels === 'without' ? t('without hotels') : t('{name} hotels', { name: t(c.hotels.name) })),
+  c.ship && t('{name} ship', { name: t(c.ship.name) }),
+  c.guide && t('{language} guide', { language: inside(t, c.guide.language) }),
+  c.restaurants && t('without restaurants'),
+  c.dates && t('starting {date}', { date: day(c.dates.start) }),
+].filter(Boolean).join(', ')
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -111,7 +126,7 @@ export const mainTripName = (name: string, c: VariantChoices | null) => {
  * English guide" next to "Without hotels, English guide". Only what differs
  * somewhere in the list is named. The main quote has no choices (null).
  */
-export function variantLabels(list: ReadonlyArray<VariantChoices | null>): string[] {
+export function variantLabels(list: ReadonlyArray<VariantChoices | null>, t: Say = inEnglish, day: (iso: string) => string = dayText): string[] {
   const hotels = list.some(c => c?.hotels)
   const guide = list.some(c => c?.guide)
   const restaurants = list.some(c => c?.restaurants)
@@ -121,18 +136,18 @@ export function variantLabels(list: ReadonlyArray<VariantChoices | null>): strin
   const mainHotels = list.map(c => hotelLevel(c)?.main).find(Boolean) ?? null
   const mainShip = list.find(c => c?.ship?.main)?.ship?.main ?? null
   // With no level in the list, only whether the hotels are included.
-  const sameHotels = list.some(hotelLevel) ? (mainHotels ? `${mainHotels} hotels` : 'hotels as in the main quote') : 'with hotels'
+  const sameHotels = list.some(hotelLevel) ? (mainHotels ? t('{name} hotels', { name: t(mainHotels) }) : t('hotels as in the main quote')) : t('with hotels')
   const mainLanguage = list.find(c => c?.guide?.main)?.guide?.main ?? null
   return list.map(c => {
     const language = c?.guide?.language ?? mainLanguage
     const parts = [
-      hotels && (c?.hotels === 'without' ? 'without hotels' : c?.hotels ? `${c.hotels.name} hotels` : sameHotels),
-      ship && (c?.ship ? `${c.ship.name} ship` : mainShip ? `${mainShip} ship` : 'ship as in the main quote'),
-      guide && (language ? `${language} guide` : 'guide as in the main quote'),
-      restaurants && (c?.restaurants ? 'without restaurants' : 'with restaurants'),
-      dates && (c?.dates ? `starts ${dayText(c.dates.start)}` : mainStart ? `starts ${dayText(mainStart)}` : 'dates as in the main quote'),
+      hotels && (c?.hotels === 'without' ? t('without hotels') : c?.hotels ? t('{name} hotels', { name: t(c.hotels.name) }) : sameHotels),
+      ship && (c?.ship ? t('{name} ship', { name: t(c.ship.name) }) : mainShip ? t('{name} ship', { name: t(mainShip) }) : t('ship as in the main quote')),
+      guide && (language ? t('{language} guide', { language: inside(t, language) }) : t('guide as in the main quote')),
+      restaurants && (c?.restaurants ? t('without restaurants') : t('with restaurants')),
+      dates && (c?.dates ? t('starts {date}', { date: day(c.dates.start) }) : mainStart ? t('starts {date}', { date: day(mainStart) }) : t('dates as in the main quote')),
     ].filter(Boolean)
-    return capital(parts.join(', ')) || 'This trip'
+    return capital(parts.join(', ')) || t('This trip')
   })
 }
 

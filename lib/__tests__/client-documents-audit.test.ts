@@ -12,7 +12,7 @@ import jsPDF from 'jspdf'
 import { serviceClientPrice, itineraryClientTotal } from '@/lib/itinerary-client-total'
 import { generateItineraryPDF } from '@/lib/pdf-generator'
 import { reminderBlocker } from '@/lib/invoice-dates'
-import { generateEmailTemplate } from '@/lib/communication-utils'
+import { generateEmailTemplate } from '@/lib/email/itinerary-email'
 import { statusAfterMessage } from '@/lib/whatsapp-status-after-message'
 import { generateSupplierDocumentPDF } from '@/lib/supplier-document-pdf'
 

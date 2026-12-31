@@ -5,11 +5,16 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Plane } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useTripWords } from '@/components/customer-page/TripWords'
-import { DIRECTIONS, flightLine, type Direction, type Flight, type FlightFields } from '@/lib/flights/flight'
+import { DIRECTIONS, FLIGHT_WORDS, flightLine, type Direction, type Flight, type FlightFields } from '@/lib/flights/flight'
 
 type Shown = FlightFields & { direction: Direction } & Partial<Pick<Flight, 'entered_via' | 'updated_at'>>
 const EMPTY: FlightFields = { flight_number: null, flight_date: null, flight_time: null, airport: null, note: null }
+
+type FlightWords = Record<(typeof FLIGHT_WORDS)[number], string>
+const sayAll = (words: FlightWords, t: (english: string) => string) =>
+  Object.fromEntries(FLIGHT_WORDS.map(k => [k, t(words[k])])) as FlightWords
 
 export default function FlightsForm({ endpoint, intro, office = false, readOnly = false, onSaved }: {
   endpoint: string
@@ -19,7 +24,10 @@ export default function FlightsForm({ endpoint, intro, office = false, readOnly 
   readOnly?: boolean
   onSaved?: () => void
 }) {
-  const w = useTripWords()
+  const { t } = useI18n()
+  const own = useTripWords()
+  // The office reads the same words in its own language.
+  const w = office ? sayAll(own, t) : own
   const [flights, setFlights] = useState<Shown[] | null>(null)
   const [locked, setLocked] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -54,9 +62,9 @@ export default function FlightsForm({ endpoint, intro, office = false, readOnly 
       if (res.ok && json.success) {
         setFlights(json.flights)
         setEditing(null)
-        setNotice({ ok: true, text: office ? 'Saved.' : w.saved })
+        setNotice({ ok: true, text: office ? t('Saved.') : w.saved })
         onSaved?.()
-      } else setNotice({ ok: false, text: (office && json.error) || (res.status === 400 ? w.flightCheck : w.saveFailed) })
+      } else setNotice({ ok: false, text: (office && json.error && t(json.error)) || (res.status === 400 ? w.flightCheck : w.saveFailed) })
     } catch {
       setNotice({ ok: false, text: w.saveFailed })
     }
@@ -66,9 +74,9 @@ export default function FlightsForm({ endpoint, intro, office = false, readOnly 
   const input = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg'
   return (
     <section id="flights" className={`bg-white border border-gray-200 rounded-xl ${office ? 'p-6' : 'p-4'}`}>
-      <h2 className={`flex items-center gap-2 font-semibold text-gray-900 ${office ? 'text-lg' : 'text-sm'}`}><Plane className="h-4 w-4 text-gray-400" /> {office ? 'Flights' : w.flightsTitle}</h2>
+      <h2 className={`flex items-center gap-2 font-semibold text-gray-900 ${office ? 'text-lg' : 'text-sm'}`}><Plane className="h-4 w-4 text-gray-400" /> {office ? t('Flights') : w.flightsTitle}</h2>
       <p className={`mt-0.5 text-gray-500 ${office ? 'text-sm' : 'text-xs'}`}>{intro ?? w.flightsText}</p>
-      {failed && <p className="mt-3 text-sm text-red-600">{w.flightsLoadFailed} {office && <button type="button" onClick={load} className="font-medium underline">Try again</button>}</p>}
+      {failed && <p className="mt-3 text-sm text-red-600">{w.flightsLoadFailed} {office && <button type="button" onClick={load} className="font-medium underline">{t('Try again')}</button>}</p>}
       {notice && <p role="status" className={`mt-2 text-xs ${notice.ok ? 'text-green-700' : 'text-red-600'}`}>{notice.text}</p>}
       {!failed && !flights && <p className="mt-3 text-sm text-gray-500">{w.loading}</p>}
       {!failed && flights && (
@@ -84,7 +92,7 @@ export default function FlightsForm({ endpoint, intro, office = false, readOnly 
                     <p className="text-sm font-medium text-gray-900">{label}</p>
                     <p className="text-sm text-gray-600 break-words">{f ? flightLine(f) || f.note : w.flightNotYet}</p>
                     {f?.note && flightLine(f) && <p className="text-xs text-gray-500 break-words">{f.note}</p>}
-                    {office && f?.entered_via && <p className="text-xs text-gray-500">Entered by {f.entered_via === 'traveller' ? 'the traveller' : 'the office'}{f.updated_at ? `, ${f.updated_at.slice(0, 10)}` : ''}</p>}
+                    {office && f?.entered_via && <p className="text-xs text-gray-500">{f.entered_via === 'traveller' ? t('Entered by the traveller') : t('Entered by the office')}{f.updated_at ? `, ${f.updated_at.slice(0, 10)}` : ''}</p>}
                   </div>
                   {!locked && !readOnly && editing !== direction && (
                     <button type="button" onClick={() => { setEditing(direction); setNotice(null) }} aria-label={`${f ? w.flightChange : w.add}: ${label}`} className="shrink-0 px-2.5 py-1 text-xs font-medium text-[#647C47] border border-[#647C47]/40 rounded-md hover:bg-[#647C47]/5">

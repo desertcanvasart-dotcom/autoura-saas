@@ -5,6 +5,7 @@
 // message, changes it if they like, and sends it. Nothing goes by itself.
 // Pure: the screen, the routes and the tests share it.
 
+import { msg } from '@/lib/i18n/core'
 import { escapeHtml } from '@/lib/html-escape'
 
 export const ASK_AFTER_DAYS = 2
@@ -21,11 +22,11 @@ export interface ReviewBooking {
 
 /** Why this customer cannot be asked now; null when they can. */
 export function reviewProblem(b: ReviewBooking, today: string, reviewUrl: string | null): string | null {
-  if (b.quote_type === 'b2b' || b.partner_id) return 'This is a partner’s customer: the partner asks them.'
-  if (b.status === 'cancelled') return 'This booking was cancelled.'
-  if (b.end_date >= today) return 'The trip has not ended yet.'
-  if (b.review_requested_at) return 'This customer has already been asked.'
-  if (!reviewUrl) return 'Add your review link first, in Settings → Customer pages.'
+  if (b.quote_type === 'b2b' || b.partner_id) return msg('This is a partner’s customer: the partner asks them.')
+  if (b.status === 'cancelled') return msg('This booking was cancelled.')
+  if (b.end_date >= today) return msg('The trip has not ended yet.')
+  if (b.review_requested_at) return msg('This customer has already been asked.')
+  if (!reviewUrl) return msg('Add your review link first, in Settings → Customer pages.')
   return null
 }
 
@@ -95,9 +96,9 @@ export function reviewMessage(w: { name: string | null; company: string; trip: s
 export function parseReviewEmail(body: { subject?: unknown; body?: unknown }, url: string): { subject: string; text: string } | { error: string } {
   const subject = typeof body.subject === 'string' ? body.subject.replace(/\s+/g, ' ').trim() : ''
   const text = typeof body.body === 'string' ? body.body.trim() : ''
-  if (!subject || subject.length > 200) return { error: 'Write a subject of up to 200 characters.' }
-  if (!text || text.length > 5000) return { error: 'Write a message of up to 5,000 characters.' }
-  if (!text.includes(url)) return { error: 'Keep the review link in the message.' }
+  if (!subject || subject.length > 200) return { error: msg('Write a subject of up to 200 characters.') }
+  if (!text || text.length > 5000) return { error: msg('Write a message of up to 5,000 characters.') }
+  if (!text.includes(url)) return { error: msg('Keep the review link in the message.') }
   return { subject, text }
 }
 

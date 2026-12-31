@@ -92,7 +92,8 @@ describe('B2C quotes', () => {
     expect(src('app/quotes/_views/B2CQuotesView.tsx')).not.toContain('{quote.selling_price.toLocaleString()}')
   })
   it('the day bar knows every currency’s symbol', () => {
-    expect(src('app/pricing-grid/components/DayRow.tsx')).toContain('const sym = getCurrencySymbol(config.currency)')
+    expect(src('app/pricing-grid/components/DayRow.tsx')).toContain('shortPrice(cv(slot.customAmount), config.currency)')
+    expect(src('app/pricing-grid/useGridWords.ts')).toContain('`${getCurrencySymbol(currency)}${n.toFixed(0)}`')
   })
 })
 
@@ -118,6 +119,6 @@ describe('itineraries', () => {
     expect(page).not.toContain('Please add it in edit mode')
   })
   it('the editor’s Invoice reports a refusal', () => {
-    expect(src('app/itineraries/[id]/edit/page.tsx')).toContain("showToast('error', body.error || 'Failed to create invoice')")
+    expect(src('app/itineraries/[id]/edit/page.tsx')).toContain("showToast('error', t(body.error || 'Failed to create invoice'))")
   })
 })

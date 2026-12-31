@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import st from './my-trips.module.css'
 
-export default function SignOutButton({ company }: { company: string }) {
+export default function SignOutButton({ company, label }: { company: string; label: string }) {
   const router = useRouter()
   return (
     <button
@@ -13,7 +13,7 @@ export default function SignOutButton({ company }: { company: string }) {
         router.refresh()
       }}
     >
-      Sign out
+      {label}
     </button>
   )
 }

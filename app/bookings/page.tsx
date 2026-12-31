@@ -8,7 +8,8 @@ import { BookingList, bookingStatusLabel, type BookingRow } from '@/components/b
 import { partDeposit } from '@/lib/bookings/deposit'
 import { BOOKING_LIST_KEY, paidPercent, tripDates } from '@/lib/bookings/list-view'
 import { pageOf } from '@/lib/clients/list-paging'
-import { quoteMoney } from '@/lib/quotes/list-view'
+import { msg } from '@/lib/i18n/core'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 
 interface Booking {
   deposit_amount: number
@@ -46,30 +47,32 @@ interface Booking {
 }
 
 type BookingType = 'all' | 'b2c' | 'b2b'
-const TYPES: Array<[BookingType, string]> = [['all', 'All bookings'], ['b2c', 'B2C (direct clients)'], ['b2b', 'B2B (partners)']]
+const TYPES: Array<[BookingType, string]> = [['all', msg('All bookings')], ['b2c', msg('B2C (direct clients)')], ['b2b', msg('B2B (partners)')]]
 
 const clientOf = (b: Booking) => b.clients?.full_name || b.b2b_partners?.company_name || b.itineraries?.client_name || null
 
-function toRow(booking: Booking): BookingRow {
+function toRow(booking: Booking, { t, amount, language }: ReturnType<typeof useBookingWords>): BookingRow {
   const part = partDeposit(booking)
   return {
     id: booking.id,
     number: booking.booking_number,
     status: booking.status,
     partPaid: part !== null,
-    note: part && `${quoteMoney(part.short, booking.currency)} short of the deposit`,
+    note: part && t('{amount} short of the deposit', { amount: amount(part.short, booking.currency) ?? '' }),
     who: clientOf(booking),
     trip: booking.trip_name || null,
-    dates: tripDates(booking.start_date, booking.end_date),
+    dates: tripDates(booking.start_date, booking.end_date, language),
     travellers: booking.num_travelers,
-    total: quoteMoney(booking.total_amount, booking.currency),
-    paid: quoteMoney(booking.total_paid ?? 0, booking.currency),
+    total: amount(booking.total_amount, booking.currency),
+    paid: amount(booking.total_paid ?? 0, booking.currency),
     paidPercent: paidPercent(booking.total_paid, booking.total_amount),
-    kind: booking.quote_type ? booking.quote_type.toUpperCase() : 'Direct',
+    kind: booking.quote_type ? booking.quote_type.toUpperCase() : t('Direct', undefined, 'booking'),
   }
 }
 
 export default function BookingsPage() {
+  const words = useBookingWords()
+  const { t } = words
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -102,10 +105,10 @@ export default function BookingsPage() {
       if (data.success) {
         setBookings(data.data || [])
       } else {
-        setError(data.error || 'Failed to fetch bookings')
+        setError(data.error || msg('Failed to fetch bookings'))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch bookings')
+      setError(err instanceof Error ? err.message : msg('Failed to fetch bookings'))
     } finally {
       setLoading(false)
     }
@@ -141,61 +144,61 @@ export default function BookingsPage() {
     <div className="p-4 lg:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Bookings</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Confirmed trips and their payments</p>
+          <h1 className="text-2xl font-semibold text-gray-900">{t('Bookings')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('Confirmed trips and their payments')}</p>
         </div>
-        <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label="Kind of booking">
+        <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5" role="group" aria-label={t('Kind of booking')}>
           {TYPES.map(([key, label]) => (
             <button key={key} type="button" onClick={() => setBookingType(key)} aria-pressed={bookingType === key}
               className={`rounded-md px-3 py-1.5 text-sm ${bookingType === key ? 'bg-primary-50 font-medium text-primary-700' : 'text-gray-600 hover:bg-gray-50'}`}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="space-y-3">
-        <StatusButtons counts={statusCounts} value={statusFilter} onChange={setStatusFilter} what="bookings" labelOf={bookingStatusLabel} />
+        <StatusButtons counts={statusCounts} value={statusFilter} onChange={setStatusFilter} what={msg('bookings')} labelOf={k => t(bookingStatusLabel(k))} />
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="search"
-            placeholder="Search by booking number, client or trip"
-            aria-label="Search bookings"
+            placeholder={t('Search by booking number, client or trip')}
+            aria-label={t('Search bookings')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="flex-1 min-w-[12rem] h-10 px-4 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
           />
-          <ViewButtons view={prefs.view} onChange={(view) => setPrefs({ view })} what="bookings" />
+          <ViewButtons view={prefs.view} onChange={(view) => setPrefs({ view })} what={msg('bookings')} />
         </div>
       </div>
 
       {loading ? (
         <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
           <Loader2 className="w-8 h-8 text-gray-400 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-gray-500">Loading bookings...</p>
+          <p className="text-sm text-gray-500">{t('Loading bookings...')}</p>
         </div>
       ) : error ? (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
           <div>
-            <p className="text-sm font-medium text-red-800">Error loading bookings</p>
-            <p className="text-xs text-red-600 mt-1">{error}</p>
+            <p className="text-sm font-medium text-red-800">{t('Error loading bookings')}</p>
+            <p className="text-xs text-red-600 mt-1">{t(error)}</p>
           </div>
         </div>
       ) : filteredBookings.length === 0 ? (
         <div className="bg-white rounded-lg border border-dashed border-gray-300 p-12 text-center">
           <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-          <h3 className="text-sm font-medium text-gray-600 mb-1">{bookings.length > 0 ? 'No bookings found' : 'No bookings yet'}</h3>
+          <h3 className="text-sm font-medium text-gray-600 mb-1">{bookings.length > 0 ? t('No bookings found') : t('No bookings yet')}</h3>
           <p className="text-xs text-gray-500">
-            {bookings.length > 0 ? 'Try another status or search' : 'Bookings will appear here when quotes are accepted'}
+            {bookings.length > 0 ? t('Try another status or search') : t('Bookings will appear here when quotes are accepted')}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          <BookingList rows={paged.rows.map(toRow)} view={prefs.view} />
+          <BookingList rows={paged.rows.map(b => toRow(b, words))} view={prefs.view} />
           <div className="bg-white rounded-lg border border-gray-200">
             <PageBar page={paged.page} pages={paged.pages} first={paged.first} last={paged.last} total={paged.total} pageSize={prefs.pageSize}
-              onPage={setPage} onPageSize={(pageSize) => { setPrefs({ pageSize }); setPage(1) }} what="Bookings" frame="" />
+              onPage={setPage} onPageSize={(pageSize) => { setPrefs({ pageSize }); setPage(1) }} what={msg('Bookings')} frame="" />
           </div>
         </div>
       )}

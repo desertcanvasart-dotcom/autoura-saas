@@ -47,6 +47,7 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
 import { TaskWho, type TaskWhoFields } from '@/components/tasks/TaskWho'
 import { AgentRunControl } from '@/components/tasks/AgentRunControl'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 interface TeamMember {
   id: string
@@ -252,7 +253,7 @@ export default function TasksPage() {
 
   const fetchItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       if (response.ok) {
         const result = await response.json()
         const data = result.success ? result.data : (Array.isArray(result) ? result : [])

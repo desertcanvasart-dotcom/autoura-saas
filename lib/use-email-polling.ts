@@ -70,6 +70,20 @@ export function useEmailPolling({
   const isPollingRef = useRef(false)
   const consecutiveErrorsRef = useRef(0)
   const pausedUntilRef = useRef(0)
+  const lastPollAtRef = useRef(0)
+
+  // The caller's callbacks and the last history id are read through refs, so
+  // `poll` keeps ONE identity for the life of the hook. They used to be its
+  // dependencies: the caller passes new inline callbacks on every render, so
+  // every render rebuilt `poll`, re-ran the timer effect below and re-armed
+  // its 2-second "initial" poll — and the poll itself re-renders the caller.
+  // The inbox asked Gmail every 2.5 seconds instead of every 2 minutes
+  // (measured on the live site, 2026-12-30).
+  const callbacksRef = useRef({ onNewEmails, onDeletedEmails, onLabelChanges, onNeedRefresh })
+  const historyIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    callbacksRef.current = { onNewEmails, onDeletedEmails, onLabelChanges, onNeedRefresh }
+  })
 
   // Poll for new emails
   const poll = useCallback(async () => {
@@ -85,9 +99,11 @@ export function useEmailPolling({
     setError(null)
 
     try {
+      lastPollAtRef.current = Date.now()
+      const { onNewEmails, onDeletedEmails, onLabelChanges, onNeedRefresh } = callbacksRef.current
       const params = new URLSearchParams({ userId })
-      if (historyId) {
-        params.append('historyId', historyId)
+      if (historyIdRef.current) {
+        params.append('historyId', historyIdRef.current)
       }
 
       const response = await fetch(`/api/gmail/poll?${params}`)
@@ -109,6 +125,7 @@ export function useEmailPolling({
 
       // Update history ID
       if (result.historyId) {
+        historyIdRef.current = result.historyId
         setHistoryId(result.historyId)
       }
 
@@ -146,7 +163,7 @@ export function useEmailPolling({
       isPollingRef.current = false
       setIsPolling(false)
     }
-  }, [userId, historyId, interval, onNewEmails, onDeletedEmails, onLabelChanges, onNeedRefresh])
+  }, [userId, interval])
 
   // Clear new email notification count
   const clearNewEmailCount = useCallback(() => {
@@ -175,13 +192,21 @@ export function useEmailPolling({
       poll()
     }, 2000)
 
-    // Set up interval
+    // Set up interval. A hidden tab does not ask; it catches up the moment it
+    // is shown again if a check is overdue.
     intervalRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       poll()
     }, interval)
 
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastPollAtRef.current >= interval) poll()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
     return () => {
       clearTimeout(initialTimeout)
+      document.removeEventListener('visibilitychange', onVisible)
       if (intervalRef.current) {
         clearInterval(intervalRef.current)
         intervalRef.current = null

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -19,22 +20,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (denied) return denied
   const { floatId } = await params
   const form = await request.formData().catch(() => null)
-  if (!form) return bad('Send the payment as a form.')
+  if (!form) return bad(msg('Send the payment as a form.'))
   const input = spendFromForm(form)
   if ('error' in input) return bad(input.error)
 
   const db = adminDb()
   try {
     const f = await floatOf(db, auth.tenant_id, floatId)
-    if (!f) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!f) return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     const booking = await bookingOf(db, auth.tenant_id, f.booking_id)
-    if (!booking) return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+    if (!booking) return NextResponse.json({ success: false, error: msg('Booking not found') }, { status: 404 })
     const r = await addSpend(db, auth.tenant_id, f, booking, input, { via: 'office', userId: auth.user.id })
     if (!r.ok) return NextResponse.json({ success: false, error: r.error }, { status: r.status })
     return NextResponse.json({ success: true, data: r.row })
   } catch (e) {
     console.error('trip cash spend POST:', e)
-    return NextResponse.json({ success: false, error: 'The payment could not be saved.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The payment could not be saved.') }, { status: 500 })
   }
 }
 

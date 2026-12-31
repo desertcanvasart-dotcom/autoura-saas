@@ -1,4 +1,10 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
+import { ES_REMINDER, type ReminderKind } from '@/lib/customer-language/booking-message-words'
+import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
+import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { moneyIn } from '@/lib/customer-language/money'
+import { documentText } from '@/lib/customer-language/document-words'
 import { formatMoney } from '@/lib/currency-totals'
 import { NextRequest, NextResponse } from 'next/server'
 import { daysOverdueOn, daysOverdueOrNull, isFirstReminderDue, REMINDABLE_INVOICE_STATUSES } from '@/lib/invoice-dates'
@@ -32,20 +38,24 @@ async function sendReminderEmail(params: {
   return { success: result.success, error: result.error }
 }
 
-function generateReminderEmail(invoice: any, reminderType: string): { subject: string; html: string } {
+function generateReminderEmail(invoice: any, reminderType: string, language: ContractLanguage = 'en'): { subject: string; html: string } {
   // The agency the invoice belongs to (joined as `tenant`), never a fixed brand.
-  const company = emailIdentity(invoice.tenant)
+  const es = language === 'es'
+  const identity = emailIdentity(invoice.tenant)
+  // The footer's licence and tax labels in the same language as the email.
+  const company = es ? { ...identity, footerLabels: { license: documentText('es').w.licenseNo, tax: documentText('es').w.taxNo } } : identity
+  const R = ES_REMINDER
   // The currency's own decimals and separators: "JPY120000.00" was how a
   // yen balance read (JPY has no symbol of its own here).
-  const balanceDue = formatMoney(invoice.balance_due, invoice.currency)
-  const totalAmount = formatMoney(invoice.total_amount, invoice.currency)
+  const balanceDue = es ? moneyIn('es')(invoice.balance_due, invoice.currency) : formatMoney(invoice.balance_due, invoice.currency)
+  const totalAmount = es ? moneyIn('es')(invoice.total_amount, invoice.currency) : formatMoney(invoice.total_amount, invoice.currency)
   // Callers skip invoices with no due date, but this renderer must not be the
   // thing that trusts it: "Invalid Date" and "NaN days overdue" in a payment
   // demand is worse than any missing line.
   const parsedDue = invoice.due_date ? new Date(invoice.due_date) : null
   const dueDate = parsedDue && Number.isFinite(parsedDue.getTime())
-    ? parsedDue.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-    : 'on receipt'
+    ? parsedDue.toLocaleDateString(es ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    : es ? R.onReceipt : 'on receipt'
 
   const daysOverdue = daysOverdueOrNull(invoice.due_date) ?? 0
   
@@ -89,6 +99,13 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
       urgencyMessage = `This is a reminder about your outstanding invoice.`
       urgencyColor = '#6b7280' // gray
   }
+  if (es) {
+    const kind = ({ before_due_7: 'upcoming', before_due_3: 'upcoming', on_due: 'due', overdue_7: 'overdue', overdue_14: 'second', overdue_30: 'final' } as Record<string, ReminderKind>)[reminderType] ?? 'generic'
+    // The same day counts the English banners state.
+    const days = reminderType === 'before_due_7' ? 7 : reminderType === 'before_due_3' ? 3 : reminderType === 'on_due' ? 0 : daysOverdue
+    subject = R.subject(kind, invoice.invoice_number, days)
+    urgencyMessage = R.banner(kind, days)
+  }
 
   const html = `
 <!DOCTYPE html>
@@ -119,11 +136,11 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
           <tr>
             <td style="padding: 40px;">
               <p style="margin: 0 0 20px; color: #374151; font-size: 16px; line-height: 1.6;">
-                Dear ${escapeHtml(invoice.client_name)},
+                ${es ? R.dear(escapeHtml(invoice.client_name)) : `Dear ${escapeHtml(invoice.client_name)},`}
               </p>
               
               <p style="margin: 0 0 30px; color: #374151; font-size: 16px; line-height: 1.6;">
-                We are writing regarding the following invoice:
+                ${es ? R.regarding : 'We are writing regarding the following invoice:'}
               </p>
               
               <!-- Invoice Details Box -->
@@ -133,7 +150,7 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
                     <table width="100%" cellpadding="0" cellspacing="0">
                       <tr>
                         <td style="padding: 8px 0;">
-                          <span style="color: #6b7280; font-size: 14px;">Invoice Number:</span>
+                          <span style="color: #6b7280; font-size: 14px;">${es ? R.invoiceNumber : 'Invoice Number:'}</span>
                         </td>
                         <td style="padding: 8px 0; text-align: right;">
                           <span style="color: #111827; font-size: 14px; font-weight: 600;">${escapeHtml(invoice.invoice_number)}</span>
@@ -141,15 +158,15 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
                       </tr>
                       <tr>
                         <td style="padding: 8px 0;">
-                          <span style="color: #6b7280; font-size: 14px;">Invoice Date:</span>
+                          <span style="color: #6b7280; font-size: 14px;">${es ? R.invoiceDate : 'Invoice Date:'}</span>
                         </td>
                         <td style="padding: 8px 0; text-align: right;">
-                          <span style="color: #111827; font-size: 14px;">${new Date(invoice.issue_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                          <span style="color: #111827; font-size: 14px;">${new Date(invoice.issue_date).toLocaleDateString(es ? 'es-ES' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                         </td>
                       </tr>
                       <tr>
                         <td style="padding: 8px 0;">
-                          <span style="color: #6b7280; font-size: 14px;">Due Date:</span>
+                          <span style="color: #6b7280; font-size: 14px;">${es ? R.dueDate : 'Due Date:'}</span>
                         </td>
                         <td style="padding: 8px 0; text-align: right;">
                           <span style="color: ${daysOverdue > 0 ? '#ef4444' : '#111827'}; font-size: 14px; font-weight: ${daysOverdue > 0 ? '600' : '400'};">${dueDate}</span>
@@ -157,7 +174,7 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
                       </tr>
                       <tr>
                         <td style="padding: 8px 0;">
-                          <span style="color: #6b7280; font-size: 14px;">Total Amount:</span>
+                          <span style="color: #6b7280; font-size: 14px;">${es ? R.totalAmount : 'Total Amount:'}</span>
                         </td>
                         <td style="padding: 8px 0; text-align: right;">
                           <span style="color: #111827; font-size: 14px;">${totalAmount}</span>
@@ -168,7 +185,7 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
                           <table width="100%">
                             <tr>
                               <td style="padding-top: 10px;">
-                                <span style="color: #111827; font-size: 16px; font-weight: 600;">Balance Due:</span>
+                                <span style="color: #111827; font-size: 16px; font-weight: 600;">${es ? R.balanceDue : 'Balance Due:'}</span>
                               </td>
                               <td style="padding-top: 10px; text-align: right;">
                                 <span style="color: #ef4444; font-size: 20px; font-weight: 700;">${balanceDue}</span>
@@ -183,28 +200,28 @@ function generateReminderEmail(invoice: any, reminderType: string): { subject: s
               </table>
               
               <p style="margin: 0 0 30px; color: #374151; font-size: 16px; line-height: 1.6;">
-                Please arrange payment at your earliest convenience. If you have already made this payment, please disregard this reminder.
+                ${es ? R.pleaseArrange : 'Please arrange payment at your earliest convenience. If you have already made this payment, please disregard this reminder.'}
               </p>
               
               <!-- Payment Instructions -->
               ${invoice.payment_instructions ? `
               <div style="background-color: #f0fdf4; border-left: 4px solid #22c55e; padding: 15px 20px; margin-bottom: 30px; border-radius: 0 8px 8px 0;">
-                <p style="margin: 0 0 5px; color: #166534; font-size: 14px; font-weight: 600;">Payment Instructions</p>
+                <p style="margin: 0 0 5px; color: #166534; font-size: 14px; font-weight: 600;">${es ? R.paymentInstructions : 'Payment Instructions'}</p>
                 <p style="margin: 0; color: #15803d; font-size: 14px; line-height: 1.5; white-space: pre-line;">${escapeHtml(invoice.payment_instructions)}</p>
               </div>
               ` : ''}
               
               <p style="margin: 0 0 10px; color: #374151; font-size: 16px; line-height: 1.6;">
-                If you have any questions about this invoice, please don't hesitate to contact us.
+                ${es ? R.questions : "If you have any questions about this invoice, please don't hesitate to contact us."}
               </p>
               
               <p style="margin: 30px 0 0; color: #374151; font-size: 16px; line-height: 1.6;">
-                ${emailSignOff(company)}
+                ${emailSignOff(company, es ? 'Un cordial saludo' : undefined)}
               </p>
             </td>
           </tr>
           
-          <!-- Footer: the agency's details -->${emailFooterRow(company, 'This is an automated payment reminder.')}
+          <!-- Footer: the agency's details -->${emailFooterRow(company, es ? R.automatedNote : 'This is an automated payment reminder.')}
           
         </table>
       </td>
@@ -225,7 +242,7 @@ export async function GET(request: NextRequest) {
     if (authResult.error !== null || !authResult.supabase) {
       return NextResponse.json({
         success: false,
-        error: authResult.error || 'Not authenticated'
+        error: authResult.error || msg('Not authenticated')
       }, { status: authResult.status || 401 })
     }
     const { supabase, tenant_id } = authResult
@@ -321,7 +338,7 @@ async function handle(request: NextRequest, preview: boolean) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -423,7 +440,8 @@ async function handle(request: NextRequest, preview: boolean) {
         }
       }
 
-      const { subject, html } = generateReminderEmail(invoice, reminderType)
+      const language = contractLanguage(await documentLanguage(supabase, invoice.tenant_id, { clientId: invoice.client_id, itineraryId: invoice.itinerary_id }))
+      const { subject, html } = generateReminderEmail(invoice, reminderType, language)
       if (preview) {
         previews.push({ to: clientEmail, subject, html })
         continue
