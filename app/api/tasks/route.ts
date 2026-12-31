@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, createAdminClient, requireAuth } from '@/lib/supabase-server'
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   if (authError || !user) {
     return NextResponse.json({
       success: false,
-      error: 'Not authenticated'
+      error: msg('Not authenticated')
     }, { status: 401 })
   }
 
@@ -143,7 +144,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error in tasks GET:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -195,7 +196,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in tasks POST:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 type TaskOut = Record<string, unknown> & { assigned_agent_id?: string | null; completed_by_agent_id?: string | null; seat_id?: string | null; deliverables?: unknown }

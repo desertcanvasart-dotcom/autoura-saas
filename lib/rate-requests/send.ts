@@ -2,6 +2,7 @@
 // RATE REQUESTS — sending, replies and the No reply check
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendMail } from '@/lib/email-send'
 import { resolveSender } from '@/lib/tenant-email-domain'
@@ -62,7 +63,7 @@ export async function sendRateRequest(db: Db, input: SendInput, now = new Date()
     ...(input.replyTo ? { replyTo: input.replyTo } : {}),
   })
   if (!sent.success) {
-    return { ok: false, error: sent.suppressed ? 'That address bounced before: check it on the rate' : `Email not sent: ${sent.error ?? 'unknown error'}` }
+    return { ok: false, error: sent.suppressed ? msg('That address bounced before: check it on the rate') : `Email not sent: ${sent.error ?? 'unknown error'}` }
   }
   const { data: row, error } = await db.from('rate_requests').insert({
     tenant_id: input.tenantId,
@@ -161,15 +162,15 @@ export async function followUp(
     .select('id, status, recipient_email, subject, body, itinerary_id, replies, messages')
     .eq('id', id).eq('tenant_id', tenantId).maybeSingle()
   const req = data as FollowUpRow | null
-  if (!req) return { ok: false, status: 404, error: 'Rate request not found' }
-  if (!req.recipient_email) return { ok: false, status: 409, error: 'This one was asked on WhatsApp: write to them there' }
+  if (!req) return { ok: false, status: 404, error: msg('Rate request not found') }
+  if (!req.recipient_email) return { ok: false, status: 409, error: msg('This one was asked on WhatsApp: write to them there') }
   const to = req.recipient_email
   const answering = say.message !== undefined
   if (!answering && req.status !== 'sent' && req.status !== 'no_reply') {
-    return { ok: false, status: 409, error: 'Only a request still waiting for an answer can be reminded' }
+    return { ok: false, status: 409, error: msg('Only a request still waiting for an answer can be reminded') }
   }
   if (answering && (req.status === 'cancelled' || !Array.isArray(req.replies) || !req.replies.length)) {
-    return { ok: false, status: 409, error: 'Only a request they answered can be replied to' }
+    return { ok: false, status: 409, error: msg('Only a request they answered can be replied to') }
   }
   const who = await senderFor(db, tenantId, user)
   const signOff = ['Kind regards,', who.sender.agent_name, who.sender.company_name, who.sender.company_phone].filter(Boolean).join('\n')
@@ -188,7 +189,7 @@ export async function followUp(
         ...(who.replyTo ? { replyTo: who.replyTo } : {}),
       })
       if (!sent.success) {
-        return { ok: false, status: 502, error: sent.suppressed ? 'That address bounced before: check it on the rate' : `Email not sent: ${sent.error ?? 'unknown error'}` }
+        return { ok: false, status: 502, error: sent.suppressed ? msg('That address bounced before: check it on the rate') : `Email not sent: ${sent.error ?? 'unknown error'}` }
       }
       const { data: it } = req.itinerary_id
         ? await db.from('itineraries').select('start_date').eq('id', req.itinerary_id).eq('tenant_id', tenantId).maybeSingle()

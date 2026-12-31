@@ -8,6 +8,8 @@ import {
   MessageSquare, Users, TrendingUp, Filter, X
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 const supabase = createClient()
@@ -47,7 +49,15 @@ const getFollowupType = (description: string): string => {
   return DESCRIPTION_LABEL_TO_TYPE[label] || 'other'
 }
 
+/** The type on each card. */
+const TYPE_WORDS: Record<string, string> = {
+  call: msg('Phone Call'), email: msg('Email'), whatsapp: 'WhatsApp', meeting: msg('Meeting'), quote: msg('Send Quote'),
+  booking_confirmation: msg('Booking Confirmation'), payment_reminder: msg('Payment Reminder'), feedback: msg('Request Feedback'), other: msg('Other'),
+}
+const PRIORITY_WORDS: Record<string, string> = { low: msg('Low'), medium: msg('Medium'), high: msg('High'), urgent: msg('Urgent') }
+
 export default function FollowupDashboard() {
+  const { t, tn, language, date } = useI18n()
   const [followups, setFollowups] = useState<Followup[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'today' | 'week' | 'overdue'>('today')
@@ -100,11 +110,11 @@ export default function FollowupDashboard() {
       if (error) throw error
 
       // Show success message
-      showToast('success', 'Follow-up marked as complete!')
+      showToast('success', t('Follow-up marked as complete!'))
       loadFollowups()
     } catch (error) {
       console.error('Error completing follow-up:', error)
-      showToast('error', 'Failed to complete follow-up')
+      showToast('error', t('Failed to complete follow-up'))
     }
   }
 
@@ -123,16 +133,16 @@ export default function FollowupDashboard() {
       if (error) throw error
 
       // Show success message
-      showToast('success', `Follow-up snoozed for ${days} day${days > 1 ? 's' : ''}!`)
+      showToast('success', tn(days, { one: 'Follow-up snoozed for {count} day!', other: 'Follow-up snoozed for {count} days!' }))
       loadFollowups()
     } catch (error) {
       console.error('Error snoozing follow-up:', error)
-      showToast('error', 'Failed to snooze follow-up')
+      showToast('error', t('Failed to snooze follow-up'))
     }
   }
 
   const deleteFollowup = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this follow-up?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this follow-up?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const { error } = await supabase
@@ -142,11 +152,11 @@ export default function FollowupDashboard() {
 
       if (error) throw error
 
-      showToast('success', 'Follow-up deleted successfully!')
+      showToast('success', t('Follow-up deleted successfully!'))
       loadFollowups()
     } catch (error) {
       console.error('Error deleting follow-up:', error)
-      showToast('error', 'Failed to delete follow-up')
+      showToast('error', t('Failed to delete follow-up'))
     }
   }
 
@@ -225,12 +235,8 @@ export default function FollowupDashboard() {
   }
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric'
-    })
+    const parts = { weekday: 'short', month: 'short', day: 'numeric' } as const
+    return language === 'en' ? new Date(dateString).toLocaleDateString('en-US', parts) : date(dateString, parts)
   }
 
   const getPriorityColor = (priority: string) => {
@@ -275,14 +281,14 @@ export default function FollowupDashboard() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Follow-up Dashboard</h1>
-            <p className="text-sm text-gray-600 mt-1">Never miss a client touchpoint</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Follow-up Dashboard')}</h1>
+            <p className="text-sm text-gray-600 mt-1">{t('Never miss a client touchpoint')}</p>
           </div>
           <Link
             href="/clients"
             className="px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 font-medium"
           >
-            Back to Clients
+            {t('Back to Clients')}
           </Link>
         </div>
 
@@ -304,7 +310,7 @@ export default function FollowupDashboard() {
               {stats.today}
             </div>
             <div className="text-xs font-medium text-gray-600 mt-1">
-              Due Today
+              {t('Due Today', undefined, 'followup')}
             </div>
           </div>
 
@@ -324,7 +330,7 @@ export default function FollowupDashboard() {
               {stats.week}
             </div>
             <div className="text-xs font-medium text-gray-600 mt-1">
-              This Week
+              {t('This Week')}
             </div>
           </div>
 
@@ -344,7 +350,7 @@ export default function FollowupDashboard() {
               {stats.overdue}
             </div>
             <div className="text-xs font-medium text-gray-600 mt-1">
-              Overdue
+              {t('Overdue', undefined, 'followup')}
             </div>
           </div>
 
@@ -364,7 +370,7 @@ export default function FollowupDashboard() {
               {stats.total}
             </div>
             <div className="text-xs font-medium text-gray-600 mt-1">
-              All Pending
+              {t('All Pending')}
             </div>
           </div>
         </div>
@@ -379,10 +385,10 @@ export default function FollowupDashboard() {
             onChange={(e) => setPriorityFilter(e.target.value)}
             className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
           >
-            <option value="all">All Priorities</option>
-            <option value="high">High Priority</option>
-            <option value="medium">Medium Priority</option>
-            <option value="low">Low Priority</option>
+            <option value="all">{t('All Priorities')}</option>
+            <option value="high">{t('High Priority')}</option>
+            <option value="medium">{t('Medium Priority')}</option>
+            <option value="low">{t('Low Priority')}</option>
           </select>
 
           <select
@@ -390,16 +396,16 @@ export default function FollowupDashboard() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
           >
-            <option value="all">All Types</option>
-            <option value="call">Phone Call</option>
-            <option value="email">Email</option>
+            <option value="all">{t('All Types')}</option>
+            <option value="call">{t('Phone Call')}</option>
+            <option value="email">{t('Email')}</option>
             <option value="whatsapp">WhatsApp</option>
-            <option value="meeting">Meeting</option>
-            <option value="quote">Send Quote</option>
+            <option value="meeting">{t('Meeting')}</option>
+            <option value="quote">{t('Send Quote')}</option>
           </select>
 
           <div className="ml-auto text-xs text-gray-600">
-            Showing {filteredFollowups.length} follow-up{filteredFollowups.length !== 1 ? 's' : ''}
+            {tn(filteredFollowups.length, { one: 'Showing {count} follow-up', other: 'Showing {count} follow-ups' })}
           </div>
         </div>
       </div>
@@ -409,8 +415,8 @@ export default function FollowupDashboard() {
         {filteredFollowups.length === 0 ? (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
             <CheckCircle className="w-12 h-12 text-success mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-gray-900 mb-2">All Caught Up!</h3>
-            <p className="text-sm text-gray-600">No follow-ups matching your filters</p>
+            <h3 className="text-lg font-bold text-gray-900 mb-2">{t('All Caught Up!')}</h3>
+            <p className="text-sm text-gray-600">{t('No follow-ups matching your filters')}</p>
           </div>
         ) : (
           filteredFollowups.map((followup) => {
@@ -444,28 +450,28 @@ export default function FollowupDashboard() {
                           href={`/clients/${followup.client_id}`}
                           className="text-base font-bold text-gray-900 hover:text-primary-600"
                           >
-                            {followup.client?.full_name || 'Unknown Client'}
+                            {followup.client?.full_name || t('Unknown Client')}
                           </Link>
                           <span className="text-xs text-gray-500">
-                            {followup.client?.client_code || 'No client linked'}
+                            {followup.client?.client_code || t('No client linked')}
                         </span>
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getPriorityColor(followup.priority)}`}>
-                          {followup.priority}
+                          {language === 'en' ? followup.priority : t(PRIORITY_WORDS[followup.priority] ?? followup.priority)}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-3 text-xs text-gray-600 mb-2">
                         <div className="flex items-center gap-1">
                           <TypeIcon className="w-3 h-3" />
-                          <span className="capitalize">{followupType.replace(/_/g, ' ')}</span>
+                          <span className={language === 'en' ? 'capitalize' : undefined}>{language === 'en' ? followupType.replace(/_/g, ' ') : t(TYPE_WORDS[followupType])}</span>
                         </div>
                         <div className={`flex items-center gap-1 font-medium ${
                           overdue ? 'text-danger' : today ? 'text-primary-600' : ''
                         }`}>
                           <Calendar className="w-3 h-3" />
                           <span>{formatDate(followup.due_date)}</span>
-                          {overdue && <span className="text-xs">(Overdue)</span>}
-                          {today && <span className="text-xs">(Today)</span>}
+                          {overdue && <span className="text-xs">{t('(Overdue)')}</span>}
+                          {today && <span className="text-xs">{t('(Today)')}</span>}
                         </div>
                       </div>
 
@@ -507,26 +513,26 @@ export default function FollowupDashboard() {
                       className="px-3 py-1.5 bg-success text-white text-sm rounded-lg hover:bg-success/90 font-medium flex items-center gap-2 whitespace-nowrap"
                     >
                       <CheckCircle className="w-3 h-3" />
-                      Complete
+                      {t('Complete')}
                     </button>
                     <button
                       onClick={() => snoozeFollowup(followup.id, 1)}
                       className="px-3 py-1.5 bg-warning/10 text-warning text-xs rounded-lg hover:bg-warning/20 font-medium whitespace-nowrap"
                     >
-                      Snooze 1 day
+                      {t('Snooze 1 day')}
                     </button>
                     <button
                       onClick={() => snoozeFollowup(followup.id, 7)}
                       className="px-3 py-1.5 bg-warning/10 text-warning text-xs rounded-lg hover:bg-warning/20 font-medium whitespace-nowrap"
                     >
-                      Snooze 1 week
+                      {t('Snooze 1 week')}
                     </button>
                     <button
                       onClick={() => deleteFollowup(followup.id)}
                       className="px-3 py-1.5 bg-danger/10 text-danger text-xs rounded-lg hover:bg-danger/20 font-medium flex items-center gap-2 whitespace-nowrap"
                     >
                       <X className="w-3 h-3" />
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 </div>

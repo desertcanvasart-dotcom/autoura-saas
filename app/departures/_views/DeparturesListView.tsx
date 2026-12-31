@@ -22,6 +22,9 @@ import {
   Clock,
   MapPin
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { taskRefusal } from '@/components/tasks/task-refusal'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 
 // ============================================
@@ -65,12 +68,12 @@ interface TourTemplate {
 // ============================================
 
 const STATUS_CONFIG = {
-  draft: { label: 'Draft', color: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
-  open: { label: 'Open', color: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
-  limited: { label: 'Limited', color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
-  full: { label: 'Full', color: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
-  guaranteed: { label: 'Guaranteed', color: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
-  cancelled: { label: 'Cancelled', color: 'bg-gray-100 text-gray-500 line-through', dot: 'bg-gray-400' }
+  draft: { label: msg('Draft'), color: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
+  open: { label: msg('Open'), color: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
+  limited: { label: msg('Limited'), color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  full: { label: msg('Full'), color: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
+  guaranteed: { label: msg('Guaranteed'), color: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
+  cancelled: { label: msg('Cancelled'), color: 'bg-gray-100 text-gray-500 line-through', dot: 'bg-gray-400' }
 }
 
 // ============================================
@@ -78,6 +81,16 @@ const STATUS_CONFIG = {
 // ============================================
 
 export default function DeparturesPage() {
+  const i18n = useI18n()
+  const { t, tn, language, date, money } = i18n
+  const days = (count: number) => (language === 'en' ? `${count} days` : tn(count, { one: '{count} day', other: '{count} days' }))
+  const spotsLeft = (count: number) => (language === 'en' ? `(${count} left)` : tn(count, { one: '({count} spot left)', other: '({count} spots left)' }))
+  const perPerson = (amount: number, currency: string) =>
+    language === 'en' ? `${currency} ${amount}/person` : t('{price} per person', { price: money(amount, currency) })
+  const shortDay = (iso: string) => {
+    const parts = { weekday: 'short', month: 'short', day: 'numeric' } as const
+    return language === 'en' ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', parts) : date(iso, parts)
+  }
   const dialog = useConfirmDialog()
   // New departures are priced in the company's currency, not EUR.
   const { tenant } = useTenant()
@@ -162,7 +175,7 @@ export default function DeparturesPage() {
         fetch('/api/tours/templates?is_active=true')
       ])
 
-      if (!depResponse.ok) throw new Error('Failed to load departures')
+      if (!depResponse.ok) throw new Error(msg('Failed to load departures'))
 
       const depResult = await depResponse.json()
       setDepartures(depResult.data || [])
@@ -172,7 +185,7 @@ export default function DeparturesPage() {
         setTemplates(templateResult.data || [])
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to load data'
+      const message = err instanceof Error ? err.message : msg('Failed to load data')
       setError(message)
     } finally {
       setLoading(false)
@@ -185,12 +198,12 @@ export default function DeparturesPage() {
 
   const handleCreate = async () => {
     if (!newDeparture.start_date) {
-      setError('Start date is required')
+      setError(t('Start date is required'))
       return
     }
 
     if (!newDeparture.template_id && !newDeparture.tour_name) {
-      setError('Select a tour template or enter a tour name')
+      setError(t('Select a tour template or enter a tour name'))
       return
     }
 
@@ -211,10 +224,10 @@ export default function DeparturesPage() {
       const result = await response.json()
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to create departure')
+        throw new Error(result.error ? taskRefusal(i18n, result.error) : t('Failed to create departure'))
       }
 
-      setSuccess('Departure created successfully!')
+      setSuccess(t('Departure created successfully!'))
       setShowCreateModal(false)
       setNewDeparture({
         template_id: '',
@@ -231,7 +244,7 @@ export default function DeparturesPage() {
 
       setTimeout(() => setSuccess(null), 3000)
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to create departure'
+      const message = err instanceof Error ? err.message : msg('Failed to create departure')
       setError(message)
     } finally {
       setCreating(false)
@@ -253,14 +266,14 @@ export default function DeparturesPage() {
       const result = await response.json()
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to update status')
+        throw new Error(result.error ? taskRefusal(i18n, result.error) : t('Failed to update status'))
       }
 
       loadData()
-      setSuccess('Status updated!')
+      setSuccess(t('Status updated!'))
       setTimeout(() => setSuccess(null), 2000)
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to update'
+      const message = err instanceof Error ? err.message : msg('Failed to update')
       setError(message)
     }
   }
@@ -270,7 +283,7 @@ export default function DeparturesPage() {
   // ============================================
 
   const handleDelete = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this departure?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this departure?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     setDeletingId(id)
     try {
@@ -281,14 +294,14 @@ export default function DeparturesPage() {
       const result = await response.json()
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to delete')
+        throw new Error(result.error ? taskRefusal(i18n, result.error) : t('Failed to delete'))
       }
 
-      setSuccess('Departure deleted')
+      setSuccess(t('Departure deleted'))
       loadData()
       setTimeout(() => setSuccess(null), 2000)
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to delete'
+      const message = err instanceof Error ? err.message : msg('Failed to delete')
       setError(message)
     } finally {
       setDeletingId(null)
@@ -300,7 +313,7 @@ export default function DeparturesPage() {
   // ============================================
 
   const handleTemplateSelect = (templateId: string) => {
-    const template = templates.find(t => t.id === templateId)
+    const template = templates.find(x => x.id === templateId)
     if (template) {
       setNewDeparture(prev => ({
         ...prev,
@@ -334,23 +347,23 @@ export default function DeparturesPage() {
   return (
     <div className="p-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-primary-500/10 rounded-lg flex items-center justify-center">
             <Calendar className="w-5 h-5 text-primary-500" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Tour Departures</h1>
-            <p className="text-sm text-gray-500">Manage scheduled group tour departures</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Tour Departures')}</h1>
+            <p className="text-sm text-gray-500">{t('Manage scheduled group tour departures')}</p>
           </div>
         </div>
 
         <button
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
+          className="flex items-center whitespace-nowrap gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          New Departure
+          {t('New Departure')}
         </button>
       </div>
 
@@ -366,7 +379,7 @@ export default function DeparturesPage() {
       {error && (
         <div className="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-lg shadow-lg">
           <AlertCircle className="w-5 h-5" />
-          <span className="text-sm font-medium">{error}</span>
+          <span className="text-sm font-medium">{t(error)}</span>
           <button onClick={() => setError(null)} className="ml-2 p-1 hover:bg-red-100 rounded">
             <X className="w-4 h-4" />
           </button>
@@ -380,7 +393,7 @@ export default function DeparturesPage() {
           <div className="relative flex-1 min-w-[200px]">
             <input
               type="text"
-              placeholder="Search tours..."
+              placeholder={t('Search tours...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-4 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -395,13 +408,13 @@ export default function DeparturesPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
             >
-              <option value="upcoming">Upcoming</option>
-              <option value="all">All</option>
-              <option value="open">Open</option>
-              <option value="limited">Limited</option>
-              <option value="full">Full</option>
-              <option value="guaranteed">Guaranteed</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="upcoming">{t('Upcoming', undefined, 'departure')}</option>
+              <option value="all">{t('All', undefined, 'departure')}</option>
+              <option value="open">{t('Open', undefined, 'departure')}</option>
+              <option value="limited">{t('Limited', undefined, 'departure')}</option>
+              <option value="full">{t('Full', undefined, 'departure')}</option>
+              <option value="guaranteed">{t('Guaranteed', undefined, 'departure')}</option>
+              <option value="cancelled">{t('Cancelled', undefined, 'departure')}</option>
             </select>
           </div>
         </div>
@@ -416,8 +429,8 @@ export default function DeparturesPage() {
         ) : filteredDepartures.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-gray-500">
             <Calendar className="w-12 h-12 mb-3 text-gray-300" />
-            <p className="font-medium">No departures found</p>
-            <p className="text-sm">Create a new departure to get started</p>
+            <p className="font-medium">{t('No departures found')}</p>
+            <p className="text-sm">{t('Create a new departure to get started')}</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
@@ -431,30 +444,26 @@ export default function DeparturesPage() {
                   key={departure.id}
                   className="p-4 hover:bg-gray-50 transition-colors"
                 >
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
                     {/* Tour Info */}
-                    <div className="flex-1 min-w-0">
+                    <div className="basis-full sm:basis-0 flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-medium text-gray-900 truncate">
                           {departure.tour_name}
                         </h3>
                         <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusConfig.color}`}>
-                          {statusConfig.label}
+                          {t(statusConfig.label, undefined, 'departure')}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5" />
-                          {new Date(departure.start_date + 'T12:00:00').toLocaleDateString('en-US', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric'
-                          })}
+                          {shortDay(departure.start_date)}
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" />
-                          {departure.duration_days} days
+                          {days(departure.duration_days)}
                         </span>
                         {departure.tour_code && (
                           <span className="text-gray-400">
@@ -472,7 +481,7 @@ export default function DeparturesPage() {
                           {departure.booked_pax}/{departure.max_pax}
                         </span>
                         <span className="text-sm text-gray-500">
-                          ({availableSpots} left)
+                          {spotsLeft(availableSpots)}
                         </span>
                       </div>
 
@@ -490,7 +499,7 @@ export default function DeparturesPage() {
 
                       {departure.price_per_person && (
                         <p className="text-sm font-medium text-gray-700 mt-1">
-                          {departure.currency} {departure.price_per_person}/person
+                          {perPerson(departure.price_per_person, departure.currency)}
                         </p>
                       )}
                     </div>
@@ -503,19 +512,19 @@ export default function DeparturesPage() {
                           onChange={(e) => updateStatus(departure.id, e.target.value)}
                           className="px-2 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 bg-white"
                         >
-                          <option value="draft">Draft</option>
-                          <option value="open">Open</option>
-                          <option value="limited">Limited</option>
-                          <option value="full">Full</option>
-                          <option value="guaranteed">Guaranteed</option>
-                          <option value="cancelled">Cancelled</option>
+                          <option value="draft">{t('Draft', undefined, 'departure')}</option>
+                          <option value="open">{t('Open', undefined, 'departure')}</option>
+                          <option value="limited">{t('Limited', undefined, 'departure')}</option>
+                          <option value="full">{t('Full', undefined, 'departure')}</option>
+                          <option value="guaranteed">{t('Guaranteed', undefined, 'departure')}</option>
+                          <option value="cancelled">{t('Cancelled', undefined, 'departure')}</option>
                         </select>
                       )}
 
                       <button
                         onClick={() => handleClone(departure)}
                         className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-50 rounded transition-colors"
-                        title="Clone — same tour, new date"
+                        title={t('Clone — same tour, new date')}
                       >
                         <Copy className="w-4 h-4" />
                       </button>
@@ -524,7 +533,7 @@ export default function DeparturesPage() {
                         onClick={() => handleDelete(departure.id)}
                         disabled={deletingId === departure.id}
                         className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                        title="Delete"
+                        title={t('Delete')}
                       >
                         {deletingId === departure.id ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -546,7 +555,7 @@ export default function DeparturesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">New Departure</h2>
+              <h2 className="text-lg font-semibold text-gray-900">{t('New Departure')}</h2>
               <button
                 onClick={() => setShowCreateModal(false)}
                 className="p-1 hover:bg-gray-100 rounded"
@@ -559,17 +568,17 @@ export default function DeparturesPage() {
               {/* Template Selection */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Tour Template
+                  {t('Tour Template')}
                 </label>
                 <select
                   value={newDeparture.template_id}
                   onChange={(e) => handleTemplateSelect(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                 >
-                  <option value="">-- Select a template or enter custom --</option>
+                  <option value="">{t('-- Select a template or enter custom --')}</option>
                   {templates.map(template => (
                     <option key={template.id} value={template.id}>
-                      {template.template_name} ({template.duration_days} days)
+                      {template.template_name} ({days(template.duration_days)})
                     </option>
                   ))}
                 </select>
@@ -579,13 +588,13 @@ export default function DeparturesPage() {
               {!newDeparture.template_id && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Tour Name *
+                    {t('Tour Name *')}
                   </label>
                   <input
                     type="text"
                     value={newDeparture.tour_name}
                     onChange={(e) => setNewDeparture(prev => ({ ...prev, tour_name: e.target.value }))}
-                    placeholder="e.g., 7-Day Highlights Tour"
+                    placeholder={t('e.g., 7-Day Highlights Tour')}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
@@ -594,7 +603,7 @@ export default function DeparturesPage() {
               {/* Start Date */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Start Date *
+                  {t('Start Date *')}
                 </label>
                 <input
                   type="date"
@@ -609,7 +618,7 @@ export default function DeparturesPage() {
               {!newDeparture.template_id && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Duration (days)
+                    {t('Duration (days)')}
                   </label>
                   <input
                     type="number"
@@ -626,7 +635,7 @@ export default function DeparturesPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Max Pax
+                    {t('Max Pax')}
                   </label>
                   <input
                     type="number"
@@ -639,7 +648,7 @@ export default function DeparturesPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Min Pax
+                    {t('Min Pax')}
                   </label>
                   <input
                     type="number"
@@ -655,13 +664,13 @@ export default function DeparturesPage() {
               {/* Price */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Price per Person ({newDeparture.currency})
+                  {t('Price per Person ({currency})', { currency: newDeparture.currency })}
                 </label>
                 <input
                   type="number"
                   value={newDeparture.price_per_person}
                   onChange={(e) => setNewDeparture(prev => ({ ...prev, price_per_person: e.target.value }))}
-                  placeholder="Optional"
+                  placeholder={t('Optional')}
                   min="0"
                   step="0.01"
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -671,15 +680,15 @@ export default function DeparturesPage() {
               {/* Status */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
+                  {t('Status')}
                 </label>
                 <select
                   value={newDeparture.status}
                   onChange={(e) => setNewDeparture(prev => ({ ...prev, status: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                 >
-                  <option value="draft">Draft (not visible)</option>
-                  <option value="open">Open (accepting bookings)</option>
+                  <option value="draft">{t('Draft (not visible)')}</option>
+                  <option value="open">{t('Open (accepting bookings)')}</option>
                 </select>
               </div>
             </div>
@@ -689,7 +698,7 @@ export default function DeparturesPage() {
                 onClick={() => setShowCreateModal(false)}
                 className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 onClick={handleCreate}
@@ -701,7 +710,7 @@ export default function DeparturesPage() {
                 ) : (
                   <Plus className="w-4 h-4" />
                 )}
-                Create Departure
+                {t('Create Departure')}
               </button>
             </div>
           </div>

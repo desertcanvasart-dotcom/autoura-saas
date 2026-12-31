@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { shiftDateISO } from '@/lib/today'
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -127,7 +128,7 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     console.error('Departures GET error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id, user } = authResult
     if (!supabase || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -190,7 +191,7 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     if (!start_date) {
       return NextResponse.json(
-        { success: false, error: 'start_date is required' },
+        { success: false, error: msg('start_date is required') },
         { status: 400 }
       )
     }
@@ -209,7 +210,7 @@ export async function POST(request: NextRequest) {
 
       if (templateError || !template) {
         return NextResponse.json(
-          { success: false, error: 'Tour template not found' },
+          { success: false, error: msg('Tour template not found') },
           { status: 404 }
         )
       }
@@ -221,14 +222,14 @@ export async function POST(request: NextRequest) {
 
     if (!finalTourName) {
       return NextResponse.json(
-        { success: false, error: 'tour_name is required (or provide template_id)' },
+        { success: false, error: msg('tour_name is required (or provide template_id)') },
         { status: 400 }
       )
     }
 
     if (!finalDurationDays || finalDurationDays < 1) {
       return NextResponse.json(
-        { success: false, error: 'duration_days is required (or provide template_id)' },
+        { success: false, error: msg('duration_days is required (or provide template_id)') },
         { status: 400 }
       )
     }
@@ -285,7 +286,7 @@ export async function POST(request: NextRequest) {
       // Check for unique constraint violation
       if (error.code === '23505') {
         return NextResponse.json(
-          { success: false, error: 'A departure for this tour on this date already exists' },
+          { success: false, error: msg('A departure for this tour on this date already exists') },
           { status: 409 }
         )
       }
@@ -304,7 +305,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error('Departures POST error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

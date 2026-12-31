@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { costsDenied, roleDenied } from '@/lib/api-role-gate'
@@ -35,20 +36,20 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const hidden = costsDenied(auth.role)
   if (hidden) return hidden
   const { supabase, tenant_id, user } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
 
   const task = await loadTask(supabase, id)
-  if (!task) return NextResponse.json({ success: false, error: 'Task not found' }, { status: 404 })
+  if (!task) return NextResponse.json({ success: false, error: msg('Task not found') }, { status: 404 })
   if (task.linked_type !== 'itinerary' || !task.linked_id) {
-    return NextResponse.json({ success: false, error: 'Only a task made from an itinerary can ask for rates' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Only a task made from an itinerary can ask for rates') }, { status: 400 })
   }
   const kinds = kindsForTask(task.service_type)
-  if (!kinds.length) return NextResponse.json({ success: false, error: 'Rates are asked from an Accommodation, Transportation or Guides task' }, { status: 400 })
+  if (!kinds.length) return NextResponse.json({ success: false, error: msg('Rates are asked from an Accommodation, Transportation or Guides task') }, { status: 400 })
 
   const db = adminDb()
   const loaded = await loadRateRows(db, tenant_id, task.linked_id, kinds)
-  if (!loaded) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!loaded) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
   const [alternatives, templateList, who, requestsRes] = await Promise.all([
     Promise.all(loaded.rows.map(r => alternativesFor(db, tenant_id, r))),
@@ -86,27 +87,27 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { supabase, tenant_id, user, role } = auth as typeof auth & { role?: string }
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const denied = roleDenied(role, 'staff')
   if (denied) return denied
   const { id } = await params
 
   const body = await request.json().catch(() => ({}))
   const items: SendItem[] = Array.isArray(body.items) ? body.items.slice(0, MAX_PER_SEND + 1) : []
-  if (!items.length) return NextResponse.json({ success: false, error: 'Tick at least one supplier to ask' }, { status: 400 })
+  if (!items.length) return NextResponse.json({ success: false, error: msg('Tick at least one supplier to ask') }, { status: 400 })
   if (items.length > MAX_PER_SEND) return NextResponse.json({ success: false, error: `At most ${MAX_PER_SEND} requests at a time` }, { status: 400 })
 
   const task = await loadTask(supabase, id)
-  if (!task) return NextResponse.json({ success: false, error: 'Task not found' }, { status: 404 })
+  if (!task) return NextResponse.json({ success: false, error: msg('Task not found') }, { status: 404 })
   if (task.linked_type !== 'itinerary' || !task.linked_id) {
-    return NextResponse.json({ success: false, error: 'Only a task made from an itinerary can ask for rates' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Only a task made from an itinerary can ask for rates') }, { status: 400 })
   }
   const kinds = kindsForTask(task.service_type)
-  if (!kinds.length) return NextResponse.json({ success: false, error: 'Rates are asked from an Accommodation, Transportation or Guides task' }, { status: 400 })
+  if (!kinds.length) return NextResponse.json({ success: false, error: msg('Rates are asked from an Accommodation, Transportation or Guides task') }, { status: 400 })
 
   const db = adminDb()
   const loaded = await loadRateRows(db, tenant_id, task.linked_id, kinds)
-  if (!loaded) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!loaded) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
   const who = await senderFor(db, tenant_id, user ?? null)
   const templates: Partial<Record<RateRequestKind, Awaited<ReturnType<typeof templateFor>>>> = {}
   const altCache = new Map<string, RateTarget[]>()
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   for (const item of items) {
     const rowKey = typeof item.row_key === 'string' ? item.row_key : ''
     const row = loaded.rows.find(r => r.key === rowKey)
-    if (!row) { results.push({ ok: false, row_key: rowKey, error: 'That line is no longer on the itinerary: reload' }); continue }
+    if (!row) { results.push({ ok: false, row_key: rowKey, error: msg('That line is no longer on the itinerary: reload') }); continue }
 
     // The row's own supplier, or one of its alternatives (same city and tier).
     let target: RateTarget | null = row.target
@@ -127,13 +128,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!altCache.has(row.key)) altCache.set(row.key, await alternativesFor(db, tenant_id, row))
       target = altCache.get(row.key)!.find(t => t.rate_id === wantId && t.rate_table === item.rate_table) ?? null
       isAlternative = true
-      if (!target) { results.push({ ok: false, row_key: rowKey, error: 'That supplier is not an alternative for this line' }); continue }
+      if (!target) { results.push({ ok: false, row_key: rowKey, error: msg('That supplier is not an alternative for this line') }); continue }
       const n = (altCount.get(row.key) ?? 0) + 1
       if (n > MAX_ALTERNATIVES) { results.push({ ok: false, row_key: rowKey, supplier: target.name, error: `At most ${MAX_ALTERNATIVES} alternatives per stay` }); continue }
       altCount.set(row.key, n)
     }
     if (!target) {
-      results.push({ ok: false, row_key: rowKey, error: isServiceKind(row.kind) ? 'No supplier is chosen for these lines on the trip' : 'This stay is not priced from your rates, so there is no supplier on file to ask' })
+      results.push({ ok: false, row_key: rowKey, error: isServiceKind(row.kind) ? msg('No supplier is chosen for these lines on the trip') : msg('This stay is not priced from your rates, so there is no supplier on file to ask') })
       continue
     }
     const details = cleanDetails(item.details, row.details)
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (item.channel === 'whatsapp') {
       const wa = waNumber(target.phone)
-      if (!isServiceKind(row.kind)) { results.push({ ok: false, row_key: rowKey, supplier: target.name, error: 'Hotels and cruises are asked by email' }); continue }
+      if (!isServiceKind(row.kind)) { results.push({ ok: false, row_key: rowKey, supplier: target.name, error: msg('Hotels and cruises are asked by email') }); continue }
       if (!wa) { results.push({ ok: false, row_key: rowKey, supplier: target.name, error: `No phone number on file for ${target.name}` }); continue }
       const done = await recordWhatsAppRequest(db, {
         tenantId: tenant_id, taskId: task.id, itineraryId: task.linked_id, tripStart: loaded.trip.start_date,

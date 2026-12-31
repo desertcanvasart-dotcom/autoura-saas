@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -39,7 +40,7 @@ export async function PUT(request: NextRequest) {
   else {
     const n = Number(raw)
     if (!Number.isInteger(n) || n < 0 || n > 1000) {
-      return NextResponse.json({ success: false, error: 'The default must be a whole number from 0 to 1000, or blank for no limit' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('The default must be a whole number from 0 to 1000, or blank for no limit') }, { status: 400 })
     }
     value = n
   }
@@ -51,7 +52,7 @@ export async function PUT(request: NextRequest) {
   if (error) {
     const missing = (error.code === '42703' || error.code === 'PGRST204') && String(error.message).includes('default_max_groups_per_day')
     return NextResponse.json(
-      { success: false, error: missing ? 'Saving the default needs a database update (migration 417).' : error.message },
+      { success: false, error: missing ? msg('Saving the default needs a database update (migration 417).') : error.message },
       { status: missing ? 503 : 500 },
     )
   }

@@ -7,6 +7,8 @@
 // the database lets staff reach (489: staff_reaches_task), applied for
 // everyone so an owner or manager can see just their own work too.
 
+import { msg } from '@/lib/i18n/core'
+
 export interface Me {
   /** The signed-in person's staff-directory row in this company. */
   team_member_id: string
@@ -40,7 +42,7 @@ export interface Deliverable {
 }
 
 const LABEL: Record<DeliverableType, string> = {
-  quote: 'Quote', itinerary: 'Itinerary', booking: 'Booking', intent: 'Proposal', draft: 'Reply draft', document: 'Document',
+  quote: msg('Quote'), itinerary: msg('Itinerary'), booking: msg('Booking'), intent: msg('Proposal'), draft: msg('Reply draft'), document: msg('Document'),
 }
 
 export function deliverableLink(d: Deliverable): { label: string; href: string | null } {
@@ -50,7 +52,7 @@ export function deliverableLink(d: Deliverable): { label: string; href: string |
         : d.type === 'intent' ? '/settings/approvals'
           : d.type === 'draft' ? '/copilot'
             : null
-  return { label: LABEL[d.type] ?? 'Link', href }
+  return { label: LABEL[d.type] ?? msg('Link'), href }
 }
 
 export function parseDeliverables(v: unknown): Deliverable[] {

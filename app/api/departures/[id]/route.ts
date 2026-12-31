@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { shiftDateISO } from '@/lib/today'
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     if (error) {
       if (error.code === 'PGRST116') {
         return NextResponse.json(
-          { success: false, error: 'Departure not found' },
+          { success: false, error: msg('Departure not found') },
           { status: 404 }
         )
       }
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   } catch (error: unknown) {
     console.error('Departure GET error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -99,7 +100,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -159,7 +160,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
       if (!current) {
         return NextResponse.json(
-          { success: false, error: 'Departure not found' },
+          { success: false, error: msg('Departure not found') },
           { status: 404 }
         )
       }
@@ -207,7 +208,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     if (!data) {
       return NextResponse.json(
-        { success: false, error: 'Departure not found' },
+        { success: false, error: msg('Departure not found') },
         { status: 404 }
       )
     }
@@ -219,7 +220,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   } catch (error: unknown) {
     console.error('Departure PUT error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -244,7 +245,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -287,7 +288,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   } catch (error: unknown) {
     console.error('Departure DELETE error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

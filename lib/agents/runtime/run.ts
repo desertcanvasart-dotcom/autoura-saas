@@ -7,6 +7,7 @@
 // the /api/v1 handlers, and revoked when the run ends. So a run can never do
 // more than the agent's key could, and every call shows in its activity.
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import type Anthropic from '@anthropic-ai/sdk'
 import { createMessageWithRetry, replyText } from '@/lib/ai/anthropic-client'
@@ -57,24 +58,24 @@ export function taskAgent(task: { assigned_agent_id: string | null; assigned_to:
 export async function startRun(db: Db, args: { tenantId: string; taskId: string; trigger: RunTrigger; startedBy: string | null; now?: Date }): Promise<StartedRun | Refusal> {
   const now = args.now ?? new Date()
   const { data: tenant } = await db.from('tenants').select('company_name, agents_enabled, agent_runs_enabled, agent_run_token_cap').eq('id', args.tenantId).maybeSingle()
-  if (!tenant?.agents_enabled) return refuse(403, 'agents_disabled', 'AI agents are not switched on for this company.')
-  if (!tenant.agent_runs_enabled) return refuse(403, 'runs_disabled', 'Running agents in Autoura is switched off for this company.')
+  if (!tenant?.agents_enabled) return refuse(403, 'agents_disabled', msg('AI agents are not switched on for this company.'))
+  if (!tenant.agent_runs_enabled) return refuse(403, 'runs_disabled', msg('Running agents in Autoura is switched off for this company.'))
 
   const { data: task } = await db.from('tasks').select('id, status, archived, assigned_to, assigned_agent_id, seat_id')
     .eq('id', args.taskId).eq('tenant_id', args.tenantId).maybeSingle()
-  if (!task || task.archived) return refuse(404, 'no_task', 'No such task.')
-  if (task.status === 'done' || task.status === 'cancelled') return refuse(409, 'task_closed', 'This task is already closed.')
+  if (!task || task.archived) return refuse(404, 'no_task', msg('No such task.'))
+  if (task.status === 'done' || task.status === 'cancelled') return refuse(409, 'task_closed', msg('This task is already closed.'))
   let holder: string | null = null
   if (task.seat_id && !task.assigned_to && !task.assigned_agent_id) {
     const { data: seat } = await db.from('seats').select('holder_agent_id').eq('id', task.seat_id).eq('tenant_id', args.tenantId).maybeSingle()
     holder = seat?.holder_agent_id ?? null
   }
   const agentId = taskAgent(task, holder)
-  if (!agentId) return refuse(409, 'not_agent_task', 'This task is not an AI agent\'s.')
+  if (!agentId) return refuse(409, 'not_agent_task', msg('This task is not an AI agent\'s.'))
 
   const { data: agent } = await db.from('agents').select('id, name, status, runs_in_autoura, scopes, instructions, daily_run_limit')
     .eq('id', agentId).eq('tenant_id', args.tenantId).maybeSingle()
-  if (!agent || agent.status !== 'active') return refuse(409, 'agent_inactive', 'The task\'s agent is suspended or removed.')
+  if (!agent || agent.status !== 'active') return refuse(409, 'agent_inactive', msg('The task\'s agent is suspended or removed.'))
   if (!agent.runs_in_autoura) return refuse(409, 'agent_not_run', `${agent.name} is not set to run in Autoura.`)
   const scopes = normaliseScopes(agent.scopes ?? [])
   if (!scopes.ok || !scopes.scopes.includes('tasks:read') || !scopes.scopes.includes('tasks:write')) {
@@ -92,14 +93,14 @@ export async function startRun(db: Db, args: { tenantId: string; taskId: string;
 
   const { data: monthRuns } = await db.from('agent_task_runs').select('input_tokens, output_tokens').eq('tenant_id', args.tenantId).gte('started_at', w.month)
   const used = ((monthRuns ?? []) as Array<{ input_tokens: number; output_tokens: number }>).reduce((n, r) => n + r.input_tokens + r.output_tokens, 0)
-  if (used >= Number(tenant.agent_run_token_cap)) return refuse(429, 'monthly_cap', 'The company has used this month\'s AI allowance for agent runs.')
+  if (used >= Number(tenant.agent_run_token_cap)) return refuse(429, 'monthly_cap', msg('The company has used this month\'s AI allowance for agent runs.'))
 
   const { data: run, error: runErr } = await db.from('agent_task_runs').insert({
     tenant_id: args.tenantId, agent_id: agent.id, task_id: task.id, trigger: args.trigger, started_by: args.startedBy, model: agentRunModel(),
   }).select('id').single()
   if (runErr || !run) {
     if (runErr?.code === '23505') return refuse(409, 'already_running', `${agent.name} is already working on this task.`)
-    return refuse(500, 'server_error', runErr?.message ?? 'Could not record the run.')
+    return refuse(500, 'server_error', runErr?.message ?? msg('Could not record the run.'))
   }
 
   const key = newAgentToken(now)
@@ -109,7 +110,7 @@ export async function startRun(db: Db, args: { tenantId: string; taskId: string;
   })
   if (keyErr) {
     await db.from('agent_task_runs').update({ status: 'failed', error: `No key: ${keyErr.message}`, ended_at: new Date().toISOString() }).eq('id', run.id)
-    return refuse(500, 'server_error', 'Could not start the run.')
+    return refuse(500, 'server_error', msg('Could not start the run.'))
   }
   if (args.trigger === 'run_now') await db.from('tasks').update({ needs_person: false }).eq('id', task.id).eq('tenant_id', args.tenantId)
 

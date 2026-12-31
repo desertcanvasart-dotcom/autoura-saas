@@ -3,6 +3,7 @@
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse, after } from 'next/server'
 import { requireAuth, createAuthenticatedClient, adminDb } from '@/lib/supabase-server'
 import { costsDenied, roleDenied } from '@/lib/api-role-gate'
@@ -24,7 +25,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const denied = roleDenied(auth.role, 'staff')
   if (denied) return denied
   const { id } = await params
-  if (!(await visibleTask(id))) return NextResponse.json({ success: false, error: 'No such task.' }, { status: 404 })
+  if (!(await visibleTask(id))) return NextResponse.json({ success: false, error: msg('No such task.') }, { status: 404 })
 
   const db = adminDb()
   const started = await startRun(db, { tenantId: auth.tenant_id, taskId: id, trigger: 'run_now', startedBy: auth.user.id })
@@ -39,7 +40,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const hidden = costsDenied(auth.role)
   if (hidden) return hidden
   const { id } = await params
-  if (!(await visibleTask(id))) return NextResponse.json({ success: false, error: 'No such task.' }, { status: 404 })
+  if (!(await visibleTask(id))) return NextResponse.json({ success: false, error: msg('No such task.') }, { status: 404 })
   const { data, error } = await adminDb().from('agent_task_runs').select(RUN_COLS)
     .eq('tenant_id', auth.tenant_id).eq('task_id', id).order('started_at', { ascending: false }).limit(5)
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
