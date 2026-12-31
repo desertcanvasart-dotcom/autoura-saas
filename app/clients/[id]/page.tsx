@@ -20,7 +20,11 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import { clientStageBadge } from '@/lib/client-stage'
 import { tourTitleFromNote } from '@/lib/publish/quote-from-enquiry'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useClientWords } from '@/components/clients/useClientWords'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
+import { useActivityWords } from '@/components/clients/useActivityWords'
+import { useReadyAnswers } from '@/components/clients/useReadyAnswers'
 
 interface Client {
   id: string
@@ -102,8 +106,11 @@ const supabase = createClient()
 export default function ClientProfilePage() {
   const params = useParams()
   const { tenant } = useTenant()
-  const words = useClientWords()
-  const { t, tn, stage, amount, plainDay, onDay, moment, refusal } = words
+  const { t, tn, stage, amount, clientType } = useClientWords()
+  const words = useActivityWords()
+  const { plainDay, onDay, moment } = words
+  const { interest: interestName, languageName } = useReadyAnswers()
+  const refusal = useClientRefusal()
 
   // The agency's billing currency. Falls back to EUR only while the tenant is
   // still loading (useTenant returns a null tenant during SSR) — NOT as a
@@ -132,7 +139,7 @@ export default function ClientProfilePage() {
       const res = await fetch(`/api/clients/${clientId}`, { method: 'DELETE' })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) {
-        showToast('error', result.error ? refusal(result.error) : t('Failed to delete client'))
+        showToast('error', result.error ? await refusal(result.error) : t('Failed to delete client'))
         setDeleting(false)
         return
       }
@@ -391,7 +398,7 @@ export default function ClientProfilePage() {
                     {stage(client.status)}
                   </span>
                   <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-primary-100 text-primary-800">
-                    {words.clientType(client.client_type)}
+                    {clientType(client.client_type)}
                   </span>
                   <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded-full">
                     {client.client_code}
@@ -536,7 +543,7 @@ export default function ClientProfilePage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-gray-600">{t('Preferred Language')}</label>
-                    <p className="text-sm font-medium">{client.preferred_language ? words.languageName(client.preferred_language) : t('Not specified')}</p>
+                    <p className="text-sm font-medium">{client.preferred_language ? languageName(client.preferred_language) : t('Not specified')}</p>
                   </div>
                   <div>
                     <label className="text-xs text-gray-600">{t('Passport Type')}</label>
@@ -563,7 +570,7 @@ export default function ClientProfilePage() {
                         key={index}
                         className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs"
                       >
-                        {words.interest(interest)}
+                        {interestName(interest)}
                       </span>
                     ))}
                   </div>
@@ -1108,7 +1115,7 @@ export default function ClientProfilePage() {
 
 /** "Don't contact again" (docs/plans/PAST-CLIENT-AGENT.md): never suggested for a new trip. */
 function DoNotContact({ client, onChange }: { client: { id: string; do_not_contact?: boolean | null }; onChange: (v: boolean) => void }) {
-  const { t } = useClientWords()
+  const { t } = useI18n()
   const [saving, setSaving] = useState(false)
   const on = client.do_not_contact === true
   const set = async (v: boolean) => {

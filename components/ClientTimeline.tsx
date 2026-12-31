@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { useClientWords } from '@/components/clients/useClientWords'
+import { useActivityWords } from '@/components/clients/useActivityWords'
 
 const supabase = createClient()
 
@@ -25,8 +26,8 @@ interface ClientTimelineProps {
 }
 
 export default function ClientTimeline({ clientId }: ClientTimelineProps) {
-  const words = useClientWords()
-  const { t, tn, language, date } = words
+  const { t, tn, language, date, amount } = useClientWords()
+  const words = useActivityWords()
   const { tenant } = useTenant()
   const [events, setEvents] = useState<TimelineEvent[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -195,7 +196,7 @@ export default function ClientTimeline({ clientId }: ClientTimelineProps) {
       case 'communication': return details.subject || details.content?.substring(0, 100) || ''
       case 'booking': return [
         details.itinerary_code,
-        details.total_cost == null ? null : words.amount(Number(details.total_cost), details.currency || tenant?.default_currency || 'EUR'),
+        details.total_cost == null ? null : amount(Number(details.total_cost), details.currency || tenant?.default_currency || 'EUR'),
         words.tripStatus(details.status),
       ].filter(Boolean).join(' • ')
       case 'note': return details.note_text.substring(0, 100)

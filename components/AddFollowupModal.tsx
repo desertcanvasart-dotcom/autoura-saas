@@ -7,7 +7,7 @@ import { useAuth } from '@/app/contexts/AuthContext'
 import { useRole } from '@/hooks/useRole'
 import { X, Clock, AlertCircle, Trash2 } from 'lucide-react'
 import { useI18n } from '@/components/i18n/LanguageProvider'
-import { FOLLOWUP_TYPES } from '@/components/clients/useClientWords'
+import { FOLLOWUP_TYPES } from '@/components/clients/useActivityWords'
 
 const supabase = createClient()
 

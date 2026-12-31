@@ -11,13 +11,17 @@ import { CityDatalist } from '@/components/CitySelect'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { SUPPORTED_CURRENCIES, CURRENCY_SYMBOLS } from '@/lib/currency'
 import { LEAD_SOURCES } from '@/lib/clients/client-fields'
-import { ACCESS_NEEDS, DIETS, INTERESTS, useClientWords } from '@/components/clients/useClientWords'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
+import { ACCESS_NEEDS, DIETS, INTERESTS, useReadyAnswers } from '@/components/clients/useReadyAnswers'
 
 
 export default function NewClientPage() {
   const router = useRouter()
   const { tenant } = useTenant()
-  const { t, interest: interestName, diet, accessNeed, refusal } = useClientWords()
+  const { t } = useI18n()
+  const { interest: interestName, diet, accessNeed } = useReadyAnswers()
+  const refusal = useClientRefusal()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [currentStep, setCurrentStep] = useState(1)
@@ -106,7 +110,7 @@ export default function NewClientPage() {
         }),
       })
       const result = await res.json().catch(() => ({}))
-      if (!res.ok || !result.success) throw new Error(result.error ? refusal(result.error) : t('Failed to create client'))
+      if (!res.ok || !result.success) throw new Error(result.error ? await refusal(result.error) : t('Failed to create client'))
       const data = result.data as { id: string }
 
             // Keep the button in its saving state THROUGH the navigation:

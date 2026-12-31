@@ -13,13 +13,17 @@ import Link from 'next/link'
 import { ArrowLeft, Ban, Check, Download, Loader2, Mail, Upload, UserRoundCheck } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { UPLOAD_COLUMNS, type PastClient } from '@/lib/past-clients'
-import { useClientWords } from '@/components/clients/useClientWords'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { sayRefusal } from '@/components/clients/sayRefusal'
+import { useReadyAnswers } from '@/components/clients/useReadyAnswers'
 import { msg } from '@/lib/i18n/core'
 
 interface Preview { add: number; update: number; same: number; problems: Array<{ line: number; problem: string }>; applied: boolean }
 
 export default function PastClientsPage() {
-  const { t, tn, refusal } = useClientWords()
+  const i18n = useI18n()
+  const { t, tn } = i18n
+  const refusal = (error: string) => sayRefusal(i18n, error)
   const [list, setList] = useState<PastClient[] | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -175,7 +179,8 @@ export default function PastClientsPage() {
 }
 
 function Row({ c, busy, act }: { c: PastClient; busy: boolean; act: (c: PastClient, body: Record<string, boolean>, done: string) => Promise<void> }) {
-  const { t, date: fmt, languageName } = useClientWords()
+  const { t, date: fmt } = useI18n()
+  const { languageName } = useReadyAnswers()
   const why = c.reason === 'trip' ? t('Trip ended {date}', { date: fmt(c.since) }) : t('Enquiry closed as not the right time, {date}', { date: fmt(c.since) })
   return (
     <li className="px-4 py-3 flex flex-wrap items-start justify-between gap-2">

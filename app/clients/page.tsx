@@ -19,6 +19,7 @@ import { LEAD_SOURCES, clientLeadSource, orSearchTerm } from '@/lib/clients/clie
 import { ClientCards, ClientCompact, PageBar, ViewSwitch, initials } from '@/components/clients/ClientListViews'
 import { DEFAULT_PREFS, PREFS_KEY, pageOf, readPrefs, type ListPrefs } from '@/lib/clients/list-paging'
 import { useClientWords } from '@/components/clients/useClientWords'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
 
 interface ClientSummary {
   id: string
@@ -49,7 +50,8 @@ const LIST_COLUMNS = 'id, client_code, full_name, email, phone, whatsapp, nation
 
 export default function ClientsPage() {
   const { tenant, isAdmin } = useTenant()
-  const { t, tn, stage, clientType, amount, refusal } = useClientWords()
+  const { t, tn, stage, clientType, amount } = useClientWords()
+  const refusal = useClientRefusal()
   // Revenue is kept in the agency's own currency (migration 284).
   const agencyCurrency = tenant?.default_currency || 'EUR'
   const [clients, setClients] = useState<ClientSummary[]>([])
@@ -242,7 +244,7 @@ export default function ClientsPage() {
       const res = await fetch(`/api/clients/${deleteModal.clientId}`, { method: 'DELETE' })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) {
-        showToast('error', result.error ? refusal(result.error) : t('Failed to delete client. Please try again.'))
+        showToast('error', result.error ? await refusal(result.error) : t('Failed to delete client. Please try again.'))
         return
       }
       showToast('success', t('{name} deleted', { name: deleteModal.clientName || t('Client') }))

@@ -7,7 +7,9 @@ import Link from 'next/link'
 import { ArrowLeft, Save, Loader2, User, Mail, Phone, Globe, Building, Star, Tag } from 'lucide-react'
 import { CLIENT_STAGES, DEFAULT_CLIENT_STAGE, normalizeClientStage } from '@/lib/client-stage'
 import { LEAD_SOURCES, clientLeadSource } from '@/lib/clients/client-fields'
-import { useClientWords } from '@/components/clients/useClientWords'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useClientRefusal } from '@/components/clients/useClientRefusal'
+import { useReadyAnswers } from '@/components/clients/useReadyAnswers'
 
 
 interface ClientFormData {
@@ -31,7 +33,9 @@ interface ClientFormData {
 
 export default function EditClientPage() {
   const params = useParams()
-  const { t, interest: interestName, refusal } = useClientWords()
+  const { t } = useI18n()
+  const { interest: interestName } = useReadyAnswers()
+  const refusal = useClientRefusal()
   const router = useRouter()
   const clientId = params?.id as string
   const supabase = createClient()
@@ -172,7 +176,7 @@ export default function EditClientPage() {
       })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) {
-        setError(result.error ? refusal(result.error) : t('Failed to update client. Please try again.'))
+        setError(result.error ? await refusal(result.error) : t('Failed to update client. Please try again.'))
         setSaving(false)
         return
       }
