@@ -222,6 +222,11 @@ export default function InvoicesContent() {
   }
   const [saving, setSaving] = useState(false)
 
+  // The words arrive after the first load starts; a ref says an error in the
+  // language of the moment without loading the list again.
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
+
   const fetchInvoices = useCallback(async () => {
     try {
       const params = new URLSearchParams()
@@ -238,7 +243,7 @@ export default function InvoicesContent() {
         const response = await fetch(`/api/invoices?${params}`)
         if (!response.ok) {
           const err = await response.json().catch(() => ({}))
-          showToast('error', t(err.error || 'Could not load invoices'))
+          showToast('error', tRef.current(err.error || msg('Could not load invoices')))
           break
         }
         const page = await response.json()
