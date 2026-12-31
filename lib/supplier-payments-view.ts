@@ -5,11 +5,12 @@
 // Next 7 days…) shows, what each box sums to, how late or soon a due day is,
 // and how many old lines still show as owed. No data is changed here.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import type { PayState, ToPayLine, ToPaySupplier } from '@/lib/supplier-payments'
 
 export type Bucket = 'overdue' | 'week' | 'month' | 'later'
 export const BUCKETS: Bucket[] = ['overdue', 'week', 'month', 'later']
-export const BUCKET_LABEL: Record<Bucket, string> = { overdue: 'Overdue', week: 'Next 7 days', month: 'Next 30 days', later: 'Later' }
+export const BUCKET_LABEL: Record<Bucket, string> = { overdue: msg('Overdue'), week: msg('Next 7 days'), month: msg('Next 30 days'), later: msg('Later') }
 
 type Money = Array<{ currency: string; amount: number }>
 const DAY = 864e5
@@ -39,18 +40,25 @@ export function bucketCounts(suppliers: ToPaySupplier[]): Record<Bucket, number>
 }
 
 /** "11 months late", "3 days late", "today", "tomorrow", "in 5 days", "in 3 weeks". */
-export function dueHint(on: string, today: string): string {
+export function dueHint(on: string, today: string, { t, tn }: Words = ENGLISH): string {
   const d = Math.round((at(on) - at(today)) / DAY)
-  if (d === 0) return 'today'
-  if (d === 1) return 'tomorrow'
-  if (d === -1) return '1 day late'
+  if (d === 0) return t('today')
+  if (d === 1) return t('tomorrow')
   const n = Math.abs(d)
-  const unit = n < 14 ? [n, 'day'] as const
-    : n < 60 ? [Math.round(n / 7), 'week'] as const
-    : n < 730 ? [Math.round(n / 30.4), 'month'] as const
-    : [Math.round(n / 365), 'year'] as const
-  const text = `${unit[0]} ${unit[1]}${unit[0] === 1 ? '' : 's'}`
-  return d < 0 ? `${text} late` : `in ${text}`
+  const late = d < 0
+  if (n < 14) {
+    return late ? tn(n, { one: '{count} day late', other: '{count} days late' }) : tn(n, { one: 'in {count} day', other: 'in {count} days' })
+  }
+  if (n < 60) {
+    const weeks = Math.round(n / 7)
+    return late ? tn(weeks, { one: '{count} week late', other: '{count} weeks late' }) : tn(weeks, { one: 'in {count} week', other: 'in {count} weeks' })
+  }
+  if (n < 730) {
+    const months = Math.round(n / 30.4)
+    return late ? tn(months, { one: '{count} month late', other: '{count} months late' }) : tn(months, { one: 'in {count} month', other: 'in {count} months' })
+  }
+  const years = Math.round(n / 365)
+  return late ? tn(years, { one: '{count} year late', other: '{count} years late' }) : tn(years, { one: 'in {count} year', other: 'in {count} years' })
 }
 
 /** Lines still owed for a service more than `days` ago: likely paid before payments were kept here. */

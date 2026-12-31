@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, adminDb } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -17,7 +18,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     const { data: p, error } = await db.from('supplier_payments').select('id, proof_path, supplier_payment_lines ( line_id )')
       .eq('id', id).eq('tenant_id', auth.tenant_id).maybeSingle()
     if (error) throw new Error(error.message)
-    if (!p) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!p) return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     const lineIds = ((p as { supplier_payment_lines?: Array<{ line_id: string }> }).supplier_payment_lines ?? []).map(l => l.line_id)
     // Undone lines are not settled by hand any more either.
     if (lineIds.length) {
@@ -33,6 +34,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ success: true })
   } catch (e) {
     console.error('supplier payment DELETE:', e)
-    return NextResponse.json({ success: false, error: 'The payment could not be undone.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The payment could not be undone.') }, { status: 500 })
   }
 }

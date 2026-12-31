@@ -1,4 +1,5 @@
 // POST /api/supplier-invoices/[id]/approve — requires fully matched (or override)
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const { data, error: uErr } = await updateBuilder.select().maybeSingle()
-    if (uErr) return NextResponse.json({ success: false, error: 'Failed to approve' }, { status: 500 })
+    if (uErr) return NextResponse.json({ success: false, error: msg('Failed to approve') }, { status: 500 })
 
     if (!data) {
       // Probe to give the caller a specific reason rather than a vague 409.
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         .eq('id', id)
         .maybeSingle()
       if (!probe) {
-        return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
       }
       if (probe.status === 'paid' || probe.status === 'cancelled' || probe.status === 'approved') {
         return NextResponse.json(
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         )
       }
       return NextResponse.json(
-        { success: false, error: 'Invoice must be fully matched before approval. Pass override: true to approve with a discrepancy.' },
+        { success: false, error: msg('Invoice must be fully matched before approval. Pass override: true to approve with a discrepancy.') },
         { status: 400 }
       )
     }
@@ -76,6 +77,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data })
   } catch (e: any) {
     console.error('approve error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

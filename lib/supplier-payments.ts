@@ -11,6 +11,8 @@
 // split over lines; a line is done once paid in full or marked "nothing
 // more to pay".
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+import { lineService } from '@/lib/bookings/service-label'
 import { normalizeStatus } from '@/lib/bookings/service-booking-states'
 
 export const PAY_RULES = ['before', 'on_day', 'after', 'monthly', 'when_booked'] as const
@@ -20,8 +22,8 @@ export interface PayTerm { rule: PayRule; days: number; deposit: number }
 export const PAY_TYPES = ['hotel', 'cruise', 'guide', 'transport', 'restaurant', 'activity', 'entrance', 'flight', 'other'] as const
 export type PayType = (typeof PAY_TYPES)[number]
 export const PAY_TYPE_LABEL: Record<PayType, string> = {
-  hotel: 'Hotels', cruise: 'Nile cruises', guide: 'Guides', transport: 'Transport', restaurant: 'Restaurants',
-  activity: 'Activities', entrance: 'Entrance tickets', flight: 'Flights', other: 'Other',
+  hotel: msg('Hotels'), cruise: msg('Nile cruises'), guide: msg('Guides'), transport: msg('Transport'), restaurant: msg('Restaurants'),
+  activity: msg('Activities'), entrance: msg('Entrance tickets'), flight: msg('Flights'), other: msg('Other'),
 }
 
 /** The owner's defaults (18 Dec 2026); the same as migration 541's. */
@@ -40,7 +42,7 @@ export const DEFAULT_TERMS: Record<PayType, PayTerm> = {
 export const PAY_METHODS = ['transfer', 'cash', 'card', 'instapay', 'other'] as const
 export type PayMethod = (typeof PAY_METHODS)[number]
 export const METHOD_LABEL: Record<PayMethod, string> = {
-  transfer: 'Bank transfer', cash: 'Cash', card: 'Card', instapay: 'InstaPay', other: 'Other',
+  transfer: msg('Bank transfer'), cash: msg('Cash'), card: msg('Card'), instapay: msg('InstaPay'), other: msg('Other'),
 }
 
 /** A term as typed, checked; null when it is not one. */
@@ -71,13 +73,15 @@ export function termFor(supplierType: string | null | undefined, supplierTerm: u
   return company ?? DEFAULT_TERMS[type]
 }
 
-/** The term in words. */
-export function termText(t: PayTerm): string {
-  const main = t.rule === 'before' ? `${t.days} day${t.days === 1 ? '' : 's'} before the service`
-    : t.rule === 'after' ? `${t.days} day${t.days === 1 ? '' : 's'} after the service`
-    : t.rule === 'monthly' ? `by the ${ordinal(t.days)} of the month after`
-    : t.rule === 'when_booked' ? 'when confirmed' : 'on the day'
-  return t.deposit > 0 ? `${t.deposit}% when confirmed, the rest ${main}` : main.charAt(0).toUpperCase() + main.slice(1)
+/** The term in words; `nth` writes the day of the month ("5th"). */
+export function termText(term: PayTerm, { t, tn }: Words = ENGLISH, nth: (n: number) => string = ordinal): string {
+  const main = term.rule === 'before' ? tn(term.days, { one: '{count} day before the service', other: '{count} days before the service' })
+    : term.rule === 'after' ? tn(term.days, { one: '{count} day after the service', other: '{count} days after the service' })
+    : term.rule === 'monthly' ? t('by the {day} of the month after', { day: nth(term.days) })
+    : term.rule === 'when_booked' ? t('when confirmed') : t('on the day')
+  return term.deposit > 0
+    ? t('{percent}% when confirmed, the rest {when}', { percent: term.deposit, when: main })
+    : main.charAt(0).toUpperCase() + main.slice(1)
 }
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
 
@@ -195,7 +199,7 @@ export interface ToPayLine {
   lineId: string; bookingId: string; bookingNumber: string | null; tripName: string | null
   service: string; serviceDate: string | null; supplierId: string | null; supplierName: string; supplierType: string
   currency: string; total: number | null; estimate: boolean; paid: number; left: number
-  next: Due | null; state: PayState; byHand: boolean; term: string
+  next: Due | null; state: PayState; byHand: boolean; term: PayTerm
 }
 export interface ToPaySupplier {
   key: string; name: string; supplierId: string | null; type: string
@@ -242,10 +246,10 @@ export function toPay(input: {
     groups.set(key, g)
     g.lines.push({
       lineId: l.id, bookingId: b.id, bookingNumber: b.booking_number, tripName: b.trip_name,
-      service: l.service_description || l.supplier_type || 'Service', serviceDate: (l.service_date || b.start_date || '').slice(0, 10) || null,
+      service: lineService(l), serviceDate: (l.service_date || b.start_date || '').slice(0, 10) || null,
       supplierId: l.supplier_id, supplierName: name, supplierType: l.supplier_type || 'other',
       currency: due.currency, total: due.total, estimate: due.estimate, paid: st.paid, left: st.left,
-      next: st.next, state: st.state, byHand: due.byHand, term: termText(term),
+      next: st.next, state: st.state, byHand: due.byHand, term,
     })
     if (ORDER.indexOf(st.state) < ORDER.indexOf(g.state)) g.state = st.state
     if (st.left > 0) {
@@ -277,11 +281,11 @@ function add(list: Array<{ currency: string; amount: number }>, currency: string
 export function splitPayment(amount: number, lines: Array<{ id: string; left: number; next: string | null }>):
   { ok: true; splits: Array<{ lineId: string; amount: number }> } | { ok: false; error: string } {
   const total = r2(amount)
-  if (!(total > 0)) return { ok: false, error: 'Give the amount paid.' }
-  if (!lines.length) return { ok: false, error: 'Choose what this payment is for.' }
+  if (!(total > 0)) return { ok: false, error: msg('Give the amount paid.') }
+  if (!lines.length) return { ok: false, error: msg('Choose what this payment is for.') }
   if (lines.length === 1) return { ok: true, splits: [{ lineId: lines[0].id, amount: total }] }
   const owed = r2(lines.reduce((t, l) => t + l.left, 0))
-  if (total > owed + 0.005) return { ok: false, error: `That is more than the ${owed.toLocaleString('en-GB')} left on these lines. Pay the extra on one line.` }
+  if (total > owed + 0.005) return { ok: false, error: msg('That is more than what is left on these lines. Pay the extra on one line.') }
   const sorted = [...lines].sort((a, b) => (a.next ?? '9999').localeCompare(b.next ?? '9999'))
   let rest = total
   const splits: Array<{ lineId: string; amount: number }> = []

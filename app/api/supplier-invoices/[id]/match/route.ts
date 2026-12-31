@@ -1,5 +1,6 @@
 // POST   /api/supplier-invoices/[id]/match — link expenses, recompute match
 // DELETE /api/supplier-invoices/[id]/match — unlink an expense, recompute
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -25,11 +26,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { expenseIds } = await request.json()
 
     if (!Array.isArray(expenseIds) || expenseIds.length === 0) {
-      return NextResponse.json({ success: false, error: 'expenseIds array is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('expenseIds array is required') }, { status: 400 })
     }
 
     const { data: invoice } = await supabase.from('supplier_invoices').select('id, status, currency').eq('id', id).single()
-    if (!invoice) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+    if (!invoice) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
     if (!isMatchable(invoice.status)) return notMatchable(invoice.status, 'match')
 
     const { data: expenses } = await supabase.from('expenses').select('id, amount, currency, status, expense_number').in('id', expenseIds)
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .in('expense_id', expenseIds)
       .neq('supplier_invoice_id', id)
     if (elsewhere && elsewhere.length) {
-      return NextResponse.json({ success: false, error: 'Some of these expenses are already matched to another supplier invoice', details: { expense_ids: elsewhere.map((l: { expense_id: string }) => l.expense_id) } }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('Some of these expenses are already matched to another supplier invoice'), details: { expense_ids: elsewhere.map((l: { expense_id: string }) => l.expense_id) } }, { status: 409 })
     }
     const foreign = otherCurrency(invoice.currency, expenses || [])
     if (foreign.length) {
@@ -62,14 +63,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }))
     if (links.length) {
       const { error } = await supabase.from('supplier_invoice_expenses').upsert(links, { onConflict: 'supplier_invoice_id,expense_id' })
-      if (error) return NextResponse.json({ success: false, error: 'Failed to link expenses' }, { status: 500 })
+      if (error) return NextResponse.json({ success: false, error: msg('Failed to link expenses') }, { status: 500 })
     }
 
     const result = await recomputeMatch(supabase, id)
     return NextResponse.json({ success: true, ...result })
   } catch (e: any) {
     console.error('match POST error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -87,10 +88,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const { supabase } = auth
     const { id } = await params
     const { expenseId } = await request.json()
-    if (!expenseId) return NextResponse.json({ success: false, error: 'expenseId is required' }, { status: 400 })
+    if (!expenseId) return NextResponse.json({ success: false, error: msg('expenseId is required') }, { status: 400 })
 
     const { data: invoice } = await supabase.from('supplier_invoices').select('id, status').eq('id', id).maybeSingle()
-    if (!invoice) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+    if (!invoice) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
     if (!isMatchable(invoice.status)) return notMatchable(invoice.status, 'unmatch')
 
     // Checked: unchecked, a failed unmatch still ran recompute and returned
@@ -105,13 +106,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     if (unmatchErr) {
       console.error('[supplier-invoices/match DELETE]', unmatchErr.message)
-      return NextResponse.json({ success: false, error: 'Failed to unmatch the expense' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to unmatch the expense') }, { status: 500 })
     }
 
     const result = await recomputeMatch(supabase, id)
     return NextResponse.json({ success: true, ...result })
   } catch (e: any) {
     console.error('match DELETE error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

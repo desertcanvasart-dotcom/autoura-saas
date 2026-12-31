@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { gateRole } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -80,12 +81,12 @@ export async function POST(request: NextRequest) {
     try {
       formData = await request.formData()
     } catch {
-      return NextResponse.json({ success: false, error: 'Expected a multipart/form-data file upload' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Expected a multipart/form-data file upload') }, { status: 400 })
     }
     const file = formData.get('file') as File
 
     if (!file) {
-      return NextResponse.json({ success: false, error: 'No file provided' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('No file provided') }, { status: 400 })
     }
 
     const fileCategory = ACCEPTED_TYPES[file.type]
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
       )
     }
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ success: false, error: 'File too large. Maximum size is 20MB.' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('File too large. Maximum size is 20MB.') }, { status: 400 })
     }
 
     const arrayBuffer = await file.arrayBuffer()
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
     const jsonMatch = responseText.match(/\{[\s\S]*\}/)
     if (!jsonMatch) {
       return NextResponse.json(
-        { success: false, error: 'Could not extract structured data from this document. Please try a clearer image or PDF.' },
+        { success: false, error: msg('Could not extract structured data from this document. Please try a clearer image or PDF.') },
         { status: 422 }
       )
     }

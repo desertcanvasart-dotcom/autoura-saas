@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { todayLocal } from '@/lib/today'
-import { CurrencyTotals, formatTotals } from '@/lib/currency-totals'
+import type { CurrencyTotals } from '@/lib/currency-totals'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { showToast } from '@/app/contexts/ToastContext'
-import { getCurrencySymbol } from '@/lib/currency'
+import { msg } from '@/lib/i18n/core'
+import { useSupplierBillWords } from '../useSupplierBillWords'
 import { 
   DollarSign,
   Clock,
@@ -106,40 +107,42 @@ interface Summary {
 const nonZero = (t: CurrencyTotals) => Object.values(t).some(v => v !== 0)
 
 const SUPPLIER_TYPES: Record<string, { label: string; icon: LucideIcon }> = {
-  guide: { label: 'Tour Guide', icon: UserRound },
-  driver: { label: 'Driver', icon: Car },
-  hotel: { label: 'Hotel', icon: Hotel },
-  restaurant: { label: 'Restaurant', icon: UtensilsCrossed },
-  transport_company: { label: 'Transport Company', icon: Bus },
-  airport_staff: { label: 'Airport Staff', icon: Plane },
-  hotel_staff: { label: 'Hotel Staff', icon: ConciergeBell },
-  ground_handler: { label: 'Ground Handler', icon: Luggage },
-  government: { label: 'Government', icon: Landmark },
-  other: { label: 'Other', icon: Package }
+  guide: { label: msg('Tour Guide'), icon: UserRound },
+  driver: { label: msg('Driver'), icon: Car },
+  hotel: { label: msg('Hotel'), icon: Hotel },
+  restaurant: { label: msg('Restaurant'), icon: UtensilsCrossed },
+  transport_company: { label: msg('Transport Company'), icon: Bus },
+  airport_staff: { label: msg('Airport Staff'), icon: Plane },
+  hotel_staff: { label: msg('Hotel Staff'), icon: ConciergeBell },
+  ground_handler: { label: msg('Ground Handler'), icon: Luggage },
+  government: { label: msg('Government'), icon: Landmark },
+  other: { label: msg('Other'), icon: Package }
 }
 
 const CATEGORY_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
-  guide: { label: 'Tour Guide', icon: UserRound },
-  driver: { label: 'Driver', icon: Car },
-  hotel: { label: 'Hotel', icon: Hotel },
-  transportation: { label: 'Transportation', icon: Bus },
-  entrance: { label: 'Entrance Fees', icon: Ticket },
-  meal: { label: 'Meals', icon: UtensilsCrossed },
-  airport_staff: { label: 'Airport Staff', icon: Plane },
-  hotel_staff: { label: 'Hotel Staff', icon: ConciergeBell },
-  ground_handler: { label: 'Ground Handler', icon: Luggage },
-  tipping: { label: 'Tipping', icon: Banknote },
-  permits: { label: 'Permits', icon: ClipboardList },
-  toll: { label: 'Toll Fees', icon: Milestone },
-  parking: { label: 'Parking', icon: SquareParking },
-  fuel: { label: 'Fuel', icon: Fuel },
-  other: { label: 'Other', icon: Package }
+  guide: { label: msg('Tour Guide'), icon: UserRound },
+  driver: { label: msg('Driver'), icon: Car },
+  hotel: { label: msg('Hotel'), icon: Hotel },
+  transportation: { label: msg('Transportation'), icon: Bus },
+  entrance: { label: msg('Entrance Fees'), icon: Ticket },
+  meal: { label: msg('Meals'), icon: UtensilsCrossed },
+  airport_staff: { label: msg('Airport Staff'), icon: Plane },
+  hotel_staff: { label: msg('Hotel Staff'), icon: ConciergeBell },
+  ground_handler: { label: msg('Ground Handler'), icon: Luggage },
+  tipping: { label: msg('Tipping'), icon: Banknote },
+  permits: { label: msg('Permits'), icon: ClipboardList },
+  toll: { label: msg('Toll Fees'), icon: Milestone },
+  parking: { label: msg('Parking'), icon: SquareParking },
+  fuel: { label: msg('Fuel'), icon: Fuel },
+  other: { label: msg('Other'), icon: Package }
 }
 
 const ITEMS_PER_PAGE = 15
 
 export default function AccountsPayablePage() {
   const router = useRouter()
+  const { t, tn, money, totals, plainDay, late, method, locale } = useSupplierBillWords()
+  const share = (part: number) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(part)
   const { user, loading: authLoading } = useAuth()
   const { tenant, loading: tenantLoading, isManager } = useTenant()
 
@@ -215,11 +218,11 @@ export default function AccountsPayablePage() {
         fetchData()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not mark the expense paid')
+        showToast('error', t(err.error || 'Could not mark the expense paid'))
       }
     } catch (error) {
       console.error('Error marking as paid:', error)
-      showToast('error', 'Could not mark the expense paid')
+      showToast('error', t('Could not mark the expense paid'))
     }
   }
 
@@ -234,11 +237,11 @@ export default function AccountsPayablePage() {
         fetchData()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not approve the expense')
+        showToast('error', t(err.error || 'Could not approve the expense'))
       }
     } catch (error) {
       console.error('Error approving expense:', error)
-      showToast('error', 'Could not approve the expense')
+      showToast('error', t('Could not approve the expense'))
     }
   }
 
@@ -255,10 +258,10 @@ export default function AccountsPayablePage() {
 
   const getAgingLabel = (bucket: string) => {
     switch (bucket) {
-      case 'current': return 'Not due yet'
-      case '30': return '1-30 days overdue'
-      case '60': return '31-60 days overdue'
-      case '90plus': return '60+ days overdue'
+      case 'current': return t('Not due yet')
+      case '30': return t('1-30 days overdue')
+      case '60': return t('31-60 days overdue')
+      case '90plus': return t('60+ days overdue')
       default: return bucket
     }
   }
@@ -327,16 +330,16 @@ export default function AccountsPayablePage() {
               <AlertTriangle className="w-8 h-8 text-red-600" />
             </div>
           </div>
-          <h1 className="text-2xl font-semibold text-gray-900 mb-4">Access Denied</h1>
+          <h1 className="text-2xl font-semibold text-gray-900 mb-4">{t('Access Denied')}</h1>
           <p className="text-gray-600 mb-6">
-            You don't have permission to view accounts payable. Manager access is required.
+            {t("You don't have permission to view accounts payable. Manager access is required.")}
           </p>
           <Link
             href="/dashboard"
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#2d3b2d] text-white rounded-lg hover:bg-[#3d4b3d] transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
-            Back to Dashboard
+            {t('Back to Dashboard')}
           </Link>
         </div>
       </div>
@@ -354,21 +357,21 @@ export default function AccountsPayablePage() {
   return (
     <div className="p-6 space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center text-lg">
             <HandCoins className="w-5 h-5 text-gray-500" />
           </div>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-semibold text-gray-900">Accounts Payable</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('Accounts Payable')}</h1>
               {tenant && (
                 <span className="px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded-full">
                   {tenant.company_name}
                 </span>
               )}
             </div>
-            <p className="text-sm text-gray-500">Track outstanding supplier payments</p>
+            <p className="text-sm text-gray-500">{t('Track outstanding supplier payments')}</p>
           </div>
         </div>
         <Link
@@ -376,21 +379,21 @@ export default function AccountsPayablePage() {
           className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors"
         >
           <Receipt className="h-4 w-4" />
-          View All Expenses
+          {t('View All Expenses')}
         </Link>
       </div>
 
       {/* Summary Cards */}
       {summary && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4">
           <div className="bg-white border border-gray-200 rounded-lg p-4">
             <div className="flex items-center gap-2 mb-2">
               <Wallet className="w-5 h-5 text-red-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">Total Payable</p>
-            <p className="text-2xl font-semibold text-red-600">{formatTotals(summary.total_outstanding)}</p>
-            <p className="text-xs text-gray-400 mt-1">{summary.expense_count} expenses</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Total Payable')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-red-600">{totals(summary.total_outstanding)}</p>
+            <p className="text-xs text-gray-400 mt-1">{tn(summary.expense_count, { one: '{count} expense', other: '{count} expenses' })}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -398,9 +401,9 @@ export default function AccountsPayablePage() {
               <Hourglass className="w-5 h-5 text-amber-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">Pending Approval</p>
-            <p className="text-2xl font-semibold text-amber-600">{formatTotals(summary.pending_amount)}</p>
-            <p className="text-xs text-gray-400 mt-1">{summary.pending_count} expenses</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Pending Approval')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-amber-600">{totals(summary.pending_amount)}</p>
+            <p className="text-xs text-gray-400 mt-1">{tn(summary.pending_count, { one: '{count} expense', other: '{count} expenses' })}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -408,9 +411,9 @@ export default function AccountsPayablePage() {
               <CheckCircle className="w-5 h-5 text-blue-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">Approved to Pay</p>
-            <p className="text-2xl font-semibold text-blue-600">{formatTotals(summary.approved_amount)}</p>
-            <p className="text-xs text-gray-400 mt-1">{summary.approved_count} expenses</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Approved to Pay')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-blue-600">{totals(summary.approved_amount)}</p>
+            <p className="text-xs text-gray-400 mt-1">{tn(summary.approved_count, { one: '{count} expense', other: '{count} expenses' })}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -418,8 +421,8 @@ export default function AccountsPayablePage() {
               <CheckCircle className="w-5 h-5 text-green-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">Not due yet</p>
-            <p className="text-2xl font-semibold text-green-600">{formatTotals(summary.aging.current)}</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Not due yet')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-green-600">{totals(summary.aging.current)}</p>
           </div>
 
           {/* The cards add up to the total: 1-30 days was missing. */}
@@ -428,8 +431,8 @@ export default function AccountsPayablePage() {
               <Hourglass className="w-5 h-5 text-amber-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">1-30 days overdue</p>
-            <p className="text-2xl font-semibold text-amber-600">{formatTotals(summary.aging.days30)}</p>
+            <p className="text-xs text-gray-500 mb-1">{t('1-30 days overdue')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-amber-600">{totals(summary.aging.days30)}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -437,8 +440,8 @@ export default function AccountsPayablePage() {
               <AlarmClock className="w-5 h-5 text-amber-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">31-60 days overdue</p>
-            <p className="text-2xl font-semibold text-amber-600">{formatTotals(summary.aging.days60)}</p>
+            <p className="text-xs text-gray-500 mb-1">{t('31-60 days overdue')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-amber-600">{totals(summary.aging.days60)}</p>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -446,8 +449,8 @@ export default function AccountsPayablePage() {
               <AlertTriangle className="w-5 h-5 text-red-600" />
               <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">60+ days overdue</p>
-            <p className="text-2xl font-semibold text-red-600">{formatTotals(summary.aging.days90Plus)}</p>
+            <p className="text-xs text-gray-500 mb-1">{t('60+ days overdue')}</p>
+            <p className="text-xl font-semibold tabular-nums break-words text-red-600">{totals(summary.aging.days90Plus)}</p>
           </div>
         </div>
       )}
@@ -456,61 +459,61 @@ export default function AccountsPayablePage() {
       {/* Only meaningful in one currency; hidden when mixed. */}
       {summary && summary.single_currency && nonZero(summary.total_outstanding) && (
         <div className="bg-white border border-gray-200 rounded-lg p-5">
-          <h3 className="text-sm font-semibold text-gray-900 mb-4">Aging Report</h3>
+          <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Aging Report')}</h3>
           <div className="flex h-8 rounded-lg overflow-hidden">
             {(summary.aging.current[summary.single_currency!] || 0) > 0 && (
               <div 
                 className="bg-green-500 flex items-center justify-center text-white text-xs font-medium"
                 style={{ width: `${((summary.aging.current[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100}%` }}
-                title={`Not due yet: ${formatTotals(summary.aging.current)}`}
+                title={`${t('Not due yet')}: ${totals(summary.aging.current)}`}
               >
-                {(((summary.aging.current[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100).toFixed(0)}%
+                {share((summary.aging.current[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1))}
               </div>
             )}
             {(summary.aging.days30[summary.single_currency!] || 0) > 0 && (
               <div 
                 className="bg-amber-500 flex items-center justify-center text-white text-xs font-medium"
                 style={{ width: `${((summary.aging.days30[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100}%` }}
-                title={`1-30 days overdue: ${formatTotals(summary.aging.days30)}`}
+                title={`${t('1-30 days overdue')}: ${totals(summary.aging.days30)}`}
               >
-                {(((summary.aging.days30[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100).toFixed(0)}%
+                {share((summary.aging.days30[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1))}
               </div>
             )}
             {(summary.aging.days60[summary.single_currency!] || 0) > 0 && (
               <div 
                 className="bg-amber-500 flex items-center justify-center text-white text-xs font-medium"
                 style={{ width: `${((summary.aging.days60[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100}%` }}
-                title={`31-60 days overdue: ${formatTotals(summary.aging.days60)}`}
+                title={`${t('31-60 days overdue')}: ${totals(summary.aging.days60)}`}
               >
-                {(((summary.aging.days60[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100).toFixed(0)}%
+                {share((summary.aging.days60[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1))}
               </div>
             )}
             {(summary.aging.days90Plus[summary.single_currency!] || 0) > 0 && (
               <div 
                 className="bg-red-500 flex items-center justify-center text-white text-xs font-medium"
                 style={{ width: `${((summary.aging.days90Plus[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100}%` }}
-                title={`60+ days overdue: ${formatTotals(summary.aging.days90Plus)}`}
+                title={`${t('60+ days overdue')}: ${totals(summary.aging.days90Plus)}`}
               >
-                {(((summary.aging.days90Plus[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1)) * 100).toFixed(0)}%
+                {share((summary.aging.days90Plus[summary.single_currency!] || 0) / (summary.total_outstanding[summary.single_currency!] || 1))}
               </div>
             )}
           </div>
           <div className="flex items-center gap-6 mt-3 text-xs">
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-green-500"></div>
-              <span className="text-gray-600">Not due yet</span>
+              <span className="text-gray-600">{t('Not due yet')}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-amber-500"></div>
-              <span className="text-gray-600">1-30 days overdue</span>
+              <span className="text-gray-600">{t('1-30 days overdue')}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-amber-500"></div>
-              <span className="text-gray-600">31-60 days overdue</span>
+              <span className="text-gray-600">{t('31-60 days overdue')}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded bg-red-500"></div>
-              <span className="text-gray-600">60+ days overdue</span>
+              <span className="text-gray-600">{t('60+ days overdue')}</span>
             </div>
           </div>
         </div>
@@ -521,7 +524,7 @@ export default function AccountsPayablePage() {
         <div className="relative flex-1 max-w-sm">
           <input
             type="text"
-            placeholder="Search suppliers or expenses..."
+            placeholder={t('Search suppliers or expenses...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -536,7 +539,7 @@ export default function AccountsPayablePage() {
               viewMode === 'suppliers' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            By Supplier
+            {t('By Supplier')}
           </button>
           <button
             onClick={() => setViewMode('expenses')}
@@ -544,7 +547,7 @@ export default function AccountsPayablePage() {
               viewMode === 'expenses' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            By Expense
+            {t('By Expense')}
           </button>
           <button
             onClick={() => setViewMode('payments')}
@@ -552,7 +555,7 @@ export default function AccountsPayablePage() {
               viewMode === 'payments' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Payment History
+            {t('Payment History')}
           </button>
         </div>
 
@@ -565,13 +568,13 @@ export default function AccountsPayablePage() {
           }`}
         >
           <Filter className="h-4 w-4" />
-          Filters
+          {t('Filters')}
           {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-primary-500"></span>}
         </button>
 
         {hasActiveFilters && (
           <button onClick={clearFilters} className="text-sm text-gray-500 hover:text-gray-700">
-            Clear
+            {t('Clear')}
           </button>
         )}
       </div>
@@ -581,42 +584,42 @@ export default function AccountsPayablePage() {
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Aging</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Aging')}</label>
               <select
                 value={agingFilter}
                 onChange={(e) => setAgingFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Aging</option>
-                <option value="current">Not due yet</option>
-                <option value="30">1-30 days overdue</option>
-                <option value="60">31-60 days overdue</option>
-                <option value="90">60+ days overdue</option>
+                <option value="">{t('All Aging')}</option>
+                <option value="current">{t('Not due yet')}</option>
+                <option value="30">{t('1-30 days overdue')}</option>
+                <option value="60">{t('31-60 days overdue')}</option>
+                <option value="90">{t('60+ days overdue')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Supplier Type</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Supplier Type')}</label>
               <select
                 value={supplierTypeFilter}
                 onChange={(e) => setSupplierTypeFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Types</option>
+                <option value="">{t('All Types')}</option>
                 {Object.entries(SUPPLIER_TYPES).map(([key, val]) => (
-                  <option key={key} value={key}>{val.label}</option>
+                  <option key={key} value={key}>{t(val.label)}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">Status</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('Status')}</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
               >
-                <option value="">All Statuses</option>
-                <option value="pending">Pending Approval</option>
-                <option value="approved">Approved</option>
+                <option value="">{t('All Statuses')}</option>
+                <option value="pending">{t('Pending Approval')}</option>
+                <option value="approved">{t('Approved', undefined, 'expense')}</option>
               </select>
             </div>
           </div>
@@ -629,7 +632,7 @@ export default function AccountsPayablePage() {
           {(paginatedData as SupplierPayable[]).length === 0 ? (
             <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
               <CheckCircle className="h-12 w-12 text-green-400 mx-auto mb-3" />
-              <p className="text-gray-500">No outstanding payables</p>
+              <p className="text-gray-500">{t('No outstanding payables')}</p>
             </div>
           ) : (
             (paginatedData as SupplierPayable[]).map((supplier) => {
@@ -646,36 +649,36 @@ export default function AccountsPayablePage() {
                       </div>
                       <div className="text-left">
                         <p className="text-sm font-semibold text-gray-900">{supplier.supplier_name}</p>
-                        <p className="text-xs text-gray-500">{typeConfig.label}</p>
+                        <p className="text-xs text-gray-500">{t(typeConfig.label)}</p>
                       </div>
                     </div>
                     
                     <div className="flex items-center gap-6">
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-gray-900">{formatTotals(supplier.total_outstanding)}</p>
-                        <p className="text-xs text-gray-500">{supplier.expense_count} expense{supplier.expense_count !== 1 ? 's' : ''}</p>
+                        <p className="text-sm font-semibold text-gray-900">{totals(supplier.total_outstanding)}</p>
+                        <p className="text-xs text-gray-500">{tn(supplier.expense_count, { one: '{count} expense', other: '{count} expenses' })}</p>
                       </div>
                       
                       {/* Mini aging bars */}
                       <div className="hidden md:flex items-center gap-1">
                         {nonZero(supplier.aging.current) && (
                           <div className="px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 rounded">
-                            {formatTotals(supplier.aging.current)}
+                            {totals(supplier.aging.current)}
                           </div>
                         )}
                         {nonZero(supplier.aging.days30) && (
                           <div className="px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-700 rounded">
-                            {formatTotals(supplier.aging.days30)}
+                            {totals(supplier.aging.days30)}
                           </div>
                         )}
                         {nonZero(supplier.aging.days60) && (
                           <div className="px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-700 rounded">
-                            {formatTotals(supplier.aging.days60)}
+                            {totals(supplier.aging.days60)}
                           </div>
                         )}
                         {nonZero(supplier.aging.days90Plus) && (
                           <div className="px-2 py-0.5 text-xs font-medium bg-red-100 text-red-700 rounded">
-                            {formatTotals(supplier.aging.days90Plus)}
+                            {totals(supplier.aging.days90Plus)}
                           </div>
                         )}
                       </div>
@@ -699,9 +702,9 @@ export default function AccountsPayablePage() {
                                     {expense.expense_number}
                                   </Link>
                                   <p className="text-xs text-gray-500">
-                                    {expense.description || catConfig.label} • {new Date(`${String(expense.expense_date).slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                                    {expense.description || t(catConfig.label)} • {plainDay(expense.expense_date)}
                                     {expense.is_overdue && (
-                                      <span className="text-amber-500 ml-2">({expense.days_past_due} days overdue)</span>
+                                      <span className="text-amber-500 ml-2">({late(expense.days_past_due)})</span>
                                     )}
                                   </p>
                                 </div>
@@ -709,11 +712,11 @@ export default function AccountsPayablePage() {
                               <div className="flex items-center gap-3">
                                 <div className="text-right">
                                   <p className="text-sm font-semibold text-gray-900">
-                                    {getCurrencySymbol(expense.currency)}{Number(expense.amount).toLocaleString()}
+                                    {money(expense.amount, expense.currency)}
                                   </p>
                                   <div className="flex items-center gap-2">
                                     <span className={`text-xs px-2 py-0.5 rounded ${getStatusColor(expense.status)}`}>
-                                      {expense.status === 'pending' ? 'Pending' : 'Approved'}
+                                      {expense.status === 'pending' ? t('Pending') : t('Approved', undefined, 'expense')}
                                     </span>
                                   </div>
                                 </div>
@@ -722,7 +725,7 @@ export default function AccountsPayablePage() {
                                     <button
                                       onClick={(e) => { e.stopPropagation(); handleApprove(expense); }}
                                       className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                      title="Approve"
+                                      title={t('Approve')}
                                     >
                                       <CheckCircle className="h-4 w-4" />
                                     </button>
@@ -731,7 +734,7 @@ export default function AccountsPayablePage() {
                                     <button
                                       onClick={(e) => { e.stopPropagation(); handleMarkAsPaid(expense); }}
                                       className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded transition-colors"
-                                      title="Mark as Paid"
+                                      title={t('Mark as Paid')}
                                     >
                                       <Wallet className="h-4 w-4" />
                                     </button>
@@ -739,7 +742,7 @@ export default function AccountsPayablePage() {
                                   <Link
                                     href={`/expenses/${expense.id}`}
                                     className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors"
-                                    title="View Expense"
+                                    title={t('View Expense')}
                                   >
                                     <Eye className="h-4 w-4" />
                                   </Link>
@@ -765,20 +768,20 @@ export default function AccountsPayablePage() {
             <table className="w-full">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Expense</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Supplier</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Date</th>
-                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Amount</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Status</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Aging</th>
-                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Actions</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Expense')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Supplier')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Date')}</th>
+                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Amount')}</th>
+                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Status')}</th>
+                  <th className="text-center text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Aging')}</th>
+                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {(paginatedData as Expense[]).length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
-                      No outstanding expenses
+                      {t('No outstanding expenses')}
                     </td>
                   </tr>
                 ) : (
@@ -793,31 +796,32 @@ export default function AccountsPayablePage() {
                               <Link href={`/expenses/${expense.id}`} className="text-sm font-medium text-gray-900 hover:text-primary-500">
                                 {expense.expense_number}
                               </Link>
-                              <p className="text-xs text-gray-500">{expense.description || catConfig.label}</p>
+                              <p className="text-xs text-gray-500">{expense.description || t(catConfig.label)}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <p className="text-sm text-gray-900">{expense.supplier_name || '-'}</p>
                           {expense.supplier_type && (
-                            <p className="text-xs text-gray-500">{SUPPLIER_TYPES[expense.supplier_type]?.label || expense.supplier_type}</p>
+                            <p className="text-xs text-gray-500">{t(SUPPLIER_TYPES[expense.supplier_type]?.label || expense.supplier_type)}</p>
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <p className="text-sm text-gray-600">{new Date(`${String(expense.expense_date).slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC' })}</p>
+                          <p className="text-sm text-gray-600">{plainDay(expense.expense_date)}</p>
                           <p className={`text-xs ${expense.is_overdue ? 'text-amber-500' : 'text-gray-400'}`}>
-                            Due {new Date(`${String(expense.due_date).slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC' })}
-                            {expense.due_from_invoice ? ` (bill ${expense.due_from_invoice})` : ''}
+                            {expense.due_from_invoice
+                              ? t('Due {date} (bill {number})', { date: plainDay(expense.due_date), number: expense.due_from_invoice })
+                              : t('Due {date}', { date: plainDay(expense.due_date) })}
                           </p>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <span className="text-sm font-semibold text-gray-900">
-                            {getCurrencySymbol(expense.currency)}{Number(expense.amount).toLocaleString()}
+                            {money(expense.amount, expense.currency)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(expense.status)}`}>
-                            {expense.status === 'pending' ? 'Pending' : 'Approved'}
+                            {expense.status === 'pending' ? t('Pending') : t('Approved', undefined, 'expense')}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
@@ -831,7 +835,7 @@ export default function AccountsPayablePage() {
                               <button
                                 onClick={() => handleApprove(expense)}
                                 className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                title="Approve"
+                                title={t('Approve')}
                               >
                                 <CheckCircle className="h-4 w-4" />
                               </button>
@@ -840,7 +844,7 @@ export default function AccountsPayablePage() {
                               <button
                                 onClick={() => handleMarkAsPaid(expense)}
                                 className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded transition-colors"
-                                title="Mark as Paid"
+                                title={t('Mark as Paid')}
                               >
                                 <Wallet className="h-4 w-4" />
                               </button>
@@ -848,7 +852,7 @@ export default function AccountsPayablePage() {
                             <Link
                               href={`/expenses/${expense.id}`}
                               className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors"
-                              title="View"
+                              title={t('View')}
                             >
                               <Eye className="h-4 w-4" />
                             </Link>
@@ -871,19 +875,19 @@ export default function AccountsPayablePage() {
             <table className="w-full">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Expense</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Supplier</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Payment Date</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Method</th>
-                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Amount</th>
-                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">Actions</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Expense')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Supplier')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Payment Date')}</th>
+                  <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Method')}</th>
+                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Amount')}</th>
+                  <th className="text-right text-xs font-semibold text-gray-600 uppercase tracking-wide px-4 py-3">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {(paginatedData as Expense[]).length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
-                      No recent payments
+                      {t('No recent payments')}
                     </td>
                   </tr>
                 ) : (
@@ -898,7 +902,7 @@ export default function AccountsPayablePage() {
                               <Link href={`/expenses/${expense.id}`} className="text-sm font-medium text-gray-900 hover:text-primary-500">
                                 {expense.expense_number}
                               </Link>
-                              <p className="text-xs text-gray-500">{expense.description || catConfig.label}</p>
+                              <p className="text-xs text-gray-500">{expense.description || t(catConfig.label)}</p>
                             </div>
                           </div>
                         </td>
@@ -907,24 +911,24 @@ export default function AccountsPayablePage() {
                         </td>
                         <td className="px-4 py-3">
                           <p className="text-sm text-gray-600">
-                            {expense.payment_date ? new Date(`${String(expense.payment_date).slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '-'}
+                            {expense.payment_date ? plainDay(expense.payment_date) : '-'}
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="text-sm text-gray-600 capitalize">
-                            {expense.payment_method?.replace('_', ' ') || '-'}
+                          <p className="text-sm text-gray-600">
+                            {method(expense.payment_method) || '-'}
                           </p>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <span className="text-sm font-semibold text-green-600">
-                            {getCurrencySymbol(expense.currency)}{Number(expense.amount).toLocaleString()}
+                            {money(expense.amount, expense.currency)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <Link
                             href={`/expenses/${expense.id}`}
                             className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors inline-block"
-                            title="View"
+                            title={t('View')}
                           >
                             <Eye className="h-4 w-4" />
                           </Link>
@@ -943,7 +947,7 @@ export default function AccountsPayablePage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, displayData.length)} of {displayData.length}
+            {t('Showing {from} to {to} of {total}', { from: ((currentPage - 1) * ITEMS_PER_PAGE) + 1, to: Math.min(currentPage * ITEMS_PER_PAGE, displayData.length), total: displayData.length })}
           </p>
           <div className="flex items-center gap-1">
             <button
@@ -991,7 +995,7 @@ export default function AccountsPayablePage() {
 
       {/* Footer */}
       <div className="text-center pt-4">
-        <p className="text-xs text-gray-400">© {new Date().getFullYear()} Autoura Operations System</p>
+        <p className="text-xs text-gray-400">{t('© {year} Autoura Operations System', { year: new Date().getFullYear() })}</p>
       </div>
     </div>
   )

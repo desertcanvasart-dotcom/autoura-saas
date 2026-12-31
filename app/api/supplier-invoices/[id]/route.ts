@@ -1,4 +1,5 @@
 // GET/PATCH/DELETE /api/supplier-invoices/[id]
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -14,10 +15,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const { id } = await params
     const supabase = await createAuthenticatedClient()
     const { data: { user }, error: authErr } = await supabase.auth.getUser()
-    if (authErr || !user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 })
+    if (authErr || !user) return NextResponse.json({ success: false, error: msg('Not authenticated') }, { status: 401 })
 
     const { data: invoice, error } = await supabase.from('supplier_invoices').select('*').eq('id', id).single()
-    if (error || !invoice) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+    if (error || !invoice) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
 
     const { data: matched } = await supabase
       .from('supplier_invoice_expenses')
@@ -27,7 +28,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, data: { ...invoice, matched_expenses: matched || [] } })
   } catch (e: any) {
     console.error('supplier-invoice GET error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -79,14 +80,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if ('currency' in updateData) {
       const { data: current } = await supabase
         .from('supplier_invoices').select('status, currency, matched_amount').eq('id', id).maybeSingle()
-      if (!current) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+      if (!current) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
       const changes = String(updateData.currency || 'EUR').toUpperCase() !== String(current.currency || 'EUR').toUpperCase()
       if (changes) {
         if (!isMatchable(current.status)) {
           return NextResponse.json({ success: false, error: `Cannot change the currency of an invoice with status '${current.status}'` }, { status: 409 })
         }
         if (Number(current.matched_amount || 0) > 0) {
-          return NextResponse.json({ success: false, error: 'Unmatch its expenses before changing the invoice currency' }, { status: 409 })
+          return NextResponse.json({ success: false, error: msg('Unmatch its expenses before changing the invoice currency') }, { status: 409 })
         }
         guardStatus = current.status
       }
@@ -101,13 +102,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const { data, error } = await query.select().single()
 
     if (error?.code === 'PGRST116' && guardStatus) {
-      return NextResponse.json({ success: false, error: 'The invoice changed meanwhile — reload and try again' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('The invoice changed meanwhile — reload and try again') }, { status: 409 })
     }
-    if (error) return NextResponse.json({ success: false, error: 'Failed to update' }, { status: 500 })
+    if (error) return NextResponse.json({ success: false, error: msg('Failed to update') }, { status: 500 })
     return NextResponse.json({ success: true, data })
   } catch (e: any) {
     console.error('supplier-invoice PATCH error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -124,8 +125,8 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
     }
     const { id } = await params
     const { data: removed, error } = await auth.supabase.from('supplier_invoices').delete().eq('id', id).select('id, document_storage_path')
-    if (error) return NextResponse.json({ success: false, error: 'Failed to delete' }, { status: 500 })
-    if (!removed || removed.length === 0) return NextResponse.json({ success: false, error: 'Supplier invoice not found' }, { status: 404 })
+    if (error) return NextResponse.json({ success: false, error: msg('Failed to delete') }, { status: 500 })
+    if (!removed || removed.length === 0) return NextResponse.json({ success: false, error: msg('Supplier invoice not found') }, { status: 404 })
     // Its document goes with it (the file stayed in storage).
     const path = (removed[0] as { document_storage_path?: string | null }).document_storage_path
     // Only a path under this company's folder: the service role deletes
@@ -139,6 +140,6 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
     return NextResponse.json({ success: true })
   } catch (e: any) {
     console.error('supplier-invoice DELETE error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

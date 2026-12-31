@@ -148,6 +148,11 @@ const TRANSLATED = [
   'app/payments/[id]/edit/page.tsx',
   'app/documents/receipt/[id]/page.tsx',
   'app/documents/invoice/[id]/page.tsx',
+  'app/supplier-bills/page.tsx',
+  'app/supplier-bills/_views/ToPayView.tsx',
+  'app/supplier-bills/_views/SupplierInvoicesView.tsx',
+  'app/supplier-bills/_views/PayablesView.tsx',
+  'app/supplier-invoices/[id]/page.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */

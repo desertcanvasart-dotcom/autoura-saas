@@ -1,5 +1,6 @@
 // GET  /api/supplier-invoices — list (filters) + summary stats
 // POST /api/supplier-invoices — create (auto internal_reference)
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createAuthenticatedClient()
     const { data: { user }, error: authErr } = await supabase.auth.getUser()
     if (authErr || !user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Not authenticated') }, { status: 401 })
     }
 
     const sp = request.nextUrl.searchParams
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       // An error, not "No supplier invoices yet".
       console.error('Error fetching supplier invoices:', (error as { message?: string }).message)
-      return NextResponse.json({ success: false, error: 'Could not load supplier invoices' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Could not load supplier invoices') }, { status: 500 })
     }
 
     const status = sp.get('status')
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: all, summary })
   } catch (e: any) {
     console.error('supplier-invoices GET error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Could not load supplier invoices' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not load supplier invoices') }, { status: 500 })
   }
 }
 
@@ -82,21 +83,21 @@ export async function POST(request: NextRequest) {
     const t = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
     if (!t(body.supplier_invoice_number) || !t(body.supplier_name) || !t(body.invoice_date) || body.amount == null || body.amount === '') {
       return NextResponse.json(
-        { success: false, error: "The supplier's invoice number, the supplier, the invoice date and the amount are required" },
+        { success: false, error: msg("The supplier's invoice number, the supplier, the invoice date and the amount are required") },
         { status: 400 }
       )
     }
     const amount = Number(body.amount)
     if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ success: false, error: 'The amount must be a number above 0' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('The amount must be a number above 0') }, { status: 400 })
     }
     const tax = body.tax_amount == null || body.tax_amount === '' ? 0 : Number(body.tax_amount)
     if (!Number.isFinite(tax) || tax < 0) {
-      return NextResponse.json({ success: false, error: 'Tax must be 0 or more' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Tax must be 0 or more') }, { status: 400 })
     }
     const day = /^\d{4}-\d{2}-\d{2}$/
     if (!day.test(t(body.invoice_date).slice(0, 10)) || (body.due_date && !day.test(String(body.due_date).slice(0, 10)))) {
-      return NextResponse.json({ success: false, error: 'Dates must be YYYY-MM-DD' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Dates must be YYYY-MM-DD') }, { status: 400 })
     }
     // The agency's currency when none is given (it was always EUR).
     let currency = t(body.currency).toUpperCase()
@@ -148,12 +149,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Error creating supplier invoice:', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to create supplier invoice' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to create supplier invoice') }, { status: 500 })
     }
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (e: any) {
     console.error('supplier-invoices POST error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
