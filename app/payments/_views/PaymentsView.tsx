@@ -1,8 +1,9 @@
 'use client'
+import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import LoadError from '@/components/LoadError'
 
 import { useEffect, useState } from 'react'
-import { sumByCurrency, addToTotals, formatTotals, type CurrencyTotals } from '@/lib/currency-totals'
+import { sumByCurrency, addToTotals, type CurrencyTotals } from '@/lib/currency-totals'
 import { 
   DollarSign, 
   TrendingUp, 
@@ -15,7 +16,7 @@ import {
   MapPin
 } from 'lucide-react'
 import Link from 'next/link'
-import { getCurrencySymbol } from '@/lib/currency'
+import { msg } from '@/lib/i18n/core'
 
 interface UnifiedPayment {
   /** Trip payments only: pending, completed, failed or refunded. */
@@ -35,6 +36,8 @@ interface UnifiedPayment {
   created_at: string
 }
 
+const UNKNOWN = msg('Unknown')
+
 // Per-currency, not one number: money in different currencies does not add.
 interface PaymentStats {
   totalReceived: CurrencyTotals
@@ -44,6 +47,7 @@ interface PaymentStats {
 }
 
 export default function PaymentsPage() {
+  const { t, money, totals, plainDay, methodName } = usePaymentWords()
   const [payments, setPayments] = useState<UnifiedPayment[]>([])
   const [filteredPayments, setFilteredPayments] = useState<UnifiedPayment[]>([])
   const [loading, setLoading] = useState(true)
@@ -93,7 +97,7 @@ export default function PaymentsPage() {
             source: 'itinerary',
             source_id: p.itinerary_id,
             source_reference: p.itinerary_code || p.itineraries?.itinerary_code || 'N/A',
-            client_name: p.client_name || p.itineraries?.client_name || 'Unknown',
+            client_name: p.client_name || p.itineraries?.client_name || UNKNOWN,
             client_email: undefined,
             amount: Number(p.amount) || 0,
             currency: p.currency || 'EUR',
@@ -147,7 +151,7 @@ export default function PaymentsPage() {
                     source: 'invoice',
                     source_id: invoice.id,
                     source_reference: invoice.invoice_number,
-                    client_name: invoice.client_name || 'Unknown',
+                    client_name: invoice.client_name || UNKNOWN,
                     client_email: invoice.client_email,
                     amount: Number(p.amount) || 0,
                     currency: p.currency || invoice.currency || 'EUR',
@@ -224,21 +228,6 @@ export default function PaymentsPage() {
     setFilteredPayments(filtered)
   }
 
-  const getMethodLabel = (method: string) => {
-    const labels: Record<string, string> = {
-      bank_transfer: 'Bank Transfer',
-      credit_card: 'Credit Card',
-      cash: 'Cash',
-      paypal: 'PayPal',
-      wise: 'Wise',
-      airwallex: 'Airwallex',
-      stripe: 'Stripe',
-      tab: 'Tab'
-    }
-    return labels[method] || method
-  }
-
-
   const getSourceLink = (payment: UnifiedPayment) => {
     if (payment.source === 'invoice') {
       return `/invoices/${payment.source_id}`
@@ -251,7 +240,7 @@ export default function PaymentsPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading payments...</p>
+          <p className="text-sm text-gray-600">{t('Loading payments...')}</p>
         </div>
       </div>
     )
@@ -260,10 +249,10 @@ export default function PaymentsPage() {
   return (
     <div className="p-4 lg:p-6 space-y-4">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Payment Tracking</h1>
-          <p className="text-sm text-gray-600 mt-1">All payments from invoices and itineraries</p>
+          <h1 className="text-2xl font-semibold text-gray-900">{t('Payment Tracking')}</h1>
+          <p className="text-sm text-gray-600 mt-1">{t('All payments from invoices and itineraries')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
@@ -271,14 +260,14 @@ export default function PaymentsPage() {
             className="bg-primary-600 text-white px-3 py-1.5 text-sm rounded-lg hover:bg-primary-700 flex items-center gap-2 font-medium"
           >
             <Plus className="w-4 h-4" />
-            Add Payment
+            {t('Add Payment')}
           </Link>
           <Link
             href="/invoices"
             className="bg-gray-100 text-gray-700 px-3 py-1.5 text-sm rounded-lg hover:bg-gray-200 flex items-center gap-2 font-medium"
           >
             <FileText className="w-4 h-4" />
-            View Invoices
+            {t('View Invoices')}
           </Link>
         </div>
       </div>
@@ -290,11 +279,11 @@ export default function PaymentsPage() {
             <CheckCircle className="w-4 h-4 text-gray-400" />
             <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
           </div>
-          <h3 className="text-xs text-gray-600 font-medium">Total Received</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">
-            {formatTotals(stats.totalReceived)}
+          <h3 className="text-xs text-gray-600 font-medium">{t('Total Received')}</h3>
+          <p className="text-xl font-bold text-gray-900 mt-1">
+            {totals(stats.totalReceived)}
           </p>
-          <p className="text-xs text-gray-500 mt-1">All time payments</p>
+          <p className="text-xs text-gray-500 mt-1">{t('All time payments')}</p>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
@@ -302,11 +291,11 @@ export default function PaymentsPage() {
             <Clock className="w-4 h-4 text-gray-400" />
             <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
           </div>
-          <h3 className="text-xs text-gray-600 font-medium">Pending Payments</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">
-            {formatTotals(stats.pendingPayments)}
+          <h3 className="text-xs text-gray-600 font-medium">{t('Pending Payments')}</h3>
+          <p className="text-xl font-bold text-gray-900 mt-1">
+            {totals(stats.pendingPayments)}
           </p>
-          <p className="text-xs text-gray-500 mt-1">Outstanding balance</p>
+          <p className="text-xs text-gray-500 mt-1">{t('Outstanding balance')}</p>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
@@ -314,11 +303,11 @@ export default function PaymentsPage() {
             <AlertCircle className="w-4 h-4 text-gray-400" />
             <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
           </div>
-          <h3 className="text-xs text-gray-600 font-medium">Overdue</h3>
-          <p className="text-2xl font-bold text-red-600 mt-1">
-            {formatTotals(stats.overduePayments)}
+          <h3 className="text-xs text-gray-600 font-medium">{t('Overdue', undefined, 'amount')}</h3>
+          <p className="text-xl font-bold text-red-600 mt-1">
+            {totals(stats.overduePayments)}
           </p>
-          <p className="text-xs text-gray-500 mt-1">Past due date</p>
+          <p className="text-xs text-gray-500 mt-1">{t('Past due date')}</p>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
@@ -326,11 +315,11 @@ export default function PaymentsPage() {
             <TrendingUp className="w-4 h-4 text-gray-400" />
             <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
           </div>
-          <h3 className="text-xs text-gray-600 font-medium">This Month</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">
-            {formatTotals(stats.thisMonthRevenue)}
+          <h3 className="text-xs text-gray-600 font-medium">{t('This Month')}</h3>
+          <p className="text-xl font-bold text-gray-900 mt-1">
+            {totals(stats.thisMonthRevenue)}
           </p>
-          <p className="text-xs text-gray-500 mt-1">Revenue this month</p>
+          <p className="text-xs text-gray-500 mt-1">{t('Revenue this month')}</p>
         </div>
       </div>
 
@@ -339,7 +328,7 @@ export default function PaymentsPage() {
         <div className="flex-1 min-w-[200px] relative">
           <input
             type="text"
-            placeholder="Search by client, reference, or transaction..."
+            placeholder={t('Search by client, reference, or transaction...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-3 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -350,19 +339,19 @@ export default function PaymentsPage() {
           onChange={(e) => setSourceFilter(e.target.value)}
           className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
         >
-          <option value="all">All Sources</option>
-          <option value="invoice">Invoice Payments</option>
-          <option value="itinerary">Itinerary Payments</option>
+          <option value="all">{t('All Sources')}</option>
+          <option value="invoice">{t('Invoice Payments')}</option>
+          <option value="itinerary">{t('Itinerary Payments')}</option>
         </select>
         <select
           value={methodFilter}
           onChange={(e) => setMethodFilter(e.target.value)}
           className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
         >
-          <option value="all">All Methods</option>
-          <option value="bank_transfer">Bank Transfer</option>
-          <option value="credit_card">Credit Card</option>
-          <option value="cash">Cash</option>
+          <option value="all">{t('All Methods')}</option>
+          <option value="bank_transfer">{t('Bank Transfer')}</option>
+          <option value="credit_card">{t('Credit Card')}</option>
+          <option value="cash">{t('Cash')}</option>
           <option value="paypal">PayPal</option>
           <option value="stripe">Stripe</option>
           <option value="tab">Tab</option>
@@ -370,7 +359,7 @@ export default function PaymentsPage() {
       </div>
 
       <div className="text-xs text-gray-600">
-        Showing <span className="font-bold">{filteredPayments.length}</span> of {payments.length} payments
+        {t('Showing {shown} of {total} payments', { shown: filteredPayments.length, total: payments.length })}
       </div>
 
       {/* Payments Table */}
@@ -379,22 +368,22 @@ export default function PaymentsPage() {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
-                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
-                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
-                <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
-                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Method</th>
-                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Txn Ref</th>
-                <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Date')}</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Source')}</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Reference')}</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Client')}</th>
+                <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Amount')}</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Method')}</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Txn Ref')}</th>
+                <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {filteredPayments.map((payment) => (
                 <tr key={`${payment.source}-${payment.id}`} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 text-sm text-gray-900">
+                  <td className="px-4 py-3 text-sm text-gray-900 whitespace-nowrap">
                     {payment.payment_date 
-                      ? new Date(payment.payment_date).toLocaleDateString()
+                      ? plainDay(payment.payment_date)
                       : '-'
                     }
                   </td>
@@ -409,7 +398,7 @@ export default function PaymentsPage() {
                       ) : (
                         <MapPin className="w-3 h-3" />
                       )}
-                      {payment.source === 'invoice' ? 'Invoice' : 'Itinerary'}
+                      {payment.source === 'invoice' ? t('Invoice') : t('Itinerary')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -421,19 +410,19 @@ export default function PaymentsPage() {
                     </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="text-sm font-medium text-gray-900">{payment.client_name}</div>
+                    <div className="text-sm font-medium text-gray-900">{payment.client_name === UNKNOWN ? t(UNKNOWN) : payment.client_name}</div>
                     {payment.client_email && (
                       <div className="text-xs text-gray-500">{payment.client_email}</div>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <span className="text-sm font-bold text-green-600">
-                      {getCurrencySymbol(payment.currency)}{payment.amount.toLocaleString()}
+                      {money(payment.amount, payment.currency)}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium">
-                      {getMethodLabel(payment.payment_method)}
+                    <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium whitespace-nowrap">
+                      {methodName(payment.payment_method)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-600 font-mono">
@@ -444,7 +433,7 @@ export default function PaymentsPage() {
                       <Link
                         href={getSourceLink(payment)}
                         className="text-gray-400 hover:text-blue-600 transition-colors"
-                        title={`View ${payment.source === 'invoice' ? 'Invoice' : 'Itinerary'}`}
+                        title={payment.source === 'invoice' ? t('View Invoice') : t('View Itinerary')}
                       >
                         <ExternalLink className="w-4 h-4" />
                       </Link>
@@ -457,18 +446,18 @@ export default function PaymentsPage() {
         </div>
 
         {loadError ? (
-          <LoadError what="your payments" onRetry={fetchAllPayments} />
+          <LoadError what={msg('your payments')} onRetry={fetchAllPayments} />
         ) : filteredPayments.length === 0 && (
           <div className="text-center py-8 text-gray-500">
             <DollarSign className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-base font-medium text-gray-900">No payments found</p>
+            <p className="text-base font-medium text-gray-900">{t('No payments found')}</p>
             <p className="mt-2 text-sm text-gray-600">
               <Link href="/payments/new" className="text-primary-600 hover:underline">
-                Record your first payment
+                {t('Record your first payment')}
               </Link>
-              {' '}or{' '}
+              {' '}{t('or')}{' '}
               <Link href="/invoices" className="text-primary-600 hover:underline">
-                create an invoice
+                {t('create an invoice')}
               </Link>
             </p>
           </div>

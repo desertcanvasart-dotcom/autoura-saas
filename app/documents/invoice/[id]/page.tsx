@@ -1,8 +1,8 @@
 'use client'
 
+import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
-import { formatMoney } from '@/lib/currency-totals'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { DocumentLetterhead, DocumentFooter } from '@/components/documents/Letterhead'
@@ -40,6 +40,7 @@ interface Payment {
 // for every agency, whatever it accepts. The terms come from its settings.
 
 export default function InvoicePage() {
+  const { t, money: amountIn, shortDay, typeName, methodName, statusName, share, terms } = usePaymentWords()
   const { tenant } = useTenant()
   const params = useParams()
   const [payment, setPayment] = useState<Payment | null>(null)
@@ -122,7 +123,7 @@ export default function InvoicePage() {
       downloadInvoicePDF(invoiceData, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoiceData, identityFromTenant(tenant)), language)
     } catch (error) {
       console.error('Error downloading PDF:', error)
-      showToast('error', 'Failed to download invoice')
+      showToast('error', t('Failed to download invoice'))
     } finally {
       setDownloading(false)
     }
@@ -145,7 +146,7 @@ export default function InvoicePage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading invoice...</p>
+          <p className="text-sm text-gray-600">{t('Loading invoice...')}</p>
         </div>
       </div>
     )
@@ -155,9 +156,9 @@ export default function InvoicePage() {
     return (
       <div className="p-4 lg:p-6">
         <div className="max-w-3xl mx-auto text-center">
-          <h1 className="text-2xl font-semibold text-gray-900 mb-3">Invoice Not Found</h1>
+          <h1 className="text-2xl font-semibold text-gray-900 mb-3">{t('Invoice Not Found')}</h1>
           <Link href="/payments" className="text-sm text-primary-600 hover:text-primary-700">
-            ← Back to Payments
+            {t('← Back to Payments')}
           </Link>
         </div>
       </div>
@@ -167,7 +168,7 @@ export default function InvoicePage() {
   const invoiceNumber = `INV-${payment.itinerary_code}-${payment.id.slice(0, 4).toUpperCase()}`
   const isPaid = payment.payment_status === 'completed'
   const shape = paymentInvoiceShape(payment.payment_type, payment.amount, payment.total_cost)
-  const money = (n: number) => formatMoney(n, payment.currency)
+  const money = (n: number) => amountIn(n, payment.currency)
 
   return (
     <div className="p-4 lg:p-6 bg-gray-50 min-h-screen">
@@ -175,7 +176,7 @@ export default function InvoicePage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           {/* Back to wherever it was opened from (?from=), else its payment. */}
-          <BackLink fallbackHref={`/payments/${payment.id}`} fallbackLabel="Payment" />
+          <BackLink fallbackHref={`/payments/${payment.id}`} fallbackLabel={t('Payment')} />
           <button
             onClick={handleDownloadPDF}
             disabled={downloading}
@@ -186,7 +187,7 @@ export default function InvoicePage() {
             ) : (
               <Download className="w-4 h-4" />
             )}
-            {downloading ? 'Generating...' : 'Download PDF'}
+            {downloading ? t('Generating...') : t('Download PDF')}
           </button>
         </div>
 
@@ -195,14 +196,14 @@ export default function InvoicePage() {
           {/* Header: the agency's letterhead (Settings → Organization) */}
           <DocumentLetterhead
             company={identityFromTenant(tenant)}
-            title="Invoice"
+            title={t('Invoice')}
             number={invoiceNumber}
           />
           <div className="px-8 pb-8 pt-2">
           {/* Bill To & Invoice Info */}
           <div className="grid grid-cols-2 gap-8 mb-8">
             <div>
-              <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Bill To</p>
+              <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">{t('Bill To')}</p>
               <p className="text-base font-semibold text-gray-900">{payment.client_name}</p>
               {payment.client_email && (
                 <p className="text-sm text-gray-600">{payment.client_email}</p>
@@ -211,23 +212,19 @@ export default function InvoicePage() {
             <div className="text-right">
               <div className="space-y-2">
                 <div>
-                  <p className="text-xs text-gray-500">Invoice Date</p>
+                  <p className="text-xs text-gray-500">{t('Invoice Date')}</p>
                   <p className="text-sm font-medium text-gray-900">
-                    {new Date(payment.created_at).toLocaleDateString('en-GB', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric'
-                    })}
+                    {shortDay(payment.created_at)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500">Itinerary</p>
+                  <p className="text-xs text-gray-500">{t('Itinerary')}</p>
                   <p className="text-sm font-mono text-gray-900">{payment.itinerary_code}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500">Status</p>
-                  <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold capitalize ${getStatusColor(payment.payment_status)}`}>
-                    {isPaid ? 'Paid' : payment.payment_status.replace('_', ' ')}
+                  <p className="text-xs text-gray-500">{t('Status')}</p>
+                  <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${getStatusColor(payment.payment_status)}`}>
+                    {isPaid ? t('Paid', undefined, 'invoice') : statusName(payment.payment_status)}
                   </span>
                 </div>
               </div>
@@ -238,28 +235,28 @@ export default function InvoicePage() {
           <div className="mb-8">
             <div className="bg-primary-600 text-white rounded-t-lg px-4 py-3">
               <div className="grid grid-cols-12 gap-4 text-xs font-semibold uppercase">
-                <div className="col-span-6">Description</div>
-                <div className="col-span-2 text-center">Type</div>
-                <div className="col-span-2 text-center">Method</div>
-                <div className="col-span-2 text-right">Amount</div>
+                <div className="col-span-6">{t('Description')}</div>
+                <div className="col-span-2 text-center">{t('Type')}</div>
+                <div className="col-span-2 text-center">{t('Method')}</div>
+                <div className="col-span-2 text-right">{t('Amount')}</div>
               </div>
             </div>
             <div className="border-x border-b border-gray-200 rounded-b-lg">
               <div className="grid grid-cols-12 gap-4 px-4 py-4 text-sm">
                 <div className="col-span-6">
-                  <p className="font-medium text-gray-900">Payment for {payment.itinerary_code}</p>
+                  <p className="font-medium text-gray-900">{t('Payment for {code}', { code: payment.itinerary_code })}</p>
                   {payment.notes && (
                     <p className="text-xs text-gray-500 mt-1">{payment.notes}</p>
                   )}
                 </div>
-                <div className="col-span-2 text-center capitalize text-gray-700">
-                  {payment.payment_type.replace('_', ' ')}
+                <div className="col-span-2 text-center text-gray-700">
+                  {typeName(payment.payment_type)}
                 </div>
-                <div className="col-span-2 text-center capitalize text-gray-700">
-                  {payment.payment_method.replace('_', ' ')}
+                <div className="col-span-2 text-center text-gray-700">
+                  {methodName(payment.payment_method)}
                 </div>
                 <div className="col-span-2 text-right font-semibold text-gray-900">
-                  {formatMoney(payment.amount, payment.currency)}
+                  {amountIn(payment.amount, payment.currency)}
                 </div>
               </div>
             </div>
@@ -269,17 +266,17 @@ export default function InvoicePage() {
           {shape.tripTotal !== undefined && (
             <div className="mb-6 grid grid-cols-3 gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
               <div>
-                <p className="text-xs text-gray-500">Full trip cost</p>
+                <p className="text-xs text-gray-500">{t('Full trip cost')}</p>
                 <p className="font-semibold text-gray-900">{money(shape.tripTotal)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Deposit ({shape.depositPercent}%)</p>
+                <p className="text-xs text-gray-500">{t('Deposit ({percent}%)', { percent: share(shape.depositPercent ?? 0) })}</p>
                 <p className="font-semibold text-gray-900">
                   {money(shape.invoiceType === 'deposit' ? payment.amount : shape.tripTotal - payment.amount)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Balance</p>
+                <p className="text-xs text-gray-500">{t('Balance')}</p>
                 <p className="font-semibold text-gray-900">
                   {money(shape.invoiceType === 'deposit' ? shape.tripTotal - payment.amount : payment.amount)}
                 </p>
@@ -291,21 +288,21 @@ export default function InvoicePage() {
           <div className="flex justify-end mb-8">
             <div className="w-64">
               <div className="flex justify-between py-2 border-b border-gray-200">
-                <span className="text-sm text-gray-600">Subtotal</span>
+                <span className="text-sm text-gray-600">{t('Subtotal')}</span>
                 <span className="text-sm font-medium text-gray-900">
-                  {formatMoney(payment.amount, payment.currency)}
+                  {amountIn(payment.amount, payment.currency)}
                 </span>
               </div>
               <div className="flex justify-between py-3 bg-gray-50 px-3 rounded-lg mt-2">
-                <span className="text-base font-bold text-gray-900">Total</span>
+                <span className="text-base font-bold text-gray-900">{t('Total')}</span>
                 <span className="text-xl font-bold text-primary-600">
-                  {formatMoney(payment.amount, payment.currency)}
+                  {amountIn(payment.amount, payment.currency)}
                 </span>
               </div>
               {isPaid && (
                 <div className="mt-3 text-center">
                   <span className="inline-block bg-green-100 text-green-700 px-4 py-2 rounded-lg text-sm font-bold">
-                    ✓ PAID
+                    ✓ {t('PAID')}
                   </span>
                 </div>
               )}
@@ -314,13 +311,13 @@ export default function InvoicePage() {
 
           {/* Payment Terms */}
           <div className="border-t border-gray-200 pt-6">
-            <h4 className="text-sm font-semibold text-gray-900 mb-2">Payment Terms</h4>
+            <h4 className="text-sm font-semibold text-gray-900 mb-2">{t('Payment Terms')}</h4>
             <p className="text-xs text-gray-600">
-              {paymentTerms}
+              {terms(paymentTerms)}
             </p>
           </div>
 
-            <p className="mt-8 text-center text-base font-semibold text-gray-900">Thank you for your business!</p>
+            <p className="mt-8 text-center text-base font-semibold text-gray-900">{t('Thank you for your business!')}</p>
           </div>
 
           {/* Footer: Settings → Organization */}

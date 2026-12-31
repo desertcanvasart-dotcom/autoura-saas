@@ -1,5 +1,6 @@
 'use client'
 
+import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
 import { receiptNumberFor } from '@/lib/receipt-number'
@@ -9,6 +10,7 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { msg } from '@/lib/i18n/core'
 import { 
   Receipt, 
   Download, 
@@ -23,7 +25,7 @@ import {
   MapPin
 } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
-import { formatMoney, formatTotals, sumByCurrency } from '@/lib/currency-totals'
+import { sumByCurrency } from '@/lib/currency-totals'
 import { withReturnTo } from '@/lib/nav/return-to'
 
 interface UnifiedPayment {
@@ -43,7 +45,11 @@ interface UnifiedPayment {
   created_at: string
 }
 
+/** Printed on the receipt when there is no name, so it stays in English there. */
+const UNKNOWN = msg('Unknown')
+
 export default function ReceiptsPage() {
+  const { t, tn, money, totals, shortDay, methodName } = usePaymentWords()
   const { tenant } = useTenant()
   const router = useRouter()
   const [payments, setPayments] = useState<UnifiedPayment[]>([])
@@ -80,7 +86,7 @@ export default function ReceiptsPage() {
             source: 'itinerary',
             source_id: p.itinerary_id,
             source_reference: p.itinerary_code || p.itineraries?.itinerary_code || 'N/A',
-            client_name: p.client_name || p.itineraries?.client_name || 'Unknown',
+            client_name: p.client_name || p.itineraries?.client_name || UNKNOWN,
             client_email: p.client_email || p.itineraries?.client_email,
             client_phone: p.client_phone || p.itineraries?.client_phone,
             amount: Number(p.amount) || 0,
@@ -111,7 +117,7 @@ export default function ReceiptsPage() {
                     source: 'invoice',
                     source_id: invoice.id,
                     source_reference: invoice.invoice_number,
-                    client_name: invoice.client_name || 'Unknown',
+                    client_name: invoice.client_name || UNKNOWN,
                     client_email: invoice.client_email,
                     client_phone: invoice.client_phone,
                     amount: Number(p.amount) || 0,
@@ -184,7 +190,7 @@ export default function ReceiptsPage() {
         await loadDocumentLanguage(createClient(), tenant?.id, payment.source === 'itinerary' ? { itineraryId: payment.source_id } : { invoiceId: payment.source_id }))
     } catch (error) {
       console.error('Error downloading receipt:', error)
-      showToast('error', 'Failed to download receipt')
+      showToast('error', t('Failed to download receipt'))
     } finally {
       setDownloadingId(null)
     }
@@ -192,7 +198,7 @@ export default function ReceiptsPage() {
 
   const handleSendWhatsApp = async (payment: UnifiedPayment) => {
     if (!payment.client_phone) {
-      showToast('error', 'No phone number available for this client')
+      showToast('error', t('No phone number available for this client'))
       return
     }
 
@@ -219,11 +225,11 @@ export default function ReceiptsPage() {
           setSentIds(prev => prev.filter(id => id !== payment.id))
         }, 3000)
       } else {
-        showToast('error', data.error || 'Failed to send receipt')
+        showToast('error', t(data.error || 'Failed to send receipt'))
       }
     } catch (error) {
       console.error('Error sending receipt:', error)
-      showToast('error', 'Failed to send receipt via WhatsApp')
+      showToast('error', t('Failed to send receipt via WhatsApp'))
     } finally {
       setSendingId(null)
     }
@@ -238,31 +244,6 @@ export default function ReceiptsPage() {
     )
   })
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return 'N/A'
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    })
-  }
-
-  const formatCurrency = (amount: number, currency: string) => formatMoney(amount, currency)
-
-  const getMethodLabel = (method: string) => {
-    const labels: Record<string, string> = {
-      bank_transfer: 'Bank Transfer',
-      credit_card: 'Credit Card',
-      cash: 'Cash',
-      paypal: 'PayPal',
-      wise: 'Wise',
-      airwallex: 'Airwallex',
-      stripe: 'Stripe',
-      tab: 'Tab'
-    }
-    return labels[method] || method
-  }
-
   // Stats
   const totalReceipts = filteredPayments.length
   // This month, measured — this tile was a hardcoded "100% Completed
@@ -276,14 +257,14 @@ export default function ReceiptsPage() {
   }).length
   // One total per currency: amounts were added across currencies and shown
   // in the first row's (EUR 1000 + USD 500 read as 1500 of one of them).
-  const totalLabel = formatTotals(sumByCurrency(filteredPayments, p => p.amount, p => p.currency))
+  const totalLabel = totals(sumByCurrency(filteredPayments, p => p.amount, p => p.currency))
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading receipts...</p>
+          <p className="text-sm text-gray-600">{t('Loading receipts...')}</p>
         </div>
       </div>
     )
@@ -297,10 +278,10 @@ export default function ReceiptsPage() {
           <div>
             <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
               <Receipt className="w-6 h-6 text-primary-600" />
-              Receipts
+              {t('Receipts')}
             </h1>
             <p className="text-sm text-gray-600 mt-1">
-              Download and send receipts for all payments
+              {t('Download and send receipts for all payments')}
             </p>
           </div>
         </div>
@@ -314,7 +295,7 @@ export default function ReceiptsPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold text-gray-900">{totalReceipts}</p>
-                <p className="text-xs text-gray-500">Total Receipts</p>
+                <p className="text-xs text-gray-500">{t('Total Receipts')}</p>
               </div>
             </div>
           </div>
@@ -325,7 +306,7 @@ export default function ReceiptsPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold text-gray-900">{totalLabel}</p>
-                <p className="text-xs text-gray-500">Total Received</p>
+                <p className="text-xs text-gray-500">{t('Total Received')}</p>
               </div>
             </div>
           </div>
@@ -336,7 +317,7 @@ export default function ReceiptsPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold text-gray-900">{receiptsThisMonth}</p>
-                <p className="text-xs text-gray-500">Received This Month</p>
+                <p className="text-xs text-gray-500">{t('Received This Month')}</p>
               </div>
             </div>
           </div>
@@ -348,7 +329,7 @@ export default function ReceiptsPage() {
             <div className="relative flex-1">
               <input
                 type="text"
-                placeholder="Search by client name, reference, or transaction..."
+                placeholder={t('Search by client name, reference, or transaction...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-4 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -361,18 +342,18 @@ export default function ReceiptsPage() {
         {filteredPayments.length === 0 ? (
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-12 text-center">
             <Receipt className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No Receipts Found</h3>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">{t('No Receipts Found')}</h3>
             <p className="text-sm text-gray-600 mb-4">
               {searchTerm 
-                ? 'No receipts match your search criteria.' 
-                : 'Payments will appear here with downloadable receipts.'}
+                ? t('No receipts match your search criteria.') 
+                : t('Payments will appear here with downloadable receipts.')}
             </p>
             <Link
               href="/payments/new"
               className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium"
             >
               <CreditCard className="w-4 h-4" />
-              Record a Payment
+              {t('Record a Payment')}
             </Link>
           </div>
         ) : (
@@ -381,13 +362,13 @@ export default function ReceiptsPage() {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Receipt #</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Source</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Client</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Date</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Method</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Amount</th>
-                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Actions</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Receipt #')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Source')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Client')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Date')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Method')}</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Amount')}</th>
+                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -424,7 +405,7 @@ export default function ReceiptsPage() {
                               <User className="w-4 h-4 text-gray-500" />
                             </div>
                             <div>
-                              <p className="text-sm font-medium text-gray-900">{payment.client_name}</p>
+                              <p className="text-sm font-medium text-gray-900">{payment.client_name === UNKNOWN ? t(UNKNOWN) : payment.client_name}</p>
                               {payment.client_phone && (
                                 <p className="text-xs text-gray-500">{payment.client_phone}</p>
                               )}
@@ -434,18 +415,18 @@ export default function ReceiptsPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <Calendar className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm text-gray-700">{formatDate(payment.payment_date)}</span>
+                            <span className="text-sm text-gray-700 whitespace-nowrap">{payment.payment_date ? shortDay(payment.payment_date) : t('N/A')}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1.5 px-2 py-1 bg-gray-100 rounded-md text-xs font-medium text-gray-700 capitalize">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-1 bg-gray-100 rounded-md text-xs font-medium text-gray-700 whitespace-nowrap">
                             <CreditCard className="w-3 h-3" />
-                            {getMethodLabel(payment.payment_method)}
+                            {methodName(payment.payment_method)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <span className="text-sm font-bold text-gray-900">
-                            {formatCurrency(payment.amount, payment.currency)}
+                            {money(payment.amount, payment.currency)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -454,7 +435,7 @@ export default function ReceiptsPage() {
                             <button
                               onClick={() => handleViewReceipt(payment)}
                               className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-                              title="View Receipt"
+                              title={t('View Receipt')}
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -464,7 +445,7 @@ export default function ReceiptsPage() {
                               onClick={() => handleDownloadReceipt(payment)}
                               disabled={isDownloading}
                               className="p-2 text-gray-600 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50"
-                              title="Download PDF"
+                              title={t('Download PDF')}
                             >
                               {isDownloading ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -482,7 +463,7 @@ export default function ReceiptsPage() {
                                   ? 'text-green-600 bg-green-50' 
                                   : 'text-gray-600 hover:text-[#25D366] hover:bg-green-50'
                               }`}
-                              title={payment.client_phone ? 'Send via WhatsApp' : 'No phone number'}
+                              title={payment.client_phone ? t('Send via WhatsApp') : t('No phone number')}
                             >
                               {isSending ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -506,8 +487,8 @@ export default function ReceiptsPage() {
         {/* Summary */}
         {filteredPayments.length > 0 && (
           <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
-            <span>Showing {filteredPayments.length} receipt{filteredPayments.length !== 1 ? 's' : ''}</span>
-            <span>Total: <strong className="text-gray-900">{totalLabel}</strong></span>
+            <span>{tn(filteredPayments.length, { one: 'Showing {count} receipt', other: 'Showing {count} receipts' })}</span>
+            <span>{t('Total:')} <strong className="text-gray-900">{totalLabel}</strong></span>
           </div>
         )}
       </div>

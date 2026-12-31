@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { receiptNumberFor } from '@/lib/receipt-pdf-generator'
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     const { paymentId, invoicePaymentId } = await request.json()
 
     if (!paymentId && !invoicePaymentId) {
-      return NextResponse.json({ success: false, error: 'Payment ID required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Payment ID required') }, { status: 400 })
     }
 
     // What the receipt says, from either kind of payment. A payment recorded
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
         .single()
 
       if (ipError || !ip) {
-        return NextResponse.json({ success: false, error: 'Payment not found' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Payment not found') }, { status: 404 })
       }
       const inv = (ip as unknown as { invoices: { invoice_number: string; client_name: string; client_id: string | null; itinerary_id: string | null } | null }).invoices
 
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
         .single()
 
       if (paymentError || !payment) {
-        return NextResponse.json({ success: false, error: 'Payment not found' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Payment not found') }, { status: 404 })
       }
 
       // A receipt says the money arrived; never send one for a pending,
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
 
     const clientPhone = receipt.clientPhone
     if (!clientPhone) {
-      return NextResponse.json({ success: false, error: 'Client phone not found' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Client phone not found') }, { status: 400 })
     }
 
     const text = documentMessage(await documentLanguage(supabase, authResult.tenant_id, receipt.of))

@@ -1,8 +1,8 @@
 'use client'
 
+import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
-import { formatMoney } from '@/lib/currency-totals'
 import { receiptNumberFor } from '@/lib/receipt-pdf-generator'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
@@ -45,6 +45,7 @@ interface Payment {
 }
 
 export default function ReceiptPage() {
+  const { t, money, longDay, typeName, methodName, statusName } = usePaymentWords()
   const { tenant } = useTenant()
   const params = useParams()
   const [payment, setPayment] = useState<Payment | null>(null)
@@ -102,7 +103,7 @@ export default function ReceiptPage() {
         await loadDocumentLanguage(createClient(), tenant?.id, { itineraryId: payment.itinerary_id }))
     } catch (error) {
       console.error('Error downloading PDF:', error)
-      showToast('error', 'Failed to download receipt')
+      showToast('error', t('Failed to download receipt'))
     } finally {
       setDownloading(false)
     }
@@ -110,7 +111,7 @@ export default function ReceiptPage() {
 
   const handleSendWhatsApp = async () => {
     if (!payment?.client_phone) {
-      showToast('error', 'No phone number available for this client')
+      showToast('error', t('No phone number available for this client'))
       return
     }
 
@@ -129,18 +130,14 @@ export default function ReceiptPage() {
         setSent(true)
         setTimeout(() => setSent(false), 3000)
       } else {
-        showToast('error', data.error || 'Failed to send receipt')
+        showToast('error', t(data.error || 'Failed to send receipt'))
       }
     } catch (error) {
       console.error('Error sending receipt:', error)
-      showToast('error', 'Failed to send receipt via WhatsApp')
+      showToast('error', t('Failed to send receipt via WhatsApp'))
     } finally {
       setSending(false)
     }
-  }
-
-  const formatCurrency = (amount: number, currency: string) => {
-    return formatMoney(amount, currency)
   }
 
   if (loading) {
@@ -148,7 +145,7 @@ export default function ReceiptPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading receipt...</p>
+          <p className="text-sm text-gray-600">{t('Loading receipt...')}</p>
         </div>
       </div>
     )
@@ -159,10 +156,10 @@ export default function ReceiptPage() {
       <div className="p-4 lg:p-6">
         <div className="max-w-3xl mx-auto text-center py-12">
           <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h1 className="text-2xl font-semibold text-gray-900 mb-3">Payment Not Found</h1>
-          <p className="text-sm text-gray-600 mb-4">The receipt you're looking for doesn't exist.</p>
+          <h1 className="text-2xl font-semibold text-gray-900 mb-3">{t('Payment Not Found')}</h1>
+          <p className="text-sm text-gray-600 mb-4">{t("The receipt you're looking for doesn't exist.")}</p>
           <Link href="/payments?tab=receipts" className="text-sm text-primary-600 hover:text-primary-700">
-            ← Back to Receipts
+            {t('← Back to Receipts')}
           </Link>
         </div>
       </div>
@@ -178,10 +175,10 @@ export default function ReceiptPage() {
     <div className="p-4 lg:p-6 bg-gray-50 min-h-screen">
       <div className="max-w-3xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           {/* Browser-history "back" left the app from a shared link or a new tab:
               back goes to where it was opened from (?from=), else Receipts. */}
-          <BackLink fallbackHref="/payments?tab=receipts" fallbackLabel="Receipts" />
+          <BackLink fallbackHref="/payments?tab=receipts" fallbackLabel={t('Receipts')} />
           
           <div className="flex items-center gap-2">
             {/* WhatsApp Button */}
@@ -202,7 +199,7 @@ export default function ReceiptPage() {
                 ) : (
                   <MessageCircle className="w-4 h-4" />
                 )}
-                {sending ? 'Sending...' : sent ? 'Sent!' : 'Send via WhatsApp'}
+                {sending ? t('Sending...') : sent ? t('Sent!') : t('Send via WhatsApp')}
               </button>
             )}
             
@@ -218,7 +215,7 @@ export default function ReceiptPage() {
                 ) : (
                   <Download className="w-4 h-4" />
                 )}
-                {downloading ? 'Generating...' : 'Download PDF'}
+                {downloading ? t('Generating...') : t('Download PDF')}
               </button>
             )}
           </div>
@@ -227,29 +224,31 @@ export default function ReceiptPage() {
         {/* Receipt Card */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           {/* Header: the agency's letterhead (Settings → Organization) */}
-          <DocumentLetterhead company={identityFromTenant(tenant)} title="Payment Receipt" number={receiptNumber} />
+          <DocumentLetterhead company={identityFromTenant(tenant)} title={t('Payment Receipt')} number={receiptNumber} />
 
           {/* Status Badge */}
           {received ? (
             <div className="px-6 py-3 bg-green-50 border-b border-green-100 flex items-center justify-center gap-2">
               <Check className="w-4 h-4 text-green-600" />
-              <span className="text-sm font-medium text-green-700">Payment Completed Successfully</span>
+              <span className="text-sm font-medium text-green-700">{t('Payment Completed Successfully')}</span>
             </div>
           ) : (
             <div className="px-6 py-3 bg-amber-50 border-b border-amber-100 text-center">
-              <span className="text-sm font-medium text-amber-800 capitalize">
-                Payment {(payment.payment_status || 'not completed').replace('_', ' ')}
+              <span className="text-sm font-medium text-amber-800">
+                {payment.payment_status
+                  ? t('Payment {status}', { status: statusName(payment.payment_status) })
+                  : t('Payment not completed')}
               </span>
-              <span className="text-sm text-amber-800"> — not received, so there is no receipt to issue.</span>
+              <span className="text-sm text-amber-800">{' '}{t('— not received, so there is no receipt to issue.')}</span>
             </div>
           )}
 
           {/* Receipt Body */}
           <div className="p-6">
             {/* Client & Date Info */}
-            <div className="grid grid-cols-2 gap-6 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
               <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Received From</p>
+                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{t('Received From')}</p>
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0">
                     <User className="w-5 h-5 text-primary-600" />
@@ -271,14 +270,10 @@ export default function ReceiptPage() {
                   </div>
                 </div>
               </div>
-              <div className="text-right">
-                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Date & Reference</p>
+              <div className="sm:text-right">
+                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{t('Date & Reference')}</p>
                 <p className="font-semibold text-gray-900">
-                  {new Date(payment.payment_date || Date.now()).toLocaleDateString('en-GB', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric'
-                  })}
+                  {longDay(payment.payment_date || new Date().toISOString(), 'en-GB')}
                 </p>
                 {/* A payment need not have a trip: never link /itineraries/null. */}
                 {payment.itinerary_id ? (
@@ -296,16 +291,16 @@ export default function ReceiptPage() {
 
             {/* Payment Details */}
             <div className="bg-gray-50 rounded-lg p-4 mb-6">
-              <p className="text-xs text-gray-500 uppercase tracking-wider mb-3">Payment Details</p>
+              <p className="text-xs text-gray-500 uppercase tracking-wider mb-3">{t('Payment Details')}</p>
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center">
                     <CreditCard className="w-4 h-4 text-gray-500" />
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Payment Method</p>
-                    <p className="text-sm font-medium text-gray-900 capitalize">
-                      {payment.payment_method?.replace('_', ' ')}
+                    <p className="text-xs text-gray-500">{t('Payment Method')}</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {methodName(payment.payment_method)}
                     </p>
                   </div>
                 </div>
@@ -314,9 +309,9 @@ export default function ReceiptPage() {
                     <FileText className="w-4 h-4 text-gray-500" />
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Payment Type</p>
-                    <p className="text-sm font-medium text-gray-900 capitalize">
-                      {payment.payment_type?.replace('_', ' ')}
+                    <p className="text-xs text-gray-500">{t('Payment Type')}</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {typeName(payment.payment_type)}
                     </p>
                   </div>
                 </div>
@@ -326,7 +321,7 @@ export default function ReceiptPage() {
                       <Hash className="w-4 h-4 text-gray-500" />
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500">Transaction Reference</p>
+                      <p className="text-xs text-gray-500">{t('Transaction Reference')}</p>
                       <p className="text-sm font-mono font-medium text-gray-900">
                         {payment.transaction_reference}
                       </p>
@@ -338,16 +333,16 @@ export default function ReceiptPage() {
 
             {/* Amount */}
             <div className="bg-primary-600 text-white rounded-lg p-6 text-center mb-6">
-              <p className="text-primary-200 text-xs uppercase tracking-wider mb-2">{received ? 'Amount Received' : 'Amount'}</p>
+              <p className="text-primary-200 text-xs uppercase tracking-wider mb-2">{received ? t('Amount Received') : t('Amount')}</p>
               <p className="text-4xl font-bold">
-                {formatCurrency(payment.amount, payment.currency)}
+                {money(payment.amount, payment.currency)}
               </p>
             </div>
 
             {/* Notes */}
             {payment.notes && (
               <div className="mb-6">
-                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Notes</p>
+                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{t('Notes')}</p>
                 <p className="text-sm text-gray-700 bg-gray-50 rounded-lg p-3">{payment.notes}</p>
               </div>
             )}
@@ -356,10 +351,10 @@ export default function ReceiptPage() {
             {received && (
               <div className="border-t border-gray-200 pt-6 text-center">
                 <p className="text-lg font-semibold text-gray-900 mb-1">
-                  Thank you for your payment!
+                  {t('Thank you for your payment!')}
                 </p>
                 <p className="text-sm text-gray-600">
-                  This receipt confirms your payment has been received and processed.
+                  {t('This receipt confirms your payment has been received and processed.')}
                 </p>
               </div>
             )}

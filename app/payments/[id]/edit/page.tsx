@@ -1,6 +1,7 @@
 'use client'
 
-import { SUPPORTED_CURRENCIES } from '@/lib/currency'
+import { usePaymentWords } from '@/app/payments/usePaymentWords'
+import { getCurrencySymbol, SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -23,6 +24,7 @@ interface Payment {
 }
 
 export default function EditPaymentPage() {
+  const { t } = usePaymentWords()
   const params = useParams()
   const router = useRouter()
   const [loading, setLoading] = useState(true)
@@ -85,7 +87,7 @@ export default function EditPaymentPage() {
     setError(null)
 
     if (!formData.amount) {
-      setError('Please fill in all required fields')
+      setError(t('Please fill in all required fields'))
       setSaving(false)
       return
     }
@@ -105,10 +107,10 @@ export default function EditPaymentPage() {
       if (data.success) {
         router.push(`/payments/${params.id}`)
       } else {
-        setError(data.error || 'Failed to update payment')
+        setError(t(data.error || 'Failed to update payment'))
       }
     } catch (err) {
-      setError('Error updating payment')
+      setError(t('Error updating payment'))
       console.error(err)
     } finally {
       setSaving(false)
@@ -120,7 +122,7 @@ export default function EditPaymentPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading payment...</p>
+          <p className="text-sm text-gray-600">{t('Loading payment...')}</p>
         </div>
       </div>
     )
@@ -130,9 +132,9 @@ export default function EditPaymentPage() {
     return (
       <div className="p-4 lg:p-6">
         <div className="max-w-3xl mx-auto text-center">
-          <h1 className="text-2xl font-semibold text-gray-900 mb-3">Payment Not Found</h1>
+          <h1 className="text-2xl font-semibold text-gray-900 mb-3">{t('Payment Not Found')}</h1>
           <Link href="/payments" className="text-sm text-primary-600 hover:text-primary-700">
-            ← Back to Payments
+            {t('← Back to Payments')}
           </Link>
         </div>
       </div>
@@ -142,17 +144,17 @@ export default function EditPaymentPage() {
   return (
     <div className="p-4 lg:p-6">
       <div className="max-w-3xl mx-auto">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Edit Payment</h1>
-            <p className="text-sm text-gray-600 mt-1">Update payment information</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Edit Payment')}</h1>
+            <p className="text-sm text-gray-600 mt-1">{t('Update payment information')}</p>
           </div>
           <Link
             href={`/payments/${params.id}`}
             className="bg-primary-600 text-white px-3 py-1.5 text-sm rounded-lg hover:bg-primary-700 transition-colors font-medium flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Payment
+            {t('Back to Payment')}
           </Link>
         </div>
 
@@ -165,7 +167,7 @@ export default function EditPaymentPage() {
 
           {/* Payment Info */}
           <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-            <h3 className="text-sm font-semibold text-gray-900 mb-2">Payment For</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">{t('Payment For')}</h3>
             <div className="text-xs">
               <p className="font-medium">{payment.client_name}</p>
               <p className="text-gray-600 font-mono">{payment.itinerary_code}</p>
@@ -176,7 +178,7 @@ export default function EditPaymentPage() {
             {/* Payment Type */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Type <span className="text-danger">*</span>
+                {t('Payment Type')} <span className="text-danger">*</span>
               </label>
               <select
                 name="payment_type"
@@ -185,17 +187,17 @@ export default function EditPaymentPage() {
                 required
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                <option value="deposit">Deposit</option>
-                <option value="installment">Installment</option>
-                <option value="final">Final Payment</option>
-                <option value="full">Full Payment</option>
+                <option value="deposit">{t('Deposit')}</option>
+                <option value="installment">{t('Installment')}</option>
+                <option value="final">{t('Final Payment')}</option>
+                <option value="full">{t('Full Payment')}</option>
               </select>
             </div>
 
             {/* Amount */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Amount (€) <span className="text-danger">*</span>
+                {t('Amount ({currency})', { currency: getCurrencySymbol(formData.currency) })} <span className="text-danger">*</span>
               </label>
               <input
                 type="number"
@@ -212,7 +214,7 @@ export default function EditPaymentPage() {
             {/* Currency */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Currency
+                {t('Currency')}
               </label>
               <select
                 name="currency"
@@ -228,7 +230,7 @@ export default function EditPaymentPage() {
             {/* Payment Method */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Method
+                {t('Payment Method')}
               </label>
               <select
                 name="payment_method"
@@ -236,10 +238,10 @@ export default function EditPaymentPage() {
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                <option value="bank_transfer">Bank Transfer</option>
+                <option value="bank_transfer">{t('Bank Transfer')}</option>
                 <option value="tab">Tab</option>
-                <option value="credit_card">Credit Card</option>
-                <option value="cash">Cash</option>
+                <option value="credit_card">{t('Credit Card')}</option>
+                <option value="cash">{t('Cash')}</option>
                 <option value="paypal">PayPal</option>
                 <option value="stripe">Stripe</option>
               </select>
@@ -248,7 +250,7 @@ export default function EditPaymentPage() {
             {/* Payment Status */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Status
+                {t('Payment Status')}
               </label>
               <select
                 name="payment_status"
@@ -256,17 +258,17 @@ export default function EditPaymentPage() {
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
-                <option value="completed">Completed</option>
-                <option value="pending">Pending</option>
-                <option value="failed">Failed</option>
-                <option value="refunded">Fully Refunded</option>
+                <option value="completed">{t('Completed', undefined, 'payment')}</option>
+                <option value="pending">{t('Pending')}</option>
+                <option value="failed">{t('Failed', undefined, 'payment')}</option>
+                <option value="refunded">{t('Fully Refunded')}</option>
               </select>
             </div>
 
             {/* Transaction Reference */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Transaction Reference
+                {t('Transaction Reference')}
               </label>
               <input
                 type="text"
@@ -274,14 +276,14 @@ export default function EditPaymentPage() {
                 value={formData.transaction_reference}
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="TXN-12345"
+                placeholder={t('e.g., TXN-12345')}
               />
             </div>
 
             {/* Payment Date */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Payment Date
+                {t('Payment Date')}
               </label>
               <input
                 type="date"
@@ -295,7 +297,7 @@ export default function EditPaymentPage() {
             {/* Due Date */}
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-2">
-                Due Date
+                {t('Due Date')}
               </label>
               <input
                 type="date"
@@ -310,7 +312,7 @@ export default function EditPaymentPage() {
           {/* Notes */}
           <div className="mt-4">
             <label className="block text-xs font-medium text-gray-700 mb-2">
-              Notes
+              {t('Notes')}
             </label>
             <textarea
               name="notes"
@@ -318,7 +320,7 @@ export default function EditPaymentPage() {
               onChange={handleChange}
               rows={3}
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              placeholder="Add any additional notes..."
+              placeholder={t('Add any additional notes...')}
             />
           </div>
 
@@ -328,7 +330,7 @@ export default function EditPaymentPage() {
               href={`/payments/${params.id}`}
               className="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
-              Cancel
+              {t('Cancel')}
             </Link>
             <button
               type="submit"
@@ -340,12 +342,12 @@ export default function EditPaymentPage() {
               {saving ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  Update Payment
+                  {t('Update Payment')}
                 </>
               )}
             </button>

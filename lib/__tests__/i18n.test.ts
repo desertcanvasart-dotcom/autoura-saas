@@ -139,10 +139,19 @@ const TRANSLATED = [
   'app/invoices/_views/ReceivablesView.tsx',
   'app/invoices/[id]/page.tsx',
   'app/reminders/page.tsx',
+  'app/payments/page.tsx',
+  'app/payments/_views/PaymentsView.tsx',
+  'app/payments/_views/ReceiptsView.tsx',
+  'app/payments/new/page.tsx',
+  'app/payments/record/page.tsx',
+  'app/payments/[id]/page.tsx',
+  'app/payments/[id]/edit/page.tsx',
+  'app/documents/receipt/[id]/page.tsx',
+  'app/documents/invoice/[id]/page.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...'])
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [
