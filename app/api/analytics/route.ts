@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { pageReader } from '@/lib/viewer-reads'
@@ -146,6 +147,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (e) {
     console.error('Analytics failed:', e instanceof Error ? e.message : e)
-    return NextResponse.json({ success: false, error: 'Could not load the figures' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not load the figures') }, { status: 500 })
   }
 }
