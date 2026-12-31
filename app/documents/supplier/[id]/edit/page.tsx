@@ -1,5 +1,8 @@
 'use client'
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { DOCUMENT_TITLES } from '@/components/documents/SupplierDocumentPreview'
 import { useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 
 import { useEffect, useState } from 'react'
@@ -34,6 +37,7 @@ interface SelectedAttraction {
 }
 
 export default function EditSupplierDocumentPage() {
+  const { t, language } = useI18n()
   const { fmtRate } = useRateRowFormat()
   const params = useParams()
   const router = useRouter()
@@ -72,10 +76,10 @@ export default function EditSupplierDocumentPage() {
         setDocument(result.data)
         setBaseTotal(Number(result.data.total_cost) || 0)
       } else {
-        setError('Document not found')
+        setError(msg('Document not found'))
       }
     } catch (err) {
-      setError('Error loading document')
+      setError(msg('Error loading document'))
     } finally {
       setLoading(false)
     }
@@ -116,10 +120,10 @@ export default function EditSupplierDocumentPage() {
       if (response.ok) {
         router.push(documentHref)
       } else {
-        setError('Failed to save')
+        setError(msg('Failed to save'))
       }
     } catch (err) {
-      setError('Error saving document')
+      setError(msg('Error saving document'))
     } finally {
       setSaving(false)
     }
@@ -198,13 +202,16 @@ export default function EditSupplierDocumentPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
-          <Link href={returnTo ?? '/documents/supplier'} className="text-primary-600">← Back</Link>
+          <p className="text-red-600 mb-4">{error && t(error)}</p>
+          <Link href={returnTo ?? '/documents/supplier'} className="text-primary-600">{t('← Back')}</Link>
         </div>
       </div>
     )
   }
 
+  const kind: string = language === 'en'
+    ? document.document_type?.replace('_', ' ').toUpperCase() || ''
+    : t(DOCUMENT_TITLES[document.document_type] ?? 'Document')
   const isEntranceFeeDocument = document.document_type === 'service_order' || document.document_type === 'activity_voucher'
 
   return (
@@ -218,8 +225,8 @@ export default function EditSupplierDocumentPage() {
                 <ArrowLeft className="w-5 h-5 text-gray-600" />
               </Link>
               <div>
-                <h1 className="text-2xl font-semibold text-gray-900">Edit {document.document_number}</h1>
-                <p className="text-xs text-gray-500">{document.document_type?.replace('_', ' ').toUpperCase()}</p>
+                <h1 className="text-2xl font-semibold text-gray-900">{t('Edit {name}', { name: document.document_number })}</h1>
+                <p className="text-xs text-gray-500">{kind}</p>
               </div>
             </div>
             <button
@@ -228,7 +235,7 @@ export default function EditSupplierDocumentPage() {
               className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saving ? t('Saving...') : t('Save Changes')}
             </button>
           </div>
         </div>
@@ -243,24 +250,24 @@ export default function EditSupplierDocumentPage() {
             {/* Status - IMPORTANT */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Document Status</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Document Status')}</label>
                 <select
                   value={document.status || 'draft'}
                   onChange={(e) => setDocument({ ...document, status: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                 >
-                  <option value="draft">Draft</option>
-                  <option value="sent">Sent</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
+                  <option value="draft">{t('Draft', undefined, 'document')}</option>
+                  <option value="sent">{t('Sent', undefined, 'document')}</option>
+                  <option value="confirmed">{t('Confirmed', undefined, 'document')}</option>
+                  <option value="completed">{t('Completed', undefined, 'document')}</option>
+                  <option value="cancelled">{t('Cancelled', undefined, 'document')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Document Type</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Document Type')}</label>
                 <input
                   type="text"
-                  value={document.document_type?.replace('_', ' ').toUpperCase() || ''}
+                  value={kind}
                   disabled
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500"
                 />
@@ -270,7 +277,7 @@ export default function EditSupplierDocumentPage() {
             {/* Supplier Info */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Supplier Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Supplier Name')}</label>
                 <input
                   type="text"
                   value={document.supplier_name || ''}
@@ -279,7 +286,7 @@ export default function EditSupplierDocumentPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Contact Email</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Contact Email')}</label>
                 <input
                   type="email"
                   value={document.supplier_contact_email || ''}
@@ -291,7 +298,7 @@ export default function EditSupplierDocumentPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Contact Phone</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Contact Phone')}</label>
                 <input
                   type="text"
                   value={document.supplier_contact_phone || ''}
@@ -300,7 +307,7 @@ export default function EditSupplierDocumentPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Address')}</label>
                 <input
                   type="text"
                   value={document.supplier_address || ''}
@@ -315,7 +322,7 @@ export default function EditSupplierDocumentPage() {
             {/* Guest Info */}
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Guest Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Guest Name')}</label>
                 <input
                   type="text"
                   value={document.client_name || ''}
@@ -324,7 +331,7 @@ export default function EditSupplierDocumentPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Adults</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Adults')}</label>
                 <input
                   type="number"
                   value={document.num_adults || 1}
@@ -334,7 +341,7 @@ export default function EditSupplierDocumentPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Children</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Children')}</label>
                 <input
                   type="number"
                   value={document.num_children || 0}
@@ -346,7 +353,7 @@ export default function EditSupplierDocumentPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nationality</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Nationality')}</label>
                 <input
                   type="text"
                   value={document.client_nationality || ''}
@@ -355,7 +362,7 @@ export default function EditSupplierDocumentPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('City')}</label>
                 <CitySelect
                   value={document.city || ''}
                   onChange={(city) => setDocument({ ...document, city })}
@@ -371,7 +378,7 @@ export default function EditSupplierDocumentPage() {
               {document.document_type === 'hotel_voucher' || document.document_type === 'cruise_voucher' ? (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Check-in</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Check-in')}</label>
                     <input
                       type="date"
                       value={document.check_in?.split('T')[0] || ''}
@@ -380,7 +387,7 @@ export default function EditSupplierDocumentPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Check-out</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Check-out')}</label>
                     <input
                       type="date"
                       value={document.check_out?.split('T')[0] || ''}
@@ -392,7 +399,7 @@ export default function EditSupplierDocumentPage() {
               ) : (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Service Date</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Service Date')}</label>
                     <input
                       type="date"
                       value={document.service_date?.split('T')[0] || ''}
@@ -401,7 +408,7 @@ export default function EditSupplierDocumentPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Pickup Time</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Pickup Time')}</label>
                     <input
                       type="time"
                       value={document.pickup_time || ''}
@@ -416,7 +423,7 @@ export default function EditSupplierDocumentPage() {
             {document.document_type === 'transport_voucher' && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pickup Location</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Pickup Location')}</label>
                   <input
                     type="text"
                     value={document.pickup_location || ''}
@@ -425,7 +432,7 @@ export default function EditSupplierDocumentPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Dropoff Location</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Dropoff Location')}</label>
                   <input
                     type="text"
                     value={document.dropoff_location || ''}
@@ -435,16 +442,16 @@ export default function EditSupplierDocumentPage() {
                 </div>
                 {/* Printed on the voucher's vehicle / driver block (migration 402). */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Vehicle Type')}</label>
                   <select
                     value={document.vehicle_type || ''}
                     onChange={(e) => setDocument({ ...document, vehicle_type: e.target.value || null })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                    title="Vehicle Type"
+                    title={t('Vehicle Type')}
                   >
-                    <option value="">Select vehicle…</option>
+                    <option value="">{t('Select vehicle…')}</option>
                     {Object.entries(VOUCHER_VEHICLE_TYPES).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
+                      <option key={value} value={value}>{t(label)}</option>
                     ))}
                     {/* A class from the trip that is not on the list stays selectable. */}
                     {document.vehicle_type && !VOUCHER_VEHICLE_TYPES[document.vehicle_type] && (
@@ -453,12 +460,12 @@ export default function EditSupplierDocumentPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Driver Name</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Driver Name')}</label>
                   <input
                     type="text"
                     value={document.driver_name || ''}
                     onChange={(e) => setDocument({ ...document, driver_name: e.target.value })}
-                    placeholder="To be assigned"
+                    placeholder={t('To be assigned')}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   />
                 </div>
@@ -469,25 +476,25 @@ export default function EditSupplierDocumentPage() {
 
             {/* Special Requests */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Special Requests</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('Special Requests')}</label>
               <textarea
                 value={document.special_requests || ''}
                 onChange={(e) => setDocument({ ...document, special_requests: e.target.value })}
                 rows={3}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                placeholder="Any special requests for the supplier..."
+                placeholder={t('Any special requests for the supplier...')}
               />
             </div>
 
             {/* Internal Notes */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Internal Notes</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('Internal Notes')}</label>
               <textarea
                 value={document.internal_notes || ''}
                 onChange={(e) => setDocument({ ...document, internal_notes: e.target.value })}
                 rows={2}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                placeholder="Notes for internal use only..."
+                placeholder={t('Notes for internal use only...')}
               />
             </div>
 
@@ -496,20 +503,17 @@ export default function EditSupplierDocumentPage() {
             {/* Payment */}
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Currency</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Currency')}</label>
                 <select
                   value={document.currency || 'EUR'}
                   onChange={(e) => setDocument({ ...document, currency: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
-                  <option value="EUR">EUR</option>
-                  <option value="USD">USD</option>
-                  <option value="EGP">EGP</option>
-                  <option value="GBP">GBP</option>
+                  {['EUR', 'USD', 'EGP', 'GBP'].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Total Cost</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Total Cost')}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -520,16 +524,16 @@ export default function EditSupplierDocumentPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Terms</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Payment Terms')}</label>
                 <select
                   value={document.payment_terms || 'commission'}
                   onChange={(e) => setDocument({ ...document, payment_terms: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
-                  <option value="commission">Commission</option>
-                  <option value="prepaid">Prepaid</option>
-                  <option value="pay_direct">Pay Direct</option>
-                  <option value="invoice">Invoice</option>
+                  <option value="commission">{t('Commission')}</option>
+                  <option value="prepaid">{t('Prepaid')}</option>
+                  <option value="pay_direct">{t('Pay Direct')}</option>
+                  <option value="invoice">{t('Invoice')}</option>
                 </select>
               </div>
             </div>
@@ -541,14 +545,14 @@ export default function EditSupplierDocumentPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <Ticket className="w-5 h-5 text-primary-600" />
-                  <h2 className="text-lg font-semibold text-gray-900">Entrance Fees</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">{t('Entrance Fees')}</h2>
                 </div>
                 <button
                   onClick={() => setShowAttractionPicker(true)}
                   className="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  Add Attraction
+                  {t('Add Attraction')}
                 </button>
               </div>
 
@@ -558,11 +562,11 @@ export default function EditSupplierDocumentPage() {
                   <table className="w-full">
                     <thead className="bg-gray-50 border-b border-gray-200">
                       <tr>
-                        <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Attraction</th>
-                        <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                        <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Rate (EUR)</th>
-                        <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Qty</th>
-                        <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Total</th>
+                        <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Attraction')}</th>
+                        <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                        <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Rate (EUR)')}</th>
+                        <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Qty')}</th>
+                        <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Total')}</th>
                         <th className="px-4 py-2 w-10"></th>
                       </tr>
                     </thead>
@@ -611,7 +615,7 @@ export default function EditSupplierDocumentPage() {
                         <td colSpan={4} className="px-4 py-3 text-right">
                           <span className="text-sm font-semibold text-gray-700 flex items-center justify-end gap-2">
                             <Calculator className="w-4 h-4" />
-                            Total Entrance Fees:
+                            {t('Total Entrance Fees:')}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -622,7 +626,7 @@ export default function EditSupplierDocumentPage() {
                               // must never be summed under one symbol (A-item 3).
                               const currencies = new Set(selectedAttractions.map(a => a.rate_currency || ''))
                               return currencies.size > 1
-                                ? '\u2014 (mixed currencies)'
+                                ? `\u2014 ${t('(mixed currencies)')}`
                                 : fmtRate(calculateAttractionsTotal(), selectedAttractions[0], 2)
                             })()}
                           </span>
@@ -635,8 +639,8 @@ export default function EditSupplierDocumentPage() {
               ) : (
                 <div className="text-center py-8 border border-dashed border-gray-300 rounded-lg">
                   <Ticket className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm text-gray-500">No attractions selected</p>
-                  <p className="text-xs text-gray-400 mt-1">Click "Add Attraction" to select entrance fees</p>
+                  <p className="text-sm text-gray-500">{t('No attractions selected')}</p>
+                  <p className="text-xs text-gray-400 mt-1">{t('Click "Add Attraction" to select entrance fees')}</p>
                 </div>
               )}
 
@@ -646,7 +650,7 @@ export default function EditSupplierDocumentPage() {
                   <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[80vh] overflow-hidden">
                     <div className="p-4 border-b border-gray-200">
                       <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-lg font-semibold text-gray-900">Select Attractions</h3>
+                        <h3 className="text-lg font-semibold text-gray-900">{t('Select Attractions')}</h3>
                         <button
                           onClick={() => {
                             setShowAttractionPicker(false)
@@ -662,7 +666,7 @@ export default function EditSupplierDocumentPage() {
                       <div className="flex gap-2">
                         <input
                           type="text"
-                          placeholder="Search attractions..."
+                          placeholder={t('Search attractions...')}
                           value={attractionSearch}
                           onChange={(e) => setAttractionSearch(e.target.value)}
                           className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -673,7 +677,7 @@ export default function EditSupplierDocumentPage() {
                           onChange={(e) => setSelectedCity(e.target.value)}
                           className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
                         >
-                          <option value="">All Cities</option>
+                          <option value="">{t('All Cities')}</option>
                           {cities.map(city => (
                             <option key={city} value={city}>{city}</option>
                           ))}
@@ -688,7 +692,7 @@ export default function EditSupplierDocumentPage() {
                         </div>
                       ) : filteredAttractions.length === 0 ? (
                         <div className="p-8 text-center text-gray-500">
-                          <p className="text-sm">No attractions found</p>
+                          <p className="text-sm">{t('No attractions found')}</p>
                         </div>
                       ) : (
                         <div className="divide-y divide-gray-100">
@@ -705,7 +709,7 @@ export default function EditSupplierDocumentPage() {
                                   {fee.city}
                                   {fee.is_addon && (
                                     <span className="ml-2 px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-xs">
-                                      Add-on
+                                      {t('Add-on')}
                                     </span>
                                   )}
                                 </p>
@@ -713,7 +717,7 @@ export default function EditSupplierDocumentPage() {
                               <div className="text-right">
                                 <p className="text-sm font-semibold text-primary-600">{fmtRate(fee.eur_rate, fee, 2)}</p>
                                 {fee.non_eur_rate > 0 && fee.non_eur_rate !== fee.eur_rate && (
-                                  <p className="text-xs text-gray-400">Non-EU: {fmtRate(fee.non_eur_rate, fee, 2)}</p>
+                                  <p className="text-xs text-gray-400">{t('Non-EU:')} {fmtRate(fee.non_eur_rate, fee, 2)}</p>
                                 )}
                               </div>
                             </button>
@@ -724,7 +728,7 @@ export default function EditSupplierDocumentPage() {
                     
                     <div className="p-4 border-t border-gray-200 bg-gray-50">
                       <p className="text-xs text-gray-500 text-center">
-                        {entranceFees.length} attractions available • {selectedAttractions.length} selected
+                        {t('{count} attractions available • {selected} selected', { count: entranceFees.length, selected: selectedAttractions.length })}
                       </p>
                     </div>
                   </div>

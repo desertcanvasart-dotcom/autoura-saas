@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { attachmentNameParams, encodeEmailHeader } from '@/lib/email/mime-header'
 import { NextResponse } from 'next/server'
@@ -21,7 +22,7 @@ async function handle(request: Request, preview: boolean) {
     const authResult = await requireAuth()
     if (authResult.error !== null) return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     // The recipient, number and names come from the voucher row, not the
@@ -29,7 +30,7 @@ async function handle(request: Request, preview: boolean) {
     // PDF it rendered from that row.
     const { documentId, documentType: documentTitle, pdfBase64 } = body
 
-    if (!pdfBase64 && !preview) return NextResponse.json({ success: false, error: 'PDF attachment is required' }, { status: 400 })
+    if (!pdfBase64 && !preview) return NextResponse.json({ success: false, error: msg('PDF attachment is required') }, { status: 400 })
 
     // Only a voucher of the caller's own tenant (RLS on supplier_documents).
     const { data: ownDocument } = documentId
@@ -39,10 +40,10 @@ async function handle(request: Request, preview: boolean) {
           .eq('id', documentId)
           .maybeSingle()
       : { data: null }
-    if (!ownDocument) return NextResponse.json({ success: false, error: 'Document not found' }, { status: 404 })
+    if (!ownDocument) return NextResponse.json({ success: false, error: msg('Document not found') }, { status: 404 })
 
     const supplierEmail = ownDocument.supplier_contact_email
-    if (!supplierEmail) return NextResponse.json({ success: false, error: 'Supplier email is required' }, { status: 400 })
+    if (!supplierEmail) return NextResponse.json({ success: false, error: msg('Supplier email is required') }, { status: 400 })
     const supplierName = ownDocument.supplier_name
     const documentNumber = ownDocument.document_number
     const clientName = ownDocument.client_name
@@ -102,7 +103,7 @@ async function handle(request: Request, preview: boolean) {
       .maybeSingle()
 
     if (!tokenRecord || !tokenRecord.refresh_token) {
-      return NextResponse.json({ success: false, error: 'Gmail not connected. Connect in Settings > Email.' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Gmail not connected. Connect in Settings > Email.') }, { status: 401 })
     }
 
     const filename = `${(documentNumber || 'doc').replace(/\s+/g, '_')}_${(supplierName || 'supplier').replace(/\s+/g, '_')}.pdf`
@@ -136,7 +137,7 @@ async function handle(request: Request, preview: boolean) {
     })
   } catch (error: any) {
     console.error('Error sending supplier document email:', error)
-    return NextResponse.json({ success: false, error: error.message || 'Failed to send email' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error.message || msg('Failed to send email') }, { status: 500 })
   }
 }
 

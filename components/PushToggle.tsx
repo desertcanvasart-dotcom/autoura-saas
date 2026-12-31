@@ -1,5 +1,6 @@
 'use client'
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, BellRing } from 'lucide-react'
 
@@ -34,6 +35,7 @@ function iosNeedsHomeScreen(): boolean {
 }
 
 export default function PushToggle({ variant = 'dark' }: { variant?: 'dark' | 'light' }) {
+  const { t } = useI18n()
   const [needsHomeScreen, setNeedsHomeScreen] = useState(false)
   const [state, setState] = useState<State>('unsupported')
   const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
@@ -95,7 +97,7 @@ export default function PushToggle({ variant = 'dark' }: { variant?: 'dark' | 'l
     if (needsHomeScreen) {
       return (
         <p className="text-xs leading-snug text-gray-500">
-          <span className="font-medium text-gray-700">Alerts on this iPhone:</span> tap Share → <span className="font-medium">Add to Home Screen</span>, open Autoura from there, then turn alerts on here.
+          <span className="font-medium text-gray-700">{t('Alerts on this iPhone:')}</span> {t('tap Share →')} <span className="font-medium">{t('Add to Home Screen')}</span>{t(', open Autoura from there, then turn alerts on here.')}
         </p>
       )
     }
@@ -104,7 +106,7 @@ export default function PushToggle({ variant = 'dark' }: { variant?: 'dark' | 'l
       return (
         <p className="flex items-start gap-1.5 text-xs leading-snug text-gray-500">
           <BellOff className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
-          Alerts are blocked for this site in your browser settings. Allow notifications for Autoura there, then reload.
+          {t('Alerts are blocked for this site in your browser settings. Allow notifications for Autoura there, then reload.')}
         </p>
       )
     }
@@ -116,11 +118,11 @@ export default function PushToggle({ variant = 'dark' }: { variant?: 'dark' | 'l
           on ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-primary-600 text-white hover:bg-primary-700'
         }`}
         title={on
-          ? 'New email, WhatsApp messages and concierge leads alert this device, even with Autoura closed. Click to turn off.'
-          : 'Get an alert on this device for new email, WhatsApp messages and concierge leads, even with Autoura closed.'}
+          ? t('New email, WhatsApp messages and concierge leads alert this device, even with Autoura closed. Click to turn off.')
+          : t('Get an alert on this device for new email, WhatsApp messages and concierge leads, even with Autoura closed.')}
       >
         {on ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-        {on ? 'Alerts on for this device' : 'Turn on alerts for this device'}
+        {on ? t('Alerts on for this device') : t('Turn on alerts for this device')}
       </button>
     )
   }
@@ -128,8 +130,8 @@ export default function PushToggle({ variant = 'dark' }: { variant?: 'dark' | 'l
   if (state === 'unsupported') return null
   if (state === 'denied') {
     return (
-      <span className="flex items-center gap-1 text-xs text-gray-500" title="Notifications are blocked in your browser settings">
-        <BellOff className="w-3.5 h-3.5" /> blocked
+      <span className="flex items-center gap-1 text-xs text-gray-500" title={t('Notifications are blocked in your browser settings')}>
+        <BellOff className="w-3.5 h-3.5" /> {t('blocked')}
       </span>
     )
   }
@@ -140,10 +142,10 @@ export default function PushToggle({ variant = 'dark' }: { variant?: 'dark' | 'l
       className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 ${
         on ? 'bg-green-500/20 text-green-300' : 'bg-white/10 text-gray-300 hover:bg-white/20'
       }`}
-      title={on ? 'Alerts are on for this device — tap to turn off' : 'Get a notification on this device for checkpoints, new email, WhatsApp messages and leads'}
+      title={on ? t('Alerts are on for this device — tap to turn off') : t('Get a notification on this device for checkpoints, new email, WhatsApp messages and leads')}
     >
       {on ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-      {on ? 'Alerts on' : 'Alerts'}
+      {on ? t('Alerts on') : t('Alerts')}
     </button>
   )
 }

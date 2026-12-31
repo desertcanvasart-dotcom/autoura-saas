@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { orIlikeContains } from '@/lib/postgrest-search'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { insertNumbered } from '@/lib/documents/numberer'
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
   const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -144,11 +145,11 @@ export async function POST(request: NextRequest) {
     // its own; a foreign id was stored anyway when the lookup came back empty).
     if (body.supplier_id) {
       const { data: own } = await supabase.from('suppliers').select('id').eq('id', String(body.supplier_id)).maybeSingle()
-      if (!own) return NextResponse.json({ success: false, error: 'Supplier not found' }, { status: 404 })
+      if (!own) return NextResponse.json({ success: false, error: msg('Supplier not found') }, { status: 404 })
     }
     if (body.itinerary_id) {
       const { data: own } = await supabase.from('itineraries').select('id').eq('id', String(body.itinerary_id)).maybeSingle()
-      if (!own) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      if (!own) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
 
     // If supplier_id provided, fetch supplier details
@@ -203,6 +204,6 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Error in POST supplier-documents:', error)
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    return NextResponse.json({ error: msg('Invalid request') }, { status: 400 })
   }
 }

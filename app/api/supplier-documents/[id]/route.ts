@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { requireAuth } from '@/lib/supabase-server'
 import { editableSupplierDocumentFields } from '@/lib/documents/supplier-document-fields'
 import { NextRequest, NextResponse } from 'next/server'
@@ -19,7 +20,7 @@ export async function GET(
   const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -37,13 +38,13 @@ export async function GET(
 
     if (error) {
       console.error('Error fetching document:', error)
-      return NextResponse.json({ success: false, error: 'Document not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Document not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error:', error)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Server error') }, { status: 500 })
   }
 }
 
@@ -63,7 +64,7 @@ export async function PUT(
   const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -109,7 +110,7 @@ export async function PUT(
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in PUT:', error)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Server error') }, { status: 500 })
   }
 }
 
@@ -129,7 +130,7 @@ export async function DELETE(
   const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -151,6 +152,6 @@ export async function DELETE(
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error:', error)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Server error') }, { status: 500 })
   }
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 // ============================================
 // Supplier documents from an itinerary — one per kind of service, per place
 // ============================================
@@ -84,14 +85,14 @@ export const SERVICE_TO_DOC_TYPE: Record<string, ServiceMapping> = {
 
 /** Why a line goes on no document, for the documents page. */
 export const NO_DOCUMENT_REASON: Record<string, string> = {
-  tips: 'Tips are paid on the day',
-  tip: 'Tips are paid on the day',
-  tipping: 'Tips are paid on the day',
-  water: 'Water and supplies are bought by the team',
-  supplies: 'Water and supplies are bought by the team',
-  flight: 'Flights are ticketed by the airline',
-  flights: 'Flights are ticketed by the airline',
-  service_fee: 'An agency fee, not a supplier service',
+  tips: msg('Tips are paid on the day'),
+  tip: msg('Tips are paid on the day'),
+  tipping: msg('Tips are paid on the day'),
+  water: msg('Water and supplies are bought by the team'),
+  supplies: msg('Water and supplies are bought by the team'),
+  flight: msg('Flights are ticketed by the airline'),
+  flights: msg('Flights are ticketed by the airline'),
+  service_fee: msg('An agency fee, not a supplier service'),
 }
 
 const GRID_SLOT = /^\[pricing-grid:([a-z_]+)\]/
@@ -133,7 +134,7 @@ export function noDocumentReason(service: { service_type?: string | null; descri
   if (docMappingFor(service).docType) return null
   const slot = gridSlot(service)
   const type = String(service.service_type ?? '').trim().toLowerCase()
-  return (slot && NO_DOCUMENT_REASON[slot]) || NO_DOCUMENT_REASON[type] || 'Not a supplier service'
+  return (slot && NO_DOCUMENT_REASON[slot]) || NO_DOCUMENT_REASON[type] || msg('Not a supplier service')
 }
 
 const clean = (s: unknown): string => String(s ?? '').trim()
