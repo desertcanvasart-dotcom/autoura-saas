@@ -8,6 +8,7 @@
 //
 // The traveller is addressed as "usted" in Spanish (owner, 2026-12-30).
 
+import { currencySymbol } from '@/lib/currency-totals'
 import { formatDateOnly } from '@/lib/date-utils'
 import type { CustomerLanguage } from './languages'
 import { LOCALES } from './locales'
@@ -132,6 +133,10 @@ const SENTENCES: Array<[RegExp, Said]> = [
   // ("1,000.00", which reads as one in Spain) and the deposit. The cost
   // breakdown above the table states both, written the reader's way.
   [/^Final Balance - ([\s\S]*) \(Total: .* minus (\d+(?:\.\d+)?)% deposit\)$/, (m, k, again) => fill(phrase(k, 'finalBalance'), { rest: again(m[1]) })],
+  // What the invoice form fills in when a trip is picked.
+  [/^Final Balance - ([\s\S]*)$/, (m, k, again) => fill(phrase(k, 'finalBalance'), { rest: again(m[1]) })],
+  [/^Tour Package - ([\s\S]*)$/, (m, k) => `${phrase(k, 'tourPackage')} - ${m[1]}`],
+  [/^Related Deposit Invoice: (\S+)$/, (m, k) => fill(phrase(k, 'relatedDeposit'), { number: m[1] })],
   [/^Tour Package$/, (m, k) => phrase(k, 'tourPackage')],
   [/^Payment for (\S+)$/, (m, k) => fill(phrase(k, 'paymentFor'), { code: m[1] })],
   [/^([\s\S]*) \(upgrade\)$/, (m, k) => fill(phrase(k, 'upgrade'), { rest: m[1] })],
@@ -154,4 +159,55 @@ export function storedSentence(text: string, language: CustomerLanguage): string
     if (m) return say(m, pack, inner => storedSentence(inner, language))
   }
   return text
+}
+
+// ── The reminder the Unpaid list opens in the office's own mail program ──
+
+export interface ReminderFacts {
+  number: string
+  name: string
+  currency: string
+  total: number
+  paid: number
+  balance: number
+  /** YYYY-MM-DD */
+  dueDate: string | null
+  daysOverdue: number
+  company: string
+}
+
+/** Its subject and plain text, in the client's language. */
+export function paymentReminderMail(facts: ReminderFacts, language: CustomerLanguage): { subject: string; body: string } {
+  const pack = packFor(language)
+  if (!pack) {
+    const money = (n: number) => `${currencySymbol(facts.currency)}${n.toFixed(2)}`
+    const due = facts.dueDate ? new Date(`${facts.dueDate}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'none'
+    return {
+      subject: `Payment Reminder: ${facts.number}`,
+      body: `Dear ${facts.name},\n\n` +
+        `This is a friendly reminder that invoice ${facts.number} ` +
+        `for ${money(facts.balance)} is ${facts.daysOverdue > 0 ? `${facts.daysOverdue} days overdue` : 'due soon'}.\n\n` +
+        `Original amount: ${money(facts.total)}\n` +
+        `Amount paid: ${money(facts.paid)}\n` +
+        `Balance due: ${money(facts.balance)}\n` +
+        `Due date: ${due}\n\n` +
+        `Please arrange payment at your earliest convenience.\n\n` +
+        `Best regards,\n${facts.company}`,
+    }
+  }
+  const money = moneyIn(language)
+  const late = (pack.sentences as unknown as { reminderLate: { one: string; other: string } }).reminderLate
+  return {
+    subject: fill(phrase(pack, 'reminderSubject'), { number: facts.number }),
+    body: fill(phrase(pack, 'reminderBody'), {
+      name: facts.name,
+      number: facts.number,
+      state: facts.daysOverdue > 0 ? fill(plural(late, facts.daysOverdue), { n: facts.daysOverdue }) : phrase(pack, 'reminderSoon'),
+      total: money(facts.total, facts.currency),
+      paid: money(facts.paid, facts.currency),
+      balance: money(facts.balance, facts.currency),
+      due: facts.dueDate ? formatDateOnly(facts.dueDate, LOCALES[language], { day: 'numeric', month: 'long', year: 'numeric' }) : phrase(pack, 'reminderNoDate'),
+      company: facts.company,
+    }),
+  }
 }

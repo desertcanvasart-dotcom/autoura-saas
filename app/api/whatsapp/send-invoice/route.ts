@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { serverPdfFontFor } from '@/lib/pdf/jspdf-font-server'
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     if (!invoiceId) {
       return NextResponse.json(
-        { success: false, error: 'Invoice ID is required' },
+        { success: false, error: msg('Invoice ID is required') },
         { status: 400 }
       )
     }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
     const priceCheck = checkAmountDeliverable(invoice.total_amount, { currency: invoice.currency })
     if (!priceCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Invoice total is not deliverable', violations: priceCheck.violations },
+        { success: false, error: msg('Invoice total is not deliverable'), violations: priceCheck.violations },
         { status: 422 }
       )
     }
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
 
     if (!clientPhone) {
       return NextResponse.json(
-        { success: false, error: 'Client phone number not found. Please add phone to client profile.' },
+        { success: false, error: msg('Client phone number not found. Please add phone to client profile.') },
         { status: 400 }
       )
     }

@@ -113,7 +113,16 @@
     "ruleDeposit": {
       "one": "Depósito del {p} % en un plazo de {n} día; el saldo, antes de la salida",
       "other": "Depósito del {p} % en un plazo de {n} días; el saldo, antes de la salida"
-    }
+    },
+    "relatedDeposit": "Factura de depósito relacionada: {number}",
+    "reminderSubject": "Recordatorio de pago: {number}",
+    "reminderBody": "Estimado/a {name}:\n\nLe recordamos que la factura {number}, con {balance} pendientes, {state}.\n\nImporte original: {total}\nImporte pagado: {paid}\nSaldo pendiente: {balance}\nVencimiento: {due}\n\nLe rogamos que realice el pago en cuanto le sea posible.\n\nUn cordial saludo,\n{company}",
+    "reminderLate": {
+      "one": "venció hace {n} día",
+      "other": "venció hace {n} días"
+    },
+    "reminderSoon": "vence próximamente",
+    "reminderNoDate": "sin fecha"
   },
   "contract": {
     "title": "Contrato de viaje",

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { ES_REMINDER, type ReminderKind } from '@/lib/customer-language/booking-message-words'
 import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
@@ -241,7 +242,7 @@ export async function GET(request: NextRequest) {
     if (authResult.error !== null || !authResult.supabase) {
       return NextResponse.json({
         success: false,
-        error: authResult.error || 'Not authenticated'
+        error: authResult.error || msg('Not authenticated')
       }, { status: authResult.status || 401 })
     }
     const { supabase, tenant_id } = authResult
@@ -337,7 +338,7 @@ async function handle(request: NextRequest, preview: boolean) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }

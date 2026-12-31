@@ -134,6 +134,11 @@ const TRANSLATED = [
   'app/components/TripTimeline.tsx',
   'app/components/TravellerChat.tsx',
   'app/components/whatsapp/whatsapp-button.tsx',
+  'app/invoices/page.tsx',
+  'app/invoices/invoices-content.tsx',
+  'app/invoices/_views/ReceivablesView.tsx',
+  'app/invoices/[id]/page.tsx',
+  'app/reminders/page.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
