@@ -213,6 +213,7 @@ export default function SuppliersContent() {
   // English repeats the field's name inside its box; elsewhere that reads badly
   // ("Select also works in"), and the label above already says it.
   const chooseHint = (field: string) => (language === 'en' ? `Select ${field.toLowerCase()}...` : t('Select…'))
+  const chooseOne = (field: string) => (language === 'en' ? `Select ${field}` : t('Select…'))
   const typeHint = (field: string) => (language === 'en' ? `Enter ${field.toLowerCase()}` : '')
   const percent = (rate: number) => (language === 'en' ? `${rate}%` : t('{percent}%', { percent: rate.toLocaleString(i18n.locale) }))
   const refusal = (error: string) => supplierRefusal(i18n, error)
@@ -830,7 +831,7 @@ export default function SuppliersContent() {
           onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
           className="w-full h-10 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none bg-white"
         >
-          <option value="">{language === 'en' ? `Select ${field.name}` : t('Select…')}</option>
+          <option value="">{chooseOne(field.name)}</option>
           {field.options.map((opt: string) => (
             <option key={opt} value={opt}>{field.optionLabels?.[opt] ?? opt}</option>
           ))}

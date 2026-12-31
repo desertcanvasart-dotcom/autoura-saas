@@ -18,7 +18,7 @@ const HEADER = SOURCE.slice(SOURCE.indexOf('Manage supplier relationships'), SOU
 describe('the suppliers toolbar', () => {
   it('carries one menu instead of five lookalike buttons', () => {
     expect(HEADER).toContain('<ToolbarMenu')
-    expect(HEADER).toContain('label="Import / Export"')
+    expect(HEADER).toContain("label={t('Import / Export')}")
     for (const label of ['Sample CSV', 'Properties CSV', 'Import Properties']) {
       expect(HEADER, label).not.toMatch(new RegExp(`>\\s*${label}\\s*<`))
     }
