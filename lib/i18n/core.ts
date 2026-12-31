@@ -26,7 +26,7 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
 export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en']
 
 /** The lists a language is made of. */
-export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings'] as const
+export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries'] as const
 
 export type PluralEntry = { one: string; other: string; many?: string }
 export type Dictionary = Record<string, string | PluralEntry>
@@ -80,10 +80,19 @@ export function translatePlural(
  */
 export const msg = (english: string) => english
 
+/** A phrase with its values, sent beside its English for the screen to say in the reader's words. */
+export interface Phrase { text: string; vars?: Vars }
+
 /** How a lib/ function that also runs on the server is told the screen's words. */
 export interface Words {
   t: (english: string, vars?: Vars, context?: string) => string
   tn: (count: number, forms: { one: string; other: string }, vars?: Vars) => string
+}
+/** Words that can also write an amount the reader's way. */
+export interface TripWords extends Words {
+  money?: (value: number, currency: string) => string
+  /** A stored date as the screen writes it. */
+  day?: (date: string) => string
 }
 export const ENGLISH: Words = {
   t: (text, vars, context) => translate({}, text, vars, context),

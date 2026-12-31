@@ -1,7 +1,9 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState } from 'react'
 import { Send, MessageCircle, Check, AlertCircle } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface WhatsAppButtonProps {
   itineraryId?: string
@@ -34,6 +36,7 @@ export default function WhatsAppButton({
   className = '',
   variant = 'solid'
 }: WhatsAppButtonProps) {
+  const { t } = useI18n()
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,7 +77,7 @@ export default function WhatsAppButton({
       const data = await response.json()
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to send message')
+        throw new Error(data.error || msg('Failed to send message'))
       }
 
 
@@ -96,39 +99,39 @@ export default function WhatsAppButton({
 
   const getButtonText = () => {
     if (loading) {
-      if (type === 'quote') return 'Sending Quote...'
-      if (type === 'guide') return 'Notifying Guide...'
-      if (type === 'contract') return 'Sending Contract...'
-      if (status === 'confirmed') return 'Sending Confirmation...'
-      if (status === 'pending_payment') return 'Sending Reminder...'
-      if (status === 'paid') return 'Sending Confirmation...'
-      return 'Sending...'
+      if (type === 'quote') return t('Sending Quote...')
+      if (type === 'guide') return t('Notifying Guide...')
+      if (type === 'contract') return t('Sending Contract...')
+      if (status === 'confirmed') return t('Sending Confirmation...')
+      if (status === 'pending_payment') return t('Sending Reminder...')
+      if (status === 'paid') return t('Sending Confirmation...')
+      return t('Sending...')
     }
 
-    if (sent) return 'Sent!'
+    if (sent) return t('Sent!')
 
-    if (type === 'quote') return 'Send Quote via WhatsApp'
-    if (type === 'guide') return 'Notify Guide via WhatsApp'
-    if (type === 'contract') return 'Send Contract via WhatsApp'
+    if (type === 'quote') return t('Send Quote via WhatsApp')
+    if (type === 'guide') return t('Notify Guide via WhatsApp')
+    if (type === 'contract') return t('Send Contract via WhatsApp')
 
     if (type === 'status') {
       switch (status) {
         case 'confirmed':
-          return 'Send Confirmation'
+          return t('Send Confirmation')
         case 'pending_payment':
-          return 'Payment Reminder'
+          return t('Payment Reminder')
         case 'paid':
-          return 'Payment Received'
+          return t('Payment Received')
         case 'cancelled':
-          return 'Send Cancellation'
+          return t('Send Cancellation')
         case 'completed':
-          return 'Send Thank You'
+          return t('Send Thank You')
         default:
-          return 'Send Update via WhatsApp'
+          return t('Send Update via WhatsApp')
       }
     }
 
-    return 'Send via WhatsApp'
+    return t('Send via WhatsApp')
   }
 
   const getIcon = () => {
@@ -157,7 +160,7 @@ export default function WhatsAppButton({
           {getIcon()}
           {getButtonText()}
         </button>
-        {error && <span className="text-xs text-red-600">{error}</span>}
+        {error && <span className="text-xs text-red-600">{t(error)}</span>}
       </span>
     )
   }
@@ -184,7 +187,7 @@ export default function WhatsAppButton({
       {error && (
         <div className="flex items-center gap-2 text-red-600 text-sm">
           <AlertCircle className="w-4 h-4" />
-          <span>{error}</span>
+          <span>{t(error)}</span>
         </div>
       )}
     </div>

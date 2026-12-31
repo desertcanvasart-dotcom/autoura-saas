@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { sealToken } from '@/lib/token-crypto'
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       : sessionTenant
 
     if (!userId || !to || !subject || !body) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+      return NextResponse.json({ error: msg('Missing required fields') }, { status: 400 })
     }
 
     // To, Cc and Bcc: real addresses only, reported back when not.
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Not an email address: ${invalid.slice(0, 5).join(', ')}` }, { status: 400 })
     }
     if (toList.valid.length === 0) {
-      return NextResponse.json({ error: 'Add at least one recipient' }, { status: 400 })
+      return NextResponse.json({ error: msg('Add at least one recipient') }, { status: 400 })
     }
     if (toList.valid.length + ccList.valid.length + bccList.valid.length > MAX_RECIPIENTS) {
       return NextResponse.json({ error: `At most ${MAX_RECIPIENTS} recipients per email` }, { status: 400 })
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
     // Which company's mailbox: a session's current company, or the one a
     // trusted server caller names (migration 415).
     if (!mailboxTenant) {
-      return NextResponse.json({ error: 'Missing company' }, { status: 400 })
+      return NextResponse.json({ error: msg('Missing company') }, { status: 400 })
     }
 
     // Plain-text version for body_text column + RAG indexing. Client may send
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest) {
     // Verify authenticated user matches requested userId (session path only —
     // trusted server calls are authenticated via the x-cron-secret header)
     if (user && user.id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 })
+      return NextResponse.json({ error: msg('Unauthorized access to this user data') }, { status: 403 })
     }
 
     // The Gmail thread this reply goes into. The unified inbox has no Gmail
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (tokenError || !tokenData) {
-      return NextResponse.json({ error: 'Gmail not connected' }, { status: 401 })
+      return NextResponse.json({ error: msg('Gmail not connected') }, { status: 401 })
     }
 
     let { access_token, refresh_token, token_expiry } = tokenData
@@ -196,7 +197,7 @@ export async function POST(request: NextRequest) {
             alreadySent: claim.status === 'sent',
             messageId: claim.gmailMessageId,
             threadId: claim.gmailThreadId,
-            error: claim.status === 'sent' ? undefined : 'This reply is already being sent.',
+            error: claim.status === 'sent' ? undefined : msg('This reply is already being sent.'),
           },
           { status: claim.status === 'sent' ? 200 : 409 }
         )

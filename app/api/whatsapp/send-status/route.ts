@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSenderTenant } from '@/lib/sender-tenant'
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -134,14 +135,14 @@ export async function POST(request: NextRequest) {
     if (dbError || !itinerary) {
       console.error('❌ Database error:', dbError)
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
 
     if (!itinerary.client_phone) {
       return NextResponse.json(
-        { success: false, error: 'Client phone number not found in itinerary' },
+        { success: false, error: msg('Client phone number not found in itinerary') },
         { status: 400 }
       )
     }

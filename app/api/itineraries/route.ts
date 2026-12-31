@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { NextRequest, NextResponse } from 'next/server'
 import { defaultCostMode } from '@/lib/itineraries/default-cost-mode'
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }

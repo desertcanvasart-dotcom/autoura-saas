@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { expiredGate } from '@/lib/pricing/expired-check'
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .maybeSingle()
 
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
-  if (!itinerary) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!itinerary) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
   // The client already has a trip page for this itinerary (its quote was
   // sent through the quote's own gate): give that, and make no share link.
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const priceCheck = checkAmountDeliverable(clientTotal, { currency: itinerary.currency })
   if (!priceCheck.ok) {
     return NextResponse.json(
-      { success: false, error: 'Itinerary price is not deliverable', violations: priceCheck.violations },
+      { success: false, error: msg('Itinerary price is not deliverable'), violations: priceCheck.violations },
       { status: 422 }
     )
   }
@@ -144,7 +145,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // page, which has no Accept. Accepting rings the team's bell.
   const quoteUrl = await quotePageForItinerary(tenant_id!, id, user!.id, request)
   if (quoteUrl === 'error') {
-    return NextResponse.json({ success: false, error: 'The quote page link could not be made' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The quote page link could not be made') }, { status: 500 })
   }
   if (quoteUrl) {
     await markItinerarySent(supabase!, tenant_id!, id)

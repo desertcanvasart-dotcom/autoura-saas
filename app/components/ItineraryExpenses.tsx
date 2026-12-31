@@ -1,5 +1,6 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Receipt,
@@ -28,9 +29,9 @@ import {
   Package,
   type LucideIcon
 } from 'lucide-react'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import Link from 'next/link'
-import { getCurrencySymbol } from '@/lib/currency'
 
 interface Expense {
   id: string
@@ -63,31 +64,31 @@ interface ItineraryExpensesProps {
 }
 
 const CATEGORY_CONFIG: Record<string, { icon: LucideIcon; label: string }> = {
-  guide: { icon: UserRound, label: 'Tour Guide' },
-  driver: { icon: Car, label: 'Driver' },
-  hotel: { icon: Hotel, label: 'Hotel/Accommodation' },
-  transportation: { icon: Bus, label: 'Transportation' },
-  entrance: { icon: Ticket, label: 'Entrance Fees' },
-  meal: { icon: UtensilsCrossed, label: 'Meals' },
-  airport_staff: { icon: Plane, label: 'Airport Staff' },
-  hotel_staff: { icon: ConciergeBell, label: 'Hotel Staff' },
-  ground_handler: { icon: Luggage, label: 'Ground Handler' },
-  cruise: { icon: Ship, label: 'Cruise' },
-  flights: { icon: PlaneTakeoff, label: 'Flights' },
-  activity: { icon: Compass, label: 'Activities & Tours' },
-  tipping: { icon: Banknote, label: 'Tipping' },
-  permits: { icon: ClipboardList, label: 'Permits/Permissions' },
-  toll: { icon: Milestone, label: 'Toll Fees' },
-  parking: { icon: SquareParking, label: 'Parking' },
-  fuel: { icon: Fuel, label: 'Fuel' },
-  other: { icon: Package, label: 'Other' }
+  guide: { icon: UserRound, label: msg('Tour Guide') },
+  driver: { icon: Car, label: msg('Driver') },
+  hotel: { icon: Hotel, label: msg('Hotel/Accommodation') },
+  transportation: { icon: Bus, label: msg('Transportation') },
+  entrance: { icon: Ticket, label: msg('Entrance Fees') },
+  meal: { icon: UtensilsCrossed, label: msg('Meals') },
+  airport_staff: { icon: Plane, label: msg('Airport Staff') },
+  hotel_staff: { icon: ConciergeBell, label: msg('Hotel Staff') },
+  ground_handler: { icon: Luggage, label: msg('Ground Handler') },
+  cruise: { icon: Ship, label: msg('Cruise') },
+  flights: { icon: PlaneTakeoff, label: msg('Flights') },
+  activity: { icon: Compass, label: msg('Activities & Tours') },
+  tipping: { icon: Banknote, label: msg('Tipping') },
+  permits: { icon: ClipboardList, label: msg('Permits/Permissions') },
+  toll: { icon: Milestone, label: msg('Toll Fees') },
+  parking: { icon: SquareParking, label: msg('Parking') },
+  fuel: { icon: Fuel, label: msg('Fuel') },
+  other: { icon: Package, label: msg('Other') }
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  pending: { label: 'Pending', color: 'text-amber-700', bg: 'bg-amber-100' },
-  approved: { label: 'Approved', color: 'text-blue-700', bg: 'bg-blue-100' },
-  paid: { label: 'Paid', color: 'text-green-700', bg: 'bg-green-100' },
-  rejected: { label: 'Rejected', color: 'text-red-700', bg: 'bg-red-100' }
+  pending: { label: msg('Pending'), color: 'text-amber-700', bg: 'bg-amber-100' },
+  approved: { label: msg('Approved'), color: 'text-blue-700', bg: 'bg-blue-100' },
+  paid: { label: msg('Paid'), color: 'text-green-700', bg: 'bg-green-100' },
+  rejected: { label: msg('Rejected'), color: 'text-red-700', bg: 'bg-red-100' }
 }
 
 export default function ItineraryExpenses({
@@ -96,6 +97,7 @@ export default function ItineraryExpenses({
   onExpensesChanged,
   refreshTrigger = 0
 }: ItineraryExpensesProps) {
+  const { t, tn, sum, shortDay } = useTripWords()
   const dialog = useConfirmDialog()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
@@ -121,7 +123,7 @@ export default function ItineraryExpenses({
   }, [fetchExpenses, refreshTrigger])
 
   const handleDelete = async (expenseId: string) => {
-    const confirmed = await dialog.confirmDelete('expense')
+    const confirmed = await dialog.confirmDelete(t('expense'))
     if (!confirmed) return
 
     try {
@@ -129,18 +131,18 @@ export default function ItineraryExpenses({
       if (response.ok) {
         fetchExpenses()
       } else {
-        await dialog.alert('Error', 'Failed to delete expense', 'warning')
+        await dialog.alert(t('Error'), t('Failed to delete expense'), 'warning')
       }
     } catch (error) {
       console.error('Error deleting expense:', error)
-      await dialog.alert('Error', 'Failed to delete expense', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete expense'), 'warning')
     }
   }
 
 
-  const totalAmount = expenses.reduce((sum, exp) => {
+  const totalAmount = expenses.reduce((acc, exp) => {
     // Sum in original currencies — display purposes
-    return sum + Number(exp.amount)
+    return acc + Number(exp.amount)
   }, 0)
 
   // Check if all expenses are same currency
@@ -161,18 +163,18 @@ export default function ItineraryExpenses({
             <Receipt className="h-5 w-5 text-amber-600" />
           </div>
           <div className="text-left">
-            <h3 className="text-sm font-semibold text-gray-900">Extra Expenses</h3>
-            <p className="text-xs text-gray-500">Additional costs linked to this trip</p>
+            <h3 className="text-sm font-semibold text-gray-900">{t('Extra Expenses')}</h3>
+            <p className="text-xs text-gray-500">{t('Additional costs linked to this trip')}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
           <div className="hidden md:flex items-center gap-4">
             <div className="text-right">
-              <p className="text-xs text-gray-500">{expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}</p>
+              <p className="text-xs text-gray-500">{expenses.length} {expenses.length === 1 ? t('expense') : t('expenses')}</p>
               {allSameCurrency && (
                 <p className="text-sm font-semibold text-amber-700">
-                  {getCurrencySymbol(expenses[0].currency)}{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {sum(totalAmount, expenses[0].currency)}
                 </p>
               )}
             </div>
@@ -184,12 +186,12 @@ export default function ItineraryExpenses({
       {/* Mobile summary */}
       <div className="md:hidden px-5 pb-3">
         <div className="flex items-center gap-2 text-sm text-gray-600">
-          <span>{expenses.length} expenses</span>
+          <span>{tn(expenses.length, { one: '{count} expenses', other: '{count} expenses' })}</span>
           {allSameCurrency && (
             <>
               <span className="text-gray-300">·</span>
               <span className="font-semibold text-amber-700">
-                {getCurrencySymbol(expenses[0].currency)}{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {sum(totalAmount, expenses[0].currency)}
               </span>
             </>
           )}
@@ -211,10 +213,10 @@ export default function ItineraryExpenses({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-medium text-gray-900 truncate">
-                        {expense.description || cat.label}
+                        {expense.description || t(cat.label)}
                       </p>
                       <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-medium ${status.bg} ${status.color}`}>
-                        {status.label}
+                        {t(status.label)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
@@ -226,7 +228,7 @@ export default function ItineraryExpenses({
                       )}
                       <span className="text-xs text-gray-400 flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {new Date(expense.expense_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        {shortDay(expense.expense_date)}
                       </span>
                       {expense.receipt_url && (
                         <>
@@ -238,7 +240,7 @@ export default function ItineraryExpenses({
                             className="text-xs text-blue-500 hover:text-blue-700 flex items-center gap-0.5"
                           >
                             <ExternalLink className="h-3 w-3" />
-                            Receipt
+                            {t('Receipt')}
                           </a>
                         </>
                       )}
@@ -248,7 +250,7 @@ export default function ItineraryExpenses({
                   {/* Amount */}
                   <div className="text-right flex-shrink-0">
                     <p className="text-sm font-semibold text-gray-900">
-                      {getCurrencySymbol(expense.currency)}{Number(expense.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {sum(Number(expense.amount), expense.currency)}
                     </p>
                     {expense.currency !== currency && (
                       <p className="text-xs text-gray-400">{expense.currency}</p>
@@ -260,14 +262,14 @@ export default function ItineraryExpenses({
                     <Link
                       href={`/expenses/${expense.id}`}
                       className="p-1.5 text-gray-400 hover:text-primary-500 hover:bg-gray-100 rounded transition-colors"
-                      title="View details"
+                      title={t('View details')}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                     <button
                       onClick={() => handleDelete(expense.id)}
                       className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                      title="Delete"
+                      title={t('Delete')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -279,11 +281,11 @@ export default function ItineraryExpenses({
 
           {/* Footer with total */}
           <div className="px-5 py-3 bg-amber-50 border-t border-amber-200 flex items-center justify-between">
-            <p className="text-xs font-medium text-amber-800">Total Extra Expenses</p>
+            <p className="text-xs font-medium text-amber-800">{t('Total Extra Expenses')}</p>
             <div className="text-right">
               {allSameCurrency ? (
                 <p className="text-sm font-bold text-amber-800">
-                  {getCurrencySymbol(expenses[0].currency)}{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {sum(totalAmount, expenses[0].currency)}
                 </p>
               ) : (
                 <div>
@@ -295,10 +297,10 @@ export default function ItineraryExpenses({
                     }, {})
                   ).map(([curr, total]) => (
                     <p key={curr} className="text-sm font-bold text-amber-800">
-                      {getCurrencySymbol(curr)}{total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {sum(total, curr)}
                     </p>
                   ))}
-                  <p className="text-xs text-amber-600 mt-0.5">(converted at approximate rates)</p>
+                  <p className="text-xs text-amber-600 mt-0.5">{t('(converted at approximate rates)')}</p>
                 </div>
               )}
             </div>

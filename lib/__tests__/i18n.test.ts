@@ -92,10 +92,35 @@ const TRANSLATED = [
   'components/bookings/BookingListViews.tsx',
   'components/flights/FlightsForm.tsx',
   'components/nav/TripNav.tsx',
+  'app/itineraries/page.tsx',
+  'app/itineraries/new/page.tsx',
+  'app/itineraries/[id]/page.tsx',
+  'app/itineraries/[id]/edit/page.tsx',
+  'components/itineraries/CancelTripDialog.tsx',
+  'components/itineraries/CoverageGrid.tsx',
+  'components/itineraries/InvoicesPayments.tsx',
+  'components/itineraries/PickupDetailsDialog.tsx',
+  'components/itineraries/ServiceSupplierSelect.tsx',
+  'components/itineraries/TripCommissions.tsx',
+  'components/itineraries/TripTasksCard.tsx',
+  'components/ItineraryBookingAction.tsx',
+  'components/AddExpenseFromItinerary.tsx',
+  'components/expenses/ExpenseSupplierPicker.tsx',
+  'components/tasks/TaskChecklist.tsx',
+  'components/tasks/GenerateTasksButton.tsx',
+  'components/unified/ComposeEmailModal.tsx',
+  'app/components/ResourceAssignmentV2.tsx',
+  'app/components/ItineraryPL.tsx',
+  'app/components/GenerateDocumentsButton.tsx',
+  'app/components/PDFPreviewModal.tsx',
+  'app/components/ItineraryExpenses.tsx',
+  'app/components/TripTimeline.tsx',
+  'app/components/TravellerChat.tsx',
+  'app/components/whatsapp/whatsapp-button.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'https://'])
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [

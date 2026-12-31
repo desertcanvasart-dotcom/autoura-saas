@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { gateVolume, incrementVolumeUsage, loadUsageAnchor } from '@/lib/usage-enforcement'
@@ -18,7 +19,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   }
   const { supabase, tenant_id } = auth
   if (!supabase || !tenant_id) {
-    return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
   }
   const { id } = await params
 
@@ -28,7 +29,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const { data: found, error: loadError } = await supabase.from('itineraries').select(ITINERARY_SELECT).eq('id', id).maybeSingle()
   const original = found as unknown as Row | null
   if (loadError) return NextResponse.json({ success: false, error: loadError.message }, { status: 500 })
-  if (!original) return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+  if (!original) return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
 
   const gate = await gateVolume(supabase, tenant_id, 'itineraries', 'itineraries this year')
   if (!gate.ok) return gate.response!
@@ -59,7 +60,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     }
   }
-  if (!copy) return NextResponse.json({ success: false, error: 'Could not find a free itinerary code — try again' }, { status: 500 })
+  if (!copy) return NextResponse.json({ success: false, error: msg('Could not find a free itinerary code — try again') }, { status: 500 })
 
   const undo = async (message: string) => {
     const { error: cleanupError } = await supabase.from('itineraries').delete().eq('id', copy!.id)

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import type { Tables } from '@/types/database.types'
@@ -19,7 +20,7 @@ export async function POST(
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -33,7 +34,7 @@ export async function POST(
       .single()
 
     if (itinError || !itinerary) {
-      return NextResponse.json({ error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Itinerary not found') }, { status: 404 })
     }
 
     // Get all days for this itinerary
@@ -63,7 +64,7 @@ export async function POST(
 
     if (servicesError) {
       console.error('Error fetching services:', servicesError)
-      return NextResponse.json({ error: 'Failed to fetch services' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch services') }, { status: 500 })
     }
 
     const supplierIds = [...new Set(
@@ -81,7 +82,7 @@ export async function POST(
 
       if (suppliersError) {
         console.error('Error fetching suppliers:', suppliersError)
-        return NextResponse.json({ error: 'Failed to fetch suppliers' }, { status: 500 })
+        return NextResponse.json({ error: msg('Failed to fetch suppliers') }, { status: 500 })
       }
       for (const supplier of suppliers || []) {
         suppliersById.set(supplier.id, supplier)
@@ -159,7 +160,7 @@ export async function POST(
 
     if (createError) {
       console.error('Error creating commissions:', createError)
-      return NextResponse.json({ error: 'Failed to create commissions' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to create commissions') }, { status: 500 })
     }
 
     // Update services to mark commissions as generated
@@ -186,6 +187,6 @@ export async function POST(
 
   } catch (error) {
     console.error('Error generating commissions:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

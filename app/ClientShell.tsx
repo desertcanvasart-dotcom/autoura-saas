@@ -17,12 +17,14 @@ import { getCurrencySymbol } from '@/lib/currency'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { LanguageProvider } from '@/components/i18n/LanguageProvider'
 import { useVocabulary } from '@/hooks/useVocabulary'
+import { useTripWords } from '@/components/itineraries/useTripWords'
+import { sailingDaysLabel } from '@/lib/rates/cruise-sailing'
 
 // Used by most pages, so held by the shell: each is then shipped once. A file
 // many pages use and no layout does is copied into every page's own code;
 // money formatting was there 58 times, the company's words 38 (scripts/check-bundle-budget.mjs). The
 // bundler drops an import nothing refers to, hence the reference below.
-const SHIPPED_ONCE = [getCurrencySymbol, previewBeforeSend, useVocabulary]
+const SHIPPED_ONCE = [getCurrencySymbol, previewBeforeSend, useVocabulary, useTripWords, sailingDaysLabel]
 
 // Client half of the root layout: chrome selection (sidebar vs public) and
 // the provider tree. The root layout itself is a server component so the

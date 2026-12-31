@@ -25,7 +25,9 @@ import GenerateDocumentsButton from '@/app/components/GenerateDocumentsButton'
 import PDFPreviewModal from '@/app/components/PDFPreviewModal'
 import ItineraryExpenses from '@/app/components/ItineraryExpenses'
 import TripTimeline from '@/app/components/TripTimeline'
-import ItineraryMap, { type MapTap } from '@/components/ItineraryMap'
+import { mapLabels } from '@/components/itineraries/map-words'
+import { eventLabel } from '@/app/components/TripTimeline'
+import ItineraryMap from '@/components/ItineraryMap'
 import type { MapCity, MapPin } from '@/lib/maps/route'
 import { dayTickets } from '@/lib/maps/travel'
 import TravellerChat from '@/app/components/TravellerChat'
@@ -43,6 +45,10 @@ import { effectiveItineraryTotal, itineraryClientTotal, resolveItineraryMargin, 
 import { roundToCurrency } from '@/lib/currency-totals'
 import { normalizeItineraryForView, normalizeDaysForView } from '@/lib/itineraries/view-normalize'
 import { byServiceKind, serviceLabel, serviceTypeLabel, splitSystemNote } from '@/lib/itineraries/display'
+import { cruiseNote, type CruiseGap } from '@/lib/rates/cruise-sailing'
+import { msg } from '@/lib/i18n/core'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useTripWords } from '@/components/itineraries/useTripWords'
 import { buildTripAttention } from '@/lib/itineraries/attention'
 import { COVERAGE_LABELS, dayResources, type CoverageAssignment, type CoverageType, type DayResource } from '@/lib/itineraries/coverage'
 import CoverageGrid from '@/components/itineraries/CoverageGrid'
@@ -76,7 +82,7 @@ interface Itinerary {
   /** A cruise that boards on a day its ship does not sail — a note, never a
    *  blocker (migration 382). Present only when the itinerary was loaded with
    *  its days. */
-  cruise_sailing_notes?: string[]
+  cruise_sailing_gaps?: CruiseGap[]
   /** Team member who owns this itinerary (migration 272) — staff, not a supplier. */
   assigned_to: string | null
   assigned_guide_id: string
@@ -128,14 +134,17 @@ interface ExistingInvoice {
 
 /** The page's four sections (step 3 of the itinerary page clean-up). */
 const TABS: { key: TabKey; label: string }[] = [
-  { key: 'itinerary', label: 'Itinerary' },
-  { key: 'operations', label: 'Operations' },
-  { key: 'finance', label: 'Finance' },
-  { key: 'messages', label: 'Messages' },
+  { key: 'itinerary', label: msg('Itinerary') },
+  { key: 'operations', label: msg('Operations') },
+  { key: 'finance', label: msg('Finance') },
+  { key: 'messages', label: msg('Messages') },
 ]
-const isTab = (v: string | null): v is TabKey => TABS.some(t => t.key === v)
+interface LoggedTap { lat: number; lng: number; kind: string; who: string; at: string }
+const isTab = (v: string | null): v is TabKey => TABS.some(tab => tab.key === v)
 
 export default function ViewItineraryPage() {
+  const words = useTripWords()
+  const { t, tn, language, people, moment, shortDay, shortDate, total, say } = words
   const { tenant } = useTenant()
   const { user } = useAuth()
   const [showEmail, setShowEmail] = useState(false)
@@ -187,9 +196,9 @@ export default function ViewItineraryPage() {
   const pdfNameMask = useCallback(async (): Promise<PdfNameMask | null> => {
     const r = await fetch(`/api/itineraries/${params.id}/hotel-names?pdf=1`)
     const d = await r.json().catch(() => null)
-    if (!d?.success || !('pdfMask' in (d.data ?? {}))) throw new Error('Could not check the hotel names for the PDF. Try again.')
+    if (!d?.success || !('pdfMask' in (d.data ?? {}))) throw new Error(t('Could not check the hotel names for the PDF. Try again.'))
     return d.data.pdfMask
-  }, [params.id])
+  }, [params.id, t])
   const languageUrl = `/api/itineraries/${params.id}/language`
   const [showLanguage, setShowLanguage] = useState(false)
   const [expenseRefreshTrigger, setExpenseRefreshTrigger] = useState(0)
@@ -230,7 +239,7 @@ export default function ViewItineraryPage() {
   // `gaps`) asks whether to go ahead, and if so sends again with
   // allow_incomplete. The refusal used to end in a toast that said "send it
   // anyway with allow_incomplete=true" and gave no way to do so.
-  const postAllowingIncomplete = async (url: string, payload: Record<string, unknown>, verb: string): Promise<Response> => {
+  const postAllowingIncomplete = async (url: string, payload: Record<string, unknown>, sharing = false): Promise<Response> => {
     let refusal: Response | null = null
     const send = async (answers: Answers) => {
       const res = await fetch(url, {
@@ -242,10 +251,14 @@ export default function ViewItineraryPage() {
       return res
     }
     const ask = (title: string, message: string, confirmText: string) =>
-      confirmDialog({ title, message, confirmText, cancelText: 'Cancel', variant: 'warning' })
+      confirmDialog({ title, message, confirmText, cancelText: t('Cancel'), variant: 'warning' })
     return (await postAsking(send, {
-      gaps: error => ask('Some services have no price', `${error} ${verb} it anyway?`, `${verb} anyway`),
-      expired: error => ask('Some prices are out of date', `${error} ${EXPIRED_ASK}`, 'Use these prices'),
+      gaps: (error, data) => ask(
+        t('Some services have no price'),
+        `${say(error, data)} ${sharing ? t('Share it anyway?') : t('Send it anyway?')}`,
+        sharing ? t('Share anyway') : t('Send anyway'),
+      ),
+      expired: (error, data) => ask(t('Some prices are out of date'), `${say(error, data)} ${t(EXPIRED_ASK)}`, t('Use these prices')),
     })) ?? refusal!
   }
   const [sendingEmail, setSendingEmail] = useState(false)
@@ -274,7 +287,7 @@ export default function ViewItineraryPage() {
   // Route map (docs/integrations/LOCATIONS.md, stage A): the catalogue's city
   // positions, and the GPS points from guide and driver taps.
   const [mapCities, setMapCities] = useState<MapCity[]>([])
-  const [mapTaps, setMapTaps] = useState<MapTap[]>([])
+  const [mapTaps, setMapTaps] = useState<LoggedTap[]>([])
   const [mapPins, setMapPins] = useState<MapPin[]>([])
   const mapDays = useMemo(() => days.map(d => ({ ...d, tickets: dayTickets(d.services ?? []) })), [days])
   useEffect(() => {
@@ -293,7 +306,7 @@ export default function ViewItineraryPage() {
         .filter(e => typeof e.lat === 'number' && typeof e.lng === 'number')
         .map(e => ({
           lat: e.lat as number, lng: e.lng as number,
-          label: `${e.event_kind.replace(/_/g, ' ')}${e.actor_name ? ` · ${e.actor_name}` : ''} · ${new Date(e.occurred_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+          kind: e.event_kind, who: e.actor_name ?? '', at: e.occurred_at,
         })))
     }).catch(() => {})
     return () => { live = false }
@@ -338,12 +351,12 @@ export default function ViewItineraryPage() {
   const fetchItinerary = async () => {
     try {
       // include=days so the route can flag a cruise that boards on a day its
-      // ship does not sail (cruise_sailing_notes) — a note, never a blocker.
+      // ship does not sail (cruise_sailing_gaps) — a note, never a blocker.
       const itinResponse = await fetch(`/api/itineraries/${params.id}?include=days`)
       const itinData = await itinResponse.json()
 
       if (!itinData.success) {
-        setError('Itinerary not found')
+        setError(msg('Itinerary not found'))
         setLoading(false)
         return
       }
@@ -362,7 +375,7 @@ export default function ViewItineraryPage() {
 
       setLoading(false)
     } catch (err) {
-      setError('Error loading itinerary')
+      setError(msg('Error loading itinerary'))
       setLoading(false)
     }
   }
@@ -402,7 +415,7 @@ export default function ViewItineraryPage() {
       }
     } catch (error) {
       console.error('Error updating cost mode:', error)
-      showToast('error', 'Failed to update cost mode')
+      showToast('error', t('Failed to update cost mode'))
     } finally {
       setSavingCostMode(false)
     }
@@ -422,7 +435,7 @@ export default function ViewItineraryPage() {
   const handleSaveServiceCost = async (serviceId: string, dayId: string) => {
     const newCost = parseFloat(editedCost)
     if (isNaN(newCost) || newCost < 0) {
-      showToast('error', 'Please enter a valid cost')
+      showToast('error', t('Please enter a valid cost'))
       return
     }
 
@@ -470,7 +483,7 @@ export default function ViewItineraryPage() {
       setEditedCost('')
     } catch (error) {
       console.error('Error updating service cost:', error)
-      showToast('error', 'Failed to update cost')
+      showToast('error', t('Failed to update cost'))
     } finally {
       setSavingServiceCost(false)
     }
@@ -487,16 +500,16 @@ export default function ViewItineraryPage() {
       const result = await response.json()
       
       if (result.success) {
-        setCommissionResult(result.message)
+        setCommissionResult(result.generated ? tn(result.generated, { one: 'Generated {count} commission record(s)', other: 'Generated {count} commission record(s)' }) : t(result.message))
         setTimeout(() => setCommissionResult(null), 5000)
         // The Finance tab's list and the P&L read them: refresh both.
-        setExpenseRefreshTrigger(t => t + 1)
+        setExpenseRefreshTrigger(n => n + 1)
       } else {
-        showToast('error', result.error || 'Failed to generate commissions')
+        showToast('error', t(result.error || 'Failed to generate commissions'))
       }
     } catch (error) {
       console.error('Error generating commissions:', error)
-      showToast('error', 'Failed to generate commissions')
+      showToast('error', t('Failed to generate commissions'))
     } finally {
       setGeneratingCommissions(false)
     }
@@ -606,11 +619,11 @@ export default function ViewItineraryPage() {
         router.push(fromThisTrip(`/invoices/${invoice.id}`))
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to create invoice')
+        showToast('error', t(error.error || 'Failed to create invoice'))
       }
     } catch (error) {
       console.error('Error creating invoice:', error)
-      showToast('error', 'Failed to create invoice')
+      showToast('error', t('Failed to create invoice'))
     } finally {
       setGeneratingInvoice(false)
     }
@@ -637,10 +650,10 @@ export default function ViewItineraryPage() {
     if (!itinerary) return
     setSharing(true)
     try {
-      const res = await postAllowingIncomplete(`/api/itineraries/${itinerary.id}/share`, {}, 'Share')
+      const res = await postAllowingIncomplete(`/api/itineraries/${itinerary.id}/share`, {}, true)
       const data = await res.json()
       if (!data.success) {
-        showToast('error', data.error || 'Could not create the share link')
+        showToast('error', t(data.error || 'Could not create the share link'))
         return
       }
       const kind = data.kind === 'trip' ? 'trip' : 'share'
@@ -648,10 +661,10 @@ export default function ViewItineraryPage() {
       setShareKind(kind)
       await navigator.clipboard.writeText(data.url)
       showToast('success', kind === 'trip'
-        ? 'Trip page link copied — the same page your client already has'
-        : 'Share link copied — send it to your client')
+        ? t('Trip page link copied — the same page your client already has')
+        : t('Share link copied — send it to your client'))
     } catch {
-      showToast('error', 'Could not create the share link')
+      showToast('error', t('Could not create the share link'))
     } finally {
       setSharing(false)
     }
@@ -664,9 +677,9 @@ export default function ViewItineraryPage() {
     if (data.success) {
       setShareUrl(null)
       setShareKind(null)
-      showToast('success', 'Share link revoked — the old URL no longer works')
+      showToast('success', t('Share link revoked — the old URL no longer works'))
     } else {
-      showToast('error', data.error || 'Could not revoke the link')
+      showToast('error', t(data.error || 'Could not revoke the link'))
     }
   }
 
@@ -682,7 +695,7 @@ export default function ViewItineraryPage() {
       browserPdfFontFor(itinerary, days, company),
       fetchLogoDataUrl(tenant?.logo_url),
     ])
-    if (!language?.success) throw new Error('Could not read the client\'s language. Try again.')
+    if (!language?.success) throw new Error(t('Could not read the client\'s language. Try again.'))
     const pdf = generateItineraryPDF(itinerary!, days, { showPricingBreakdown, font, roadTimes: roadRows, nameMask, customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page, wording: language.wording }, { ...company, logoDataUrl })
     return { pdf, waiting: (language.items as Array<{ status: string }>).filter(i => i.status !== 'approved').length }
   }
@@ -692,7 +705,7 @@ export default function ViewItineraryPage() {
     if (days.length === 0) {
       // This used to silently return while the button looked enabled — a
       // dead click that read as "the app is broken" (A-item 18).
-      showToast('error', 'This itinerary has no days yet — add days before generating the PDF.')
+      showToast('error', t('This itinerary has no days yet — add days before generating the PDF.'))
       return
     }
 
@@ -705,7 +718,7 @@ export default function ViewItineraryPage() {
       setShowPdfPreview(true)
     } catch (error) {
       console.error('Error generating PDF:', error)
-      showToast('error', 'Failed to generate PDF. Please try again.')
+      showToast('error', t('Failed to generate PDF. Please try again.'))
     } finally {
       setGeneratingPDF(false)
     }
@@ -727,7 +740,7 @@ export default function ViewItineraryPage() {
     if (!itinerary) return
   
     if (!itinerary.client_phone) {
-      showToast('error', 'Client phone number is required for WhatsApp. Add it in the Quote Builder (Client & Trip Details) and save.')
+      showToast('error', t('Client phone number is required for WhatsApp. Add it in the Quote Builder (Client & Trip Details) and save.'))
       return
     }
   
@@ -739,20 +752,20 @@ export default function ViewItineraryPage() {
         itineraryId: itinerary.id,
         clientPhone: itinerary.client_phone,
         clientName: itinerary.client_name,
-      }, 'Send')
+      })
   
       const data = await response.json()
   
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to send WhatsApp message')
+        throw new Error(data.error || msg('Failed to send WhatsApp message'))
       }
   
       markAsSent('WhatsApp')
-      setSendSuccess(data.message || 'Quote sent via WhatsApp!')
+      setSendSuccess(data.message || msg('Quote sent via WhatsApp!'))
       setTimeout(() => setSendSuccess(null), 5000)
     } catch (error: any) {
       console.error('WhatsApp send error:', error)
-      showToast('error', `Failed to send WhatsApp: ${error.message}`)
+      showToast('error', t('Failed to send WhatsApp: {reason}', { reason: t(error.message) }))
     } finally {
       setSendingEmail(false)
     }
@@ -762,12 +775,12 @@ export default function ViewItineraryPage() {
     if (!itinerary) return
     // It returned silently with no days: the click did nothing at all.
     if (days.length === 0) {
-      showToast('error', 'This trip has no days yet — add them before sending it.')
+      showToast('error', t('This trip has no days yet — add them before sending it.'))
       return
     }
 
     if (!itinerary.client_email) {
-      showToast('error', 'Client email is required. Add it in the Quote Builder (Client & Trip Details) and save.')
+      showToast('error', t('Client email is required. Add it in the Quote Builder (Client & Trip Details) and save.'))
       return
     }
 
@@ -780,7 +793,7 @@ export default function ViewItineraryPage() {
       if (!(await previewBeforeSend('/api/send-email', { ...who, allow_incomplete: true }))) return
       // Made as Download and the preview make it, breakdown choice and all.
       const { pdf, waiting } = await makePdf(pdfShowBreakdown)
-      if (waiting && !(await confirmDialog({ title: 'Send it in English?', message: `The client's language is Spanish, but ${waiting} ${waiting === 1 ? 'sentence is' : 'sentences are'} not approved yet, so the PDF is in English.`, confirmText: 'Send in English' }))) return
+      if (waiting && !(await confirmDialog({ title: t('Send it in English?'), message: tn(waiting, { one: "The client's language is Spanish, but {count} sentence is not approved yet, so the PDF is in English.", other: "The client's language is Spanish, but {count} sentences are not approved yet, so the PDF is in English." }), confirmText: t('Send in English') }))) return
       const pdfBlob = pdf.output('blob')
       const pdfBase64 = await blobToBase64(pdfBlob)
 
@@ -789,20 +802,20 @@ export default function ViewItineraryPage() {
         itineraryCode: itinerary.itinerary_code,
         tripName: itinerary.trip_name,
         pdfBase64: pdfBase64.split(',')[1],
-      }, 'Send')
+      })
 
       const data = await response.json()
 
       if (data.success) {
-        setSendSuccess(data.message || 'Email sent successfully!')
+        setSendSuccess(data.message || msg('Email sent successfully!'))
         markAsSent('Email')
         setTimeout(() => setSendSuccess(null), 5000)
       } else {
-        throw new Error(data.error || 'Failed to send email')
+        throw new Error(data.error || msg('Failed to send email'))
       }
     } catch (error) {
       console.error('Error sending email:', error)
-      showToast('error', `Failed to send email: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      showToast('error', t('Failed to send email: {reason}', { reason: t(error instanceof Error ? error.message : 'Unknown error') }))
     } finally {
       setSendingEmail(false)
     }
@@ -897,7 +910,7 @@ export default function ViewItineraryPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-12 h-12 border-3 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">Loading itinerary...</p>
+          <p className="text-sm text-gray-500">{t('Loading itinerary...')}</p>
         </div>
       </div>
     )
@@ -910,11 +923,11 @@ export default function ViewItineraryPage() {
           <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-3">
             <AlertTriangle className="w-5 h-5 text-red-600" />
           </div>
-          <h2 className="text-lg font-semibold text-gray-900 mb-2">Error Loading Itinerary</h2>
-          <p className="text-sm text-red-600 mb-4">{error}</p>
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">{t('Error Loading Itinerary')}</h2>
+          <p className="text-sm text-red-600 mb-4">{error ? t(error) : ''}</p>
           <Link href="/itineraries" className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-md hover:bg-primary-700 text-sm transition-colors">
             <ArrowLeft className="w-4 h-4" />
-            Back to List
+            {t('Back to List')}
           </Link>
         </div>
       </div>
@@ -931,9 +944,9 @@ export default function ViewItineraryPage() {
     pnl: actualPnl,
     days,
     assignments,
-    cruiseNotes: itinerary.cruise_sailing_notes ?? [],
+    cruiseNotes: (itinerary.cruise_sailing_gaps ?? []).map(gap => cruiseNote(gap, words, language === 'en' ? undefined : shortDate)),
     minMarginPercent: tenant?.min_margin_percent ?? null,
-  })
+  }, { ...words, money: total })
   const steps = tripSteps(facts)
   const tab: TabKey = tabChoice ?? defaultTab(facts)
   const primary = nextAction(facts)
@@ -942,10 +955,10 @@ export default function ViewItineraryPage() {
 
   const closeOut = async () => {
     const ok = await confirmDialog({
-      title: 'Close out this trip',
-      message: 'This marks the itinerary as completed. Expenses and payments can still be added afterwards.',
-      confirmText: 'Close out',
-      cancelText: 'Cancel',
+      title: t('Close out this trip'),
+      message: t('This marks the itinerary as completed. Expenses and payments can still be added afterwards.'),
+      confirmText: t('Close out'),
+      cancelText: t('Cancel'),
       variant: 'info',
     })
     if (!ok) return
@@ -957,11 +970,11 @@ export default function ViewItineraryPage() {
         body: JSON.stringify({ status: 'completed' }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not close out the trip')
+      if (!res.ok || !data.success) throw new Error(data.error || msg('Could not close out the trip'))
       setItinerary(prev => (prev ? { ...prev, status: 'completed' } : prev))
-      showToast('success', 'Trip closed out')
+      showToast('success', t('Trip closed out'))
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not close out the trip')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not close out the trip'))
     } finally {
       setClosingOut(false)
     }
@@ -971,10 +984,10 @@ export default function ViewItineraryPage() {
   // come along; booking, payments, assignments and frozen rates do not).
   const duplicateTrip = async () => {
     const ok = await confirmDialog({
-      title: 'Duplicate this itinerary',
-      message: 'A new draft with the same days, services and prices. The booking, invoices, payments, assigned staff and tasks stay with this one.',
-      confirmText: 'Duplicate',
-      cancelText: 'Cancel',
+      title: t('Duplicate this itinerary'),
+      message: t('A new draft with the same days, services and prices. The booking, invoices, payments, assigned staff and tasks stay with this one.'),
+      confirmText: t('Duplicate'),
+      cancelText: t('Cancel'),
       variant: 'info',
     })
     if (!ok) return
@@ -982,11 +995,11 @@ export default function ViewItineraryPage() {
     try {
       const res = await fetch(`/api/itineraries/${itinerary.id}/duplicate`, { method: 'POST' })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not duplicate the itinerary')
-      showToast('success', `Copied as ${data.data.itinerary_code}`)
+      if (!res.ok || !data.success) throw new Error(data.error || msg('Could not duplicate the itinerary'))
+      showToast('success', t('Copied as {code}', { code: data.data.itinerary_code }))
       router.push(`/itineraries/${data.data.id}`)
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not duplicate the itinerary')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not duplicate the itinerary'))
     } finally {
       setDuplicating(false)
     }
@@ -996,10 +1009,10 @@ export default function ViewItineraryPage() {
   const reopenTrip = async () => {
     const status = booking ? 'confirmed' : 'draft'
     const ok = await confirmDialog({
-      title: 'Reopen this trip',
-      message: `It goes back to ${status}.${booking ? ` Booking ${booking.booking_number} is not changed — reopen it from the booking if it was cancelled too.` : ''}`,
-      confirmText: 'Reopen',
-      cancelText: 'Cancel',
+      title: t('Reopen this trip'),
+      message: [t('It goes back to {status}.', { status: t(status) }), booking && t('Booking {number} is not changed — reopen it from the booking if it was cancelled too.', { number: booking.booking_number })].filter(Boolean).join(' '),
+      confirmText: t('Reopen'),
+      cancelText: t('Cancel'),
       variant: 'info',
     })
     if (!ok) return
@@ -1010,11 +1023,11 @@ export default function ViewItineraryPage() {
         body: JSON.stringify({ status }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not reopen the trip')
+      if (!res.ok || !data.success) throw new Error(data.error || msg('Could not reopen the trip'))
       setItinerary(prev => (prev ? { ...prev, status } : prev))
-      showToast('success', 'Trip reopened')
+      showToast('success', t('Trip reopened'))
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not reopen the trip')
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not reopen the trip'))
     }
   }
 
@@ -1057,7 +1070,7 @@ export default function ViewItineraryPage() {
               <Link
                 href="/itineraries"
                 className="p-2 hover:bg-gray-100 rounded-md transition-colors shrink-0"
-                title="Back to list"
+                title={t('Back to list')}
               >
                 <ArrowLeft className="w-5 h-5 text-gray-600" />
               </Link>
@@ -1066,18 +1079,18 @@ export default function ViewItineraryPage() {
                 <p className="text-sm text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-mono text-primary-600">{itinerary.itinerary_code}</span>
                   <span>•</span>
-                  <span>{itinerary.client_name || 'No client'}</span>
+                  <span>{itinerary.client_name || t('No client')}</span>
                   {itinerary.start_date && (
                     <>
                       <span>•</span>
                       <span>
-                        {new Date(itinerary.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        {itinerary.end_date && ` – ${new Date(itinerary.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
+                        {shortDay(itinerary.start_date)}
+                        {itinerary.end_date && ` – ${shortDay(itinerary.end_date)}`}
                       </span>
                     </>
                   )}
                   <span>•</span>
-                  <span>{itinerary.num_adults} {itinerary.num_adults === 1 ? 'adult' : 'adults'}{itinerary.num_children > 0 ? `, ${itinerary.num_children} ${itinerary.num_children === 1 ? 'child' : 'children'}` : ''}</span>
+                  <span>{people(itinerary.num_adults, itinerary.num_children)}</span>
                   {itinerary.tier && (
                     <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${
                       itinerary.tier === 'luxury' ? 'bg-amber-100 text-amber-700' :
@@ -1091,13 +1104,13 @@ export default function ViewItineraryPage() {
                   {/* Linked records are links, not actions — coloured so they are
                       found at a glance: the booking green, the invoice violet. */}
                   {booking && (
-                    <Link href={fromThisTrip(`/bookings/${booking.id}`)} title="Open the booking" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-300 bg-emerald-50 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400 transition-colors">
-                      <BookOpen className="w-3.5 h-3.5" /> Booking {booking.booking_number}
+                    <Link href={fromThisTrip(`/bookings/${booking.id}`)} title={t('Open the booking')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-300 bg-emerald-50 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400 transition-colors">
+                      <BookOpen className="w-3.5 h-3.5" /> {t('Booking {number}', { number: booking.booking_number })}
                     </Link>
                   )}
                   {existingInvoice && (
-                    <Link href={fromThisTrip(`/invoices/${existingInvoice.id}`)} title="Open the invoice" className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-300 bg-violet-50 text-sm font-medium text-violet-800 hover:bg-violet-100 hover:border-violet-400 transition-colors">
-                      <Receipt className="w-3.5 h-3.5" /> Invoice {existingInvoice.invoice_number}
+                    <Link href={fromThisTrip(`/invoices/${existingInvoice.id}`)} title={t('Open the invoice')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-300 bg-violet-50 text-sm font-medium text-violet-800 hover:bg-violet-100 hover:border-violet-400 transition-colors">
+                      <Receipt className="w-3.5 h-3.5" /> {t('Invoice {number}', { number: existingInvoice.invoice_number })}
                     </Link>
                   )}
                 </p>
@@ -1106,49 +1119,49 @@ export default function ViewItineraryPage() {
 
             <div className="flex items-center gap-2 flex-wrap">
               <HeaderMenu
-                label="Send"
+                label={t('Send')}
                 icon={<Send className="w-4 h-4" />}
                 items={[
-                  { label: 'Send quote', icon: <Send className="w-4 h-4" />, onSelect: () => setShowSendModal(true) },
+                  { label: t('Send quote'), icon: <Send className="w-4 h-4" />, onSelect: () => setShowSendModal(true) },
                   shareKind === 'trip'
-                    ? { label: sharing ? 'Copying…' : 'Copy trip page link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'The trip page your client already has from the quote' }
-                    : { label: sharing ? 'Sharing…' : shareUrl ? 'Copy share link' : 'Create share link', icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: 'A client-facing link to this itinerary' },
-                  shareUrl && shareKind === 'share' ? { label: 'Revoke share link', danger: true, onSelect: handleRevokeShare } : null,
+                    ? { label: sharing ? t('Copying…') : t('Copy trip page link'), icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: t('The trip page your client already has from the quote') }
+                    : { label: sharing ? t('Sharing…') : shareUrl ? t('Copy share link') : t('Create share link'), icon: <Share2 className="w-4 h-4" />, onSelect: handleShare, disabled: sharing, title: t('A client-facing link to this itinerary') },
+                  shareUrl && shareKind === 'share' ? { label: t('Revoke share link'), danger: true, onSelect: handleRevokeShare } : null,
                 ]}
               />
               <HeaderMenu
-                label="Documents"
+                label={t('Documents')}
                 icon={<FileText className="w-4 h-4" />}
                 items={[
                   {
-                    label: generatingPDF ? 'Generating PDF…' : 'Itinerary PDF',
+                    label: generatingPDF ? t('Generating PDF…') : t('Itinerary PDF'),
                     icon: <Download className="w-4 h-4" />,
                     onSelect: handleDownloadPDF,
                     disabled: generatingPDF || days.length === 0,
-                    title: days.length === 0 ? 'Add days to the itinerary first — an empty itinerary has nothing to print' : 'Preview and download the client itinerary PDF',
+                    title: days.length === 0 ? t('Add days to the itinerary first — an empty itinerary has nothing to print') : t('Preview and download the client itinerary PDF'),
                   },
-                  { label: 'Contract', icon: <FileText className="w-4 h-4" />, href: fromThisTrip(`/documents/contract/${itinerary.id}`) },
+                  { label: t('Contract'), icon: <FileText className="w-4 h-4" />, href: fromThisTrip(`/documents/contract/${itinerary.id}`) },
                   {
-                    label: existingInvoice ? `Invoice ${existingInvoice.invoice_number}` : generatingInvoice ? 'Creating invoice…' : 'Create invoice',
+                    label: existingInvoice ? t('Invoice {number}', { number: existingInvoice.invoice_number }) : generatingInvoice ? t('Creating invoice…') : t('Create invoice'),
                     icon: <Receipt className="w-4 h-4" />,
                     onSelect: handleGenerateInvoice,
                     disabled: generatingInvoice,
                   },
                 ]}
               />
-              <GenerateDocumentsButton itineraryId={itinerary.id} itineraryCode={itinerary.itinerary_code} label="Supplier docs" quiet />
+              <GenerateDocumentsButton itineraryId={itinerary.id} itineraryCode={itinerary.itinerary_code} label={t('Supplier docs')} quiet />
               <HeaderMenu
-                ariaLabel="More actions"
+                ariaLabel={t('More actions')}
                 icon={<MoreHorizontal className="w-4 h-4" />}
                 items={[
-                  { label: 'Edit itinerary', icon: <Edit2 className="w-4 h-4" />, href: `/itineraries/${itinerary.id}/edit` },
-                  { label: 'Add expense', icon: <Receipt className="w-4 h-4" />, onSelect: () => setExpenseSignal(n => n + 1) },
-                  { label: 'Generate tasks', icon: <ClipboardList className="w-4 h-4" />, onSelect: () => setTasksSignal(n => n + 1), title: 'Generate or sync the operations tasks for each department' },
-                  { label: generatingCommissions ? 'Generating commissions…' : 'Generate commissions', icon: <Handshake className="w-4 h-4" />, onSelect: handleGenerateCommissions, disabled: generatingCommissions },
-                  { label: duplicating ? 'Duplicating…' : 'Duplicate', icon: <Copy className="w-4 h-4" />, onSelect: duplicateTrip, disabled: duplicating, title: 'A new draft with the same days and services' },
+                  { label: t('Edit itinerary'), icon: <Edit2 className="w-4 h-4" />, href: `/itineraries/${itinerary.id}/edit` },
+                  { label: t('Add expense'), icon: <Receipt className="w-4 h-4" />, onSelect: () => setExpenseSignal(n => n + 1) },
+                  { label: t('Generate tasks'), icon: <ClipboardList className="w-4 h-4" />, onSelect: () => setTasksSignal(n => n + 1), title: t('Generate or sync the operations tasks for each department') },
+                  { label: generatingCommissions ? t('Generating commissions…') : t('Generate commissions'), icon: <Handshake className="w-4 h-4" />, onSelect: handleGenerateCommissions, disabled: generatingCommissions },
+                  { label: duplicating ? t('Duplicating…') : t('Duplicate'), icon: <Copy className="w-4 h-4" />, onSelect: duplicateTrip, disabled: duplicating, title: t('A new draft with the same days and services') },
                   itinerary.status === 'cancelled'
-                    ? { label: 'Reopen trip', icon: <RotateCcw className="w-4 h-4" />, onSelect: reopenTrip }
-                    : { label: 'Cancel trip', icon: <XCircle className="w-4 h-4" />, onSelect: () => setShowCancel(true), danger: true },
+                    ? { label: t('Reopen trip'), icon: <RotateCcw className="w-4 h-4" />, onSelect: reopenTrip }
+                    : { label: t('Cancel trip'), icon: <XCircle className="w-4 h-4" />, onSelect: () => setShowCancel(true), danger: true },
                 ]}
               />
               {/* The one thing to do next. */}
@@ -1165,14 +1178,14 @@ export default function ViewItineraryPage() {
                   disabled={(primary.kind === 'create_invoice' && generatingInvoice) || closingOut}
                   className="px-3 py-1.5 bg-primary-600 text-white rounded-md hover:bg-primary-700 text-sm font-semibold disabled:opacity-50"
                 >
-                  {primary.label}
+                  {t(primary.label)}
                 </button>
               ) : null}
               <AddExpenseFromItinerary
                 itineraryId={itinerary.id}
                 itineraryCode={itinerary.itinerary_code}
                 clientName={itinerary.client_name}
-                onExpenseAdded={() => setExpenseRefreshTrigger(t => t + 1)}
+                onExpenseAdded={() => setExpenseRefreshTrigger(n => n + 1)}
                 openSignal={expenseSignal}
                 hideTrigger
               />
@@ -1181,7 +1194,7 @@ export default function ViewItineraryPage() {
 
           {/* Where the trip stands. */}
           {itinerary.status !== 'cancelled' && (
-            <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs" aria-label="Trip stage">
+            <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs" aria-label={t('Trip stage')}>
               {steps.map((st, i) => (
                 <li key={st.key} className="flex items-center gap-1">
                   {i > 0 && <span className="text-gray-300 mx-0.5">→</span>}
@@ -1190,13 +1203,13 @@ export default function ViewItineraryPage() {
                     : st.done ? 'border-green-200 bg-green-50 text-green-800'
                     : 'border-gray-200 text-gray-400'
                   }`}>
-                    {st.done ? '✓ ' : ''}{st.label}
+                    {st.done ? '✓ ' : ''}{t(st.label, undefined, 'trip')}
                   </span>
                 </li>
               ))}
             </ol>
           )}
-          {itinerary.status === 'cancelled' && <p className="text-xs font-medium text-red-700">Cancelled</p>}
+          {itinerary.status === 'cancelled' && <p className="text-xs font-medium text-red-700">{t('Cancelled', undefined, 'trip')}</p>}
         </div>
       </header>
 
@@ -1206,7 +1219,7 @@ export default function ViewItineraryPage() {
           defaultTo={itinerary.client_email}
           defaultSubject={`${itinerary.trip_name} (${itinerary.itinerary_code})`}
           onClose={() => setShowEmail(false)}
-          onSent={() => showToast('success', `Email sent to ${itinerary.client_email}`)}
+          onSent={() => showToast('success', t('Email sent to {to}', { to: itinerary.client_email }))}
         />
       )}
 
@@ -1218,7 +1231,7 @@ export default function ViewItineraryPage() {
           onClose={() => setShowPickup(false)}
           onSent={how => {
             setShowPickup(false)
-            showToast('success', how === 'agency' ? 'Pickup details sent' : 'Pickup details saved — finish sending in WhatsApp')
+            showToast('success', how === 'agency' ? t('Pickup details sent') : t('Pickup details saved — finish sending in WhatsApp'))
             fetchItinerary()
           }}
         />
@@ -1235,10 +1248,10 @@ export default function ViewItineraryPage() {
           onCancelled={(_reason, invoiceProblems) => {
             setShowCancel(false)
             setItinerary(prev => (prev ? { ...prev, status: 'cancelled' } : prev))
-            setExpenseRefreshTrigger(t => t + 1)
+            setExpenseRefreshTrigger(n => n + 1)
             checkExistingInvoice()
-            if (invoiceProblems.length > 0) showToast('error', `Trip cancelled, but ${invoiceProblems.join('; ')}`)
-            else showToast('success', 'Trip cancelled')
+            if (invoiceProblems.length > 0) showToast('error', t('Trip cancelled, but {problems}', { problems: invoiceProblems.join('; ') }))
+            else showToast('success', t('Trip cancelled'))
           }}
         />
       )}
@@ -1255,7 +1268,7 @@ export default function ViewItineraryPage() {
                 </span>
                 {a.action && (
                   <button type="button" onClick={() => runAttention(a.action!.kind, a.action!.day)} className="shrink-0 text-xs font-medium underline hover:no-underline">
-                    {a.action.label}
+                    {t(a.action.label)}
                   </button>
                 )}
               </div>
@@ -1268,7 +1281,7 @@ export default function ViewItineraryPage() {
       {sendSuccess && (
         <div className="container mx-auto px-4 pt-3">
           <div className="bg-green-50 border border-green-200 p-3 rounded-md">
-            <p className="text-sm text-green-700 font-medium">{sendSuccess}</p>
+            <p className="text-sm text-green-700 font-medium">{t(sendSuccess)}</p>
           </div>
         </div>
       )}
@@ -1285,9 +1298,9 @@ export default function ViewItineraryPage() {
       {showSendModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-5 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold text-gray-900 mb-3">Send Quote to Client</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-3">{t('Send Quote to Client')}</h3>
             <p className="text-sm text-gray-600 mb-4">
-              Choose how you'd like to send the itinerary to <strong>{itinerary.client_name}</strong>
+              {t("Choose how you'd like to send the itinerary to")} <strong>{itinerary.client_name}</strong>
             </p>
             <div className="mb-4">
               <HotelNamesToggle itineraryId={itinerary.id} />
@@ -1306,7 +1319,7 @@ export default function ViewItineraryPage() {
               >
                 <Smartphone className="w-5 h-5" />
                 <div className="text-left">
-                  <div>Send via WhatsApp</div>
+                  <div>{t('Send via WhatsApp')}</div>
                   {itinerary.client_phone && (
                     <div className="text-xs opacity-80">{itinerary.client_phone}</div>
                   )}
@@ -1325,13 +1338,13 @@ export default function ViewItineraryPage() {
                 {sendingEmail ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>Sending Email...</span>
+                    <span>{t('Sending Email...')}</span>
                   </>
                 ) : (
                   <>
                     <Mail className="w-5 h-5" />
                     <div className="text-left">
-                      <div>Send via Email</div>
+                      <div>{t('Send via Email')}</div>
                       {itinerary.client_email && (
                         <div className="text-xs opacity-80">{itinerary.client_email}</div>
                       )}
@@ -1345,7 +1358,7 @@ export default function ViewItineraryPage() {
               onClick={() => setShowSendModal(false)}
               className="w-full mt-3 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors text-sm font-medium"
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>
@@ -1358,7 +1371,7 @@ export default function ViewItineraryPage() {
         isOpen={showPdfPreview}
         onClose={() => { setShowPdfPreview(false); setPdfPreviewBlob(null) }}
         onSendEmail={() => { setShowPdfPreview(false); setShowSendModal(true) }}
-        title="Itinerary PDF Preview"
+        title={t('Itinerary PDF Preview')}
         showBreakdown={pdfShowBreakdown}
         onToggleBreakdown={handleToggleBreakdown}
       />
@@ -1371,8 +1384,8 @@ export default function ViewItineraryPage() {
               the very end of the page. */}
           <aside className="lg:order-2 space-y-3 mb-4 lg:mb-0 lg:sticky lg:top-44 lg:self-start lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto lg:-mx-1 lg:px-1 lg:pb-1">
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-              <p className="text-xs text-gray-500 mb-1">Client</p>
-              <p className="text-sm font-semibold text-gray-900">{itinerary.client_name || 'No client'}</p>
+              <p className="text-xs text-gray-500 mb-1">{t('Client')}</p>
+              <p className="text-sm font-semibold text-gray-900">{itinerary.client_name || t('No client')}</p>
               {itinerary.client_email && (
                 <a href={`mailto:${itinerary.client_email}`} className="block text-xs text-primary-600 hover:underline truncate">{itinerary.client_email}</a>
               )}
@@ -1382,7 +1395,7 @@ export default function ViewItineraryPage() {
                   {/* Sent from the connected Gmail, so it lands in the inbox and the client's history. */}
                   {itinerary.client_email && user?.id && (
                     <button type="button" onClick={() => setShowEmail(true)} className="px-2 py-1 text-xs font-medium rounded-md border border-blue-300 text-blue-700 hover:bg-blue-50">
-                      Email
+                      {t('Email')}
                     </button>
                   )}
                   {itinerary.client_phone && <a
@@ -1394,50 +1407,50 @@ export default function ViewItineraryPage() {
                     WhatsApp
                   </a>}
                   <button type="button" onClick={() => selectTab('messages')} className="px-2 py-1 text-xs font-medium rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50">
-                    Messages
+                    {t('Messages')}
                   </button>
                 </div>
               )}
               {!showLanguage && (
-                <button type="button" onClick={() => setShowLanguage(true)} className="mt-2 text-xs text-primary-600 hover:underline">Customer language</button>
+                <button type="button" onClick={() => setShowLanguage(true)} className="mt-2 text-xs text-primary-600 hover:underline">{t('Customer language')}</button>
               )}
             </div>
             {showLanguage && languageCard}
 
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 space-y-1.5">
               <div className="flex items-center justify-between">
-                <p className="text-xs text-gray-500">Price</p>
+                <p className="text-xs text-gray-500">{t('Price')}</p>
                 <span className={`inline-block px-2 py-0.5 rounded border text-xs font-medium ${getStatusBadge(itinerary.status)}`}>
-                  {itinerary.status.charAt(0).toUpperCase() + itinerary.status.slice(1)}
+                  {t(serviceTypeLabel(itinerary.status), undefined, 'trip')}
                 </span>
               </div>
-              <p className="text-xl font-bold text-gray-900">{itinerary.currency} {effectiveTotalCost.toFixed(2)}</p>
-              <p className="text-xs text-gray-500">{itinerary.total_days} days · {itinerary.num_adults + (itinerary.num_children || 0)} travellers</p>
+              <p className="text-xl font-bold text-gray-900">{total(effectiveTotalCost, itinerary.currency)}</p>
+              <p className="text-xs text-gray-500">{tn(itinerary.total_days, { one: '{count} day', other: '{count} days' })} · {tn(itinerary.num_adults + (itinerary.num_children || 0), { one: '{count} traveller', other: '{count} travellers' })}</p>
               {actualPnl && (
                 <dl className="pt-2 mt-2 border-t border-gray-100 text-xs grid grid-cols-2 gap-y-1">
                   {actualPnl.invoice_count === 0 ? (
-                    <><dt className="text-gray-500">Invoice</dt><dd className="text-right text-gray-700">none yet</dd></>
+                    <><dt className="text-gray-500">{t('Invoice')}</dt><dd className="text-right text-gray-700">{t('none yet')}</dd></>
                   ) : (
                     <>
-                      <dt className="text-gray-500">Paid</dt>
-                      <dd className="text-right text-gray-900">{itinerary.currency} {actualPnl.total_paid.toFixed(2)}</dd>
-                      <dt className="text-gray-500">Balance due</dt>
+                      <dt className="text-gray-500">{t('Paid')}</dt>
+                      <dd className="text-right text-gray-900">{total(actualPnl.total_paid, itinerary.currency)}</dd>
+                      <dt className="text-gray-500">{t('Balance due')}</dt>
                       <dd className={`text-right font-medium ${actualPnl.total_revenue - actualPnl.total_paid > 0.005 ? 'text-amber-700' : 'text-green-700'}`}>
-                        {itinerary.currency} {Math.max(0, actualPnl.total_revenue - actualPnl.total_paid).toFixed(2)}
+                        {total(Math.max(0, actualPnl.total_revenue - actualPnl.total_paid), itinerary.currency)}
                       </dd>
                     </>
                   )}
-                  <dt className="text-gray-500">Costs recorded</dt>
-                  <dd className="text-right text-gray-900">{itinerary.currency} {actualPnl.total_expenses.toFixed(2)}</dd>
+                  <dt className="text-gray-500">{t('Costs recorded')}</dt>
+                  <dd className="text-right text-gray-900">{total(actualPnl.total_expenses, itinerary.currency)}</dd>
                   {actualPnl.invoice_count > 0 && (
                     <>
-                      <dt className="text-gray-500">Profit so far</dt>
-                      <dd className="text-right font-medium text-gray-900">{itinerary.currency} {actualPnl.gross_profit.toFixed(2)}</dd>
+                      <dt className="text-gray-500">{t('Profit so far')}</dt>
+                      <dd className="text-right font-medium text-gray-900">{total(actualPnl.gross_profit, itinerary.currency)}</dd>
                     </>
                   )}
                 </dl>
               )}
-              <button type="button" onClick={() => selectTab('finance')} className="text-xs text-primary-600 hover:underline">Open finance</button>
+              <button type="button" onClick={() => selectTab('finance')} className="text-xs text-primary-600 hover:underline">{t('Open finance')}</button>
             </div>
 
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
@@ -1456,11 +1469,11 @@ export default function ViewItineraryPage() {
                   <>
                     {note && (
                       <div className="mt-3 pt-3 border-t border-gray-100">
-                        <p className="text-xs text-gray-500 mb-1">Notes</p>
+                        <p className="text-xs text-gray-500 mb-1">{t('Notes')}</p>
                         <p className="text-sm text-gray-700 whitespace-pre-line">{note}</p>
                       </div>
                     )}
-                    {source && <p className="mt-3 text-xs text-gray-400">Source: {source}</p>}
+                    {source && <p className="mt-3 text-xs text-gray-400">{t('Source:')} {source}</p>}
                   </>
                 )
               })()}
@@ -1473,44 +1486,44 @@ export default function ViewItineraryPage() {
 
           <div className="lg:order-1 min-w-0 space-y-4">
             {/* TABS — the itinerary, running it, the money, the messages. */}
-            <nav className="flex gap-1 border-b border-gray-200 overflow-x-auto" aria-label="Itinerary sections">
-              {TABS.map(t => (
+            <nav className="flex gap-1 border-b border-gray-200 overflow-x-auto" aria-label={t('Itinerary sections')}>
+              {TABS.map(section => (
                 <button
-                  key={t.key}
+                  key={section.key}
                   type="button"
-                  onClick={() => selectTab(t.key)}
-                  aria-current={tab === t.key ? 'page' : undefined}
+                  onClick={() => selectTab(section.key)}
+                  aria-current={tab === section.key ? 'page' : undefined}
                   className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap ${
-                    tab === t.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+                    tab === section.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-800'
                   }`}
                 >
-                  {t.label}
+                  {t(section.label)}
                 </button>
               ))}
             </nav>
 
             {tab === 'itinerary' && (
               <div className="space-y-4">
-        <ItineraryMap days={mapDays} cities={mapCities} pins={mapPins} taps={mapTaps} />
+        <ItineraryMap days={mapDays} cities={mapCities} pins={mapPins} taps={mapTaps.map(tap => ({ lat: tap.lat, lng: tap.lng, label: [language === 'en' ? tap.kind.replace(/_/g, ' ') : t(eventLabel(tap.kind), undefined, 'trip'), tap.who, moment(tap.at)].filter(Boolean).join(' · ') }))} words={mapLabels(t)} title={t('Route map')} />
         {/* DAY CONTROLS */}
         <div className="flex flex-wrap justify-between items-center gap-2">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Daily Itinerary</h2>
+            <h2 className="text-lg font-semibold text-gray-900">{t('Daily Itinerary')}</h2>
             {/* How costs are kept: a setting, not a card. Manual lets a cost
                 below be typed over. */}
             <p className="text-xs text-gray-500 flex items-center gap-1.5">
               {costMode === 'auto' ? <Calculator className="w-3.5 h-3.5" /> : <Settings className="w-3.5 h-3.5 text-amber-600" />}
-              Costs: {costMode === 'auto' ? 'automatic, from your rates' : 'manual — click a cost below to change it'}
+              {t('Costs:')} {costMode === 'auto' ? t('automatic, from your rates') : t('manual — click a cost below to change it')}
               {' · '}
               <button type="button" onClick={handleToggleCostMode} disabled={savingCostMode} className="text-primary-600 hover:underline disabled:opacity-50">
-                {costMode === 'auto' ? 'switch to manual' : 'switch to automatic'}
+                {costMode === 'auto' ? t('switch to manual') : t('switch to automatic')}
               </button>
-              {costModeChanged && <span className="text-green-600 flex items-center gap-0.5"><Check className="w-3 h-3" />Saved</span>}
+              {costModeChanged && <span className="text-green-600 flex items-center gap-0.5"><Check className="w-3 h-3" />{t('Saved')}</span>}
             </p>
           </div>
           <div className="flex gap-2">
-            <button onClick={expandAll} className="px-3 py-1.5 text-xs bg-primary-600 text-white rounded-md hover:bg-primary-700 transition-colors">Expand All</button>
-            <button onClick={collapseAll} className="px-3 py-1.5 text-xs border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">Collapse All</button>
+            <button onClick={expandAll} className="px-3 py-1.5 text-xs bg-primary-600 text-white rounded-md hover:bg-primary-700 transition-colors">{t('Expand All')}</button>
+            <button onClick={collapseAll} className="px-3 py-1.5 text-xs border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">{t('Collapse All')}</button>
           </div>
         </div>
 
@@ -1522,13 +1535,13 @@ export default function ViewItineraryPage() {
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-primary-600 text-white rounded-md flex items-center justify-center font-semibold text-sm">{day.day_number}</div>
                   <div className="text-left">
-                    <h3 className="text-sm font-semibold text-gray-900">{day.title || `Day ${day.day_number}`}</h3>
-                    <p className="text-xs text-gray-500">{new Date(day.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{day.city && ` • ${day.city}`}</p>
+                    <h3 className="text-sm font-semibold text-gray-900">{day.title || t('Day {n}', { n: day.day_number })}</h3>
+                    <p className="text-xs text-gray-500">{shortDay(day.date)}{day.city && ` • ${day.city}`}</p>
                     <ResourceChips items={dayResources(coverage, day.day_number)} />
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  {day.services.length > 0 && <span className="text-xs text-gray-500 whitespace-nowrap">{itinerary.currency} {dayTotal(day).toFixed(2)}</span>}
+                  {day.services.length > 0 && <span className="text-xs text-gray-500 whitespace-nowrap">{total(dayTotal(day), itinerary.currency)}</span>}
                   {expandedDays.has(day.day_number) ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
                 </div>
               </button>
@@ -1537,8 +1550,8 @@ export default function ViewItineraryPage() {
                   {day.description && <div className="mb-4"><p className="text-sm text-gray-700 whitespace-pre-line">{day.description}</p></div>}
                   {dayResources(coverage, day.day_number).some(r => r.state === 'missing') && (
                     <p className="mb-4 text-xs text-amber-800 bg-amber-50 border border-dashed border-amber-300 rounded px-2 py-1.5 flex items-center justify-between gap-2">
-                      <span>{dayResources(coverage, day.day_number).filter(r => r.state === 'missing').map(r => r.label).join(', ')} still to assign for this day.</span>
-                      <button type="button" onClick={() => runAttention('assign_resources')} className="shrink-0 font-medium underline hover:no-underline">Assign</button>
+                      <span>{t('{list} still to assign for this day.', { list: dayResources(coverage, day.day_number).filter(r => r.state === 'missing').map(r => t(r.label)).join(', ') })}</span>
+                      <button type="button" onClick={() => runAttention('assign_resources')} className="shrink-0 font-medium underline hover:no-underline">{t('Assign')}</button>
                     </p>
                   )}
                   {/* The day's services as a table — Service · Type · Qty · Cost, with
@@ -1549,10 +1562,10 @@ export default function ViewItineraryPage() {
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="text-xs text-gray-500 border-b border-gray-200">
-                            <th className="text-left font-medium py-1.5 pr-2">Service</th>
-                            <th className="text-left font-medium py-1.5 px-2 hidden sm:table-cell">Type</th>
-                            <th className="text-right font-medium py-1.5 px-2">Qty</th>
-                            <th className="text-right font-medium py-1.5 pl-2">Cost</th>
+                            <th className="text-left font-medium py-1.5 pr-2">{t('Service')}</th>
+                            <th className="text-left font-medium py-1.5 px-2 hidden sm:table-cell">{t('Type')}</th>
+                            <th className="text-right font-medium py-1.5 px-2">{t('Qty')}</th>
+                            <th className="text-right font-medium py-1.5 pl-2">{t('Cost')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -1566,19 +1579,19 @@ export default function ViewItineraryPage() {
                                     <span className="leading-5 pt-0.5">{getServiceIcon(service.service_type)}</span>
                                     <div className="min-w-0">
                                       <p className="font-medium text-gray-900">{serviceLabel(service.service_name)}</p>
-                                      <p className="text-xs text-gray-500 sm:hidden">{serviceTypeLabel(service.service_type)}</p>
+                                      <p className="text-xs text-gray-500 sm:hidden">{t(serviceTypeLabel(service.service_type))}</p>
                                       {service.notes && <p className="text-xs text-gray-600 mt-0.5">{service.notes}</p>}
                                       {stale && (
                                         <p className="mt-1 inline-block text-xs text-amber-800 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5" data-testid="overnight-stale">
                                           <AlertTriangle className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />{rate === 'switched_off'
-                                            ? 'Switched off in your rates — this night can no longer be re-priced or booked from it. Switch it back on in Rates, or choose another.'
-                                            : 'No longer in your rates — it was removed after this itinerary was priced. Check the night before confirming it.'}
+                                            ? t('Switched off in your rates — this night can no longer be re-priced or booked from it. Switch it back on in Rates, or choose another.')
+                                            : t('No longer in your rates — it was removed after this itinerary was priced. Check the night before confirming it.')}
                                         </p>
                                       )}
                                     </div>
                                   </div>
                                 </td>
-                                <td className="py-2 px-2 align-top text-xs text-gray-600 hidden sm:table-cell">{serviceTypeLabel(service.service_type)}</td>
+                                <td className="py-2 px-2 align-top text-xs text-gray-600 hidden sm:table-cell">{t(serviceTypeLabel(service.service_type))}</td>
                                 <td className="py-2 px-2 align-top text-right text-gray-700">{service.quantity}</td>
                                 <td className="py-2 pl-2 align-top text-right whitespace-nowrap">
                                   {costMode === 'manual' && editingServiceId === service.id ? (
@@ -1588,8 +1601,8 @@ export default function ViewItineraryPage() {
                                       <button onClick={handleCancelEditCost} className="p-1 text-gray-400 hover:bg-gray-100 rounded"><X className="w-4 h-4" /></button>
                                     </div>
                                   ) : (
-                                    <button onClick={() => handleStartEditCost(service)} disabled={costMode !== 'manual'} className={`font-semibold ${costMode === 'manual' ? 'text-amber-700 hover:text-amber-800 cursor-pointer underline decoration-dashed underline-offset-2' : 'text-gray-900 cursor-default'}`} title={costMode === 'manual' ? 'Click to edit' : 'Switch to Manual mode to edit'}>
-                                      {itinerary.currency} {service.total_cost.toFixed(2)}
+                                    <button onClick={() => handleStartEditCost(service)} disabled={costMode !== 'manual'} className={`font-semibold ${costMode === 'manual' ? 'text-amber-700 hover:text-amber-800 cursor-pointer underline decoration-dashed underline-offset-2' : 'text-gray-900 cursor-default'}`} title={costMode === 'manual' ? t('Click to edit') : t('Switch to Manual mode to edit')}>
+                                      {total(service.total_cost, itinerary.currency)}
                                     </button>
                                   )}
                                 </td>
@@ -1600,14 +1613,14 @@ export default function ViewItineraryPage() {
 
                       </table>
                       <div className="mt-1 pt-2 border-t border-gray-200 flex items-center justify-between gap-2 text-sm">
-                        <Link href={`/itineraries/${itinerary.id}/edit?addService=${day.id}`} className="text-xs text-primary-600 hover:underline">+ Add service</Link>
-                        <span className="text-gray-500 text-xs">Day total <span className="ml-1 text-sm font-semibold text-gray-900">{itinerary.currency} {dayTotal(day).toFixed(2)}</span></span>
+                        <Link href={`/itineraries/${itinerary.id}/edit?addService=${day.id}`} className="text-xs text-primary-600 hover:underline">{t('+ Add service')}</Link>
+                        <span className="text-gray-500 text-xs">{t('Day total')} <span className="ml-1 text-sm font-semibold text-gray-900">{total(dayTotal(day), itinerary.currency)}</span></span>
                       </div>
                     </div>
                   ) : (
                     <div className="text-center py-6 text-gray-500">
-                      <p className="text-sm">No services added yet</p>
-                      <Link href={`/itineraries/${itinerary.id}/edit?addService=${day.id}`} className="mt-1 inline-block text-xs text-primary-600 hover:underline">+ Add service</Link>
+                      <p className="text-sm">{t('No services added yet')}</p>
+                      <Link href={`/itineraries/${itinerary.id}/edit?addService=${day.id}`} className="mt-1 inline-block text-xs text-primary-600 hover:underline">{t('+ Add service')}</Link>
                     </div>
                   )}
                   {/* The hotel or ship, not just the city: the property is on the
@@ -1617,7 +1630,7 @@ export default function ViewItineraryPage() {
                     const stay = overnightLabel(property, day.overnight_city)
                     return stay ? (
                       <div className="mt-3 pt-3 border-t border-gray-200">
-                        <p className="text-xs text-gray-600"><Moon className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-gray-500" />Overnight in <span className="font-medium">{stay}</span></p>
+                        <p className="text-xs text-gray-600"><Moon className="inline w-3.5 h-3.5 -mt-0.5 mr-1 text-gray-500" />{t('Overnight in')} <span className="font-medium">{stay}</span></p>
                       </div>
                     ) : null
                   })()}
@@ -1627,7 +1640,7 @@ export default function ViewItineraryPage() {
           ))}
         </div>
 
-        {days.length === 0 && <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8 text-center"><p className="text-sm text-gray-500">No days planned yet</p></div>}
+        {days.length === 0 && <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8 text-center"><p className="text-sm text-gray-500">{t('No days planned yet')}</p></div>}
               </div>
             )}
 
@@ -1654,7 +1667,7 @@ export default function ViewItineraryPage() {
             today={facts.today}
             people={(assignments ?? [])
               .filter(a => a.id && String(a.status ?? '').toLowerCase() !== 'cancelled')
-              .map(a => ({ id: a.id!, label: `${COVERAGE_LABELS[a.resource_type as CoverageType] ?? a.resource_type}: ${a.resource_name ?? ''}`.trim() }))}
+              .map(a => ({ id: a.id!, label: `${t(COVERAGE_LABELS[a.resource_type as CoverageType] ?? a.resource_type)}: ${a.resource_name ?? ''}`.trim() }))}
           />
         </div>
 
@@ -1673,7 +1686,7 @@ export default function ViewItineraryPage() {
           creatingInvoice={generatingInvoice}
           openSignal={paymentSignal}
           onOpened={clearPaymentSignal}
-          onChanged={() => { setExpenseRefreshTrigger(t => t + 1); checkExistingInvoice() }}
+          onChanged={() => { setExpenseRefreshTrigger(n => n + 1); checkExistingInvoice() }}
         />
 
         {/* PROFIT & LOSS */}
@@ -1705,22 +1718,22 @@ export default function ViewItineraryPage() {
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900">WhatsApp to {itinerary.client_name || 'the client'}</h3>
-              <p className="text-xs text-gray-500">{itinerary.client_phone || 'No phone number'}{itinerary.status === 'sent' && ' · Quote sent'}</p>
+              <h3 className="text-sm font-semibold text-gray-900">{t('WhatsApp to')} {itinerary.client_name || t('the client')}</h3>
+              <p className="text-xs text-gray-500">{itinerary.client_phone || t('No phone number')}{itinerary.status === 'sent' && ` · ${t('Quote sent')}`}</p>
             </div>
             {/* Where the payment stands, before reminding or thanking anyone for it. */}
             {actualPnl && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 {actualPnl.invoice_count === 0 ? (
-                  <span className="text-gray-600">No invoice yet</span>
+                  <span className="text-gray-600">{t('No invoice yet')}</span>
                 ) : (
                   <>
-                    <span className="text-gray-600">Invoiced <span className="font-semibold text-gray-900">{itinerary.currency} {actualPnl.total_revenue.toFixed(2)}</span></span>
-                    <span className="text-gray-600">Paid <span className="font-semibold text-gray-900">{itinerary.currency} {actualPnl.total_paid.toFixed(2)}</span></span>
+                    <span className="text-gray-600">{t('Invoiced')} <span className="font-semibold text-gray-900">{total(actualPnl.total_revenue, itinerary.currency)}</span></span>
+                    <span className="text-gray-600">{t('Paid')} <span className="font-semibold text-gray-900">{total(actualPnl.total_paid, itinerary.currency)}</span></span>
                     {actualPnl.total_revenue - actualPnl.total_paid > 0.005 ? (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">Balance due {itinerary.currency} {(actualPnl.total_revenue - actualPnl.total_paid).toFixed(2)}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">{t('Balance due')} {total(actualPnl.total_revenue - actualPnl.total_paid, itinerary.currency)}</span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-800 font-medium">Paid in full</span>
+                      <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-800 font-medium">{t('Paid in full')}</span>
                     )}
                   </>
                 )}
@@ -1728,15 +1741,15 @@ export default function ViewItineraryPage() {
             )}
           </div>
           {!itinerary.client_phone ? (
-            <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">Add the client&apos;s phone number (Edit itinerary) to send WhatsApp messages.</p>
+            <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">{t("Add the client's phone number (Edit itinerary) to send WhatsApp messages.")}</p>
           ) : (
             <div className="mt-3 flex flex-wrap items-start gap-2">
-              {itinerary.status === 'draft' && <WhatsAppButton variant="quiet" itineraryId={itinerary.id} type="status" status="confirmed" onSuccess={() => { setSendSuccess('Booking confirmation sent!'); setTimeout(() => setSendSuccess(null), 5000); fetchItinerary() }} />}
-              {itinerary.status !== 'completed' && <WhatsAppButton variant="quiet" itineraryId={itinerary.id} type="status" status="pending_payment" onSuccess={() => { setSendSuccess('Payment reminder sent!'); setTimeout(() => setSendSuccess(null), 5000) }} />}
-              <WhatsAppButton variant="quiet" itineraryId={itinerary.id} type="status" status="paid" onSuccess={() => { setSendSuccess('Payment confirmation sent!'); setTimeout(() => setSendSuccess(null), 5000); fetchItinerary() }} />
+              {itinerary.status === 'draft' && <WhatsAppButton variant="quiet" itineraryId={itinerary.id} type="status" status="confirmed" onSuccess={() => { setSendSuccess(msg('Booking confirmation sent!')); setTimeout(() => setSendSuccess(null), 5000); fetchItinerary() }} />}
+              {itinerary.status !== 'completed' && <WhatsAppButton variant="quiet" itineraryId={itinerary.id} type="status" status="pending_payment" onSuccess={() => { setSendSuccess(msg('Payment reminder sent!')); setTimeout(() => setSendSuccess(null), 5000) }} />}
+              <WhatsAppButton variant="quiet" itineraryId={itinerary.id} type="status" status="paid" onSuccess={() => { setSendSuccess(msg('Payment confirmation sent!')); setTimeout(() => setSendSuccess(null), 5000); fetchItinerary() }} />
               {days.length > 0 && itinerary.status !== 'cancelled' && (
                 <button type="button" onClick={() => setShowPickup(true)} className="px-3 py-1.5 border border-gray-300 bg-white text-gray-700 rounded-md hover:bg-gray-50 text-sm font-medium flex items-center gap-1.5">
-                  <Send className="w-4 h-4" /> Pickup details
+                  <Send className="w-4 h-4" /> {t('Pickup details')}
                 </button>
               )}
             </div>
@@ -1757,17 +1770,18 @@ export default function ViewItineraryPage() {
 
 /** A day's guide, vehicle, driver… as chips: who is assigned, or dashed amber when still needed. */
 function ResourceChips({ items }: { items: DayResource[] }) {
+  const { t, language } = useI18n()
   if (items.length === 0) return null
   return (
     <span className="mt-1 flex flex-wrap gap-1">
       {items.map(r =>
         r.state === 'assigned' ? (
-          <span key={r.type} className="inline-flex max-w-[14rem] items-center rounded border border-green-200 bg-green-50 px-1.5 py-0.5 text-xs text-green-800" title={`${r.label}: ${r.names.join(', ')}`}>
-            <span className="truncate">{r.label}: {r.names.join(', ')}</span>
+          <span key={r.type} className="inline-flex max-w-[14rem] items-center rounded border border-green-200 bg-green-50 px-1.5 py-0.5 text-xs text-green-800" title={`${t(r.label)}: ${r.names.join(', ')}`}>
+            <span className="truncate">{t(r.label)}: {r.names.join(', ')}</span>
           </span>
         ) : (
-          <span key={r.type} className="inline-flex items-center rounded border border-dashed border-amber-400 bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800" title={`No ${r.label.toLowerCase()} assigned for this day`}>
-            {r.label} needed
+          <span key={r.type} className="inline-flex items-center rounded border border-dashed border-amber-400 bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800" title={t('No {what} assigned for this day', { what: language === 'en' ? r.label.toLowerCase() : t(r.label) })}>
+            {t('{what} needed', { what: t(r.label) })}
           </span>
         ),
       )}

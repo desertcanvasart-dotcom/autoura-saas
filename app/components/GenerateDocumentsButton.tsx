@@ -1,8 +1,10 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileText, ChevronDown, Loader2, Check, AlertCircle, Hotel, Car, UserRound, ClipboardList, Ship, Eye } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { withReturnTo } from '@/lib/nav/return-to'
 
 interface GenerateDocumentsButtonProps {
@@ -15,15 +17,16 @@ interface GenerateDocumentsButtonProps {
 }
 
 const DOCUMENT_TYPES = [
-  { value: 'all', label: 'Generate All', icon: FileText },
-  { value: 'hotel_voucher', label: 'Hotel Vouchers', icon: Hotel },
-  { value: 'transport_voucher', label: 'Transport Vouchers', icon: Car },
-  { value: 'guide_assignment', label: 'Guide Assignments', icon: UserRound },
-  { value: 'service_order', label: 'Service Orders (Meals & Entrance)', icon: ClipboardList },
-  { value: 'cruise_voucher', label: 'Cruise Vouchers', icon: Ship },
+  { value: 'all', label: msg('Generate All'), icon: FileText },
+  { value: 'hotel_voucher', label: msg('Hotel Vouchers'), icon: Hotel },
+  { value: 'transport_voucher', label: msg('Transport Vouchers'), icon: Car },
+  { value: 'guide_assignment', label: msg('Guide Assignments'), icon: UserRound },
+  { value: 'service_order', label: msg('Service Orders (Meals & Entrance)'), icon: ClipboardList },
+  { value: 'cruise_voucher', label: msg('Cruise Vouchers'), icon: Ship },
 ]
 
-export default function GenerateDocumentsButton({ itineraryId, itineraryCode, label = 'Documents', quiet = false }: GenerateDocumentsButtonProps) {
+export default function GenerateDocumentsButton({ itineraryId, itineraryCode, label = msg('Documents'), quiet = false }: GenerateDocumentsButtonProps) {
+  const { t, tn, language } = useI18n()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -78,12 +81,16 @@ export default function GenerateDocumentsButton({ itineraryId, itineraryCode, la
       const data = await response.json()
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to generate documents')
+        throw new Error(data.error || msg('Failed to generate documents'))
       }
 
       setResult({
         success: true,
-        message: data.message || `Generated ${data.documents?.length || 0} document(s)`
+        message: language === 'en' && data.message ? data.message : [
+          data.count ? tn(data.count, { one: '{count} document created', other: '{count} documents created' }) : '',
+          data.updated ? tn(data.updated, { one: '{count} document updated', other: '{count} documents updated' }) : '',
+          data.retired ? tn(data.retired, { one: '{count} no longer needed cancelled', other: '{count} no longer needed cancelled' }) : '',
+        ].filter(Boolean).join(', ') || t('The documents already match the trip. Nothing to change.')
       })
 
       // Navigate to documents page for this itinerary
@@ -95,7 +102,7 @@ export default function GenerateDocumentsButton({ itineraryId, itineraryCode, la
       console.error('Error generating documents:', error)
       setResult({
         success: false,
-        message: error.message || 'Failed to generate documents'
+        message: t(error.message || 'Failed to generate documents')
       })
     } finally {
       setGenerating(false)
@@ -123,12 +130,12 @@ export default function GenerateDocumentsButton({ itineraryId, itineraryCode, la
         {generating ? (
           <>
             <Loader2 size={16} className="animate-spin" />
-            <span>Generating...</span>
+            <span>{t('Generating...')}</span>
           </>
         ) : (
           <>
             <FileText size={16} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
             <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </>
         )}
@@ -143,12 +150,12 @@ export default function GenerateDocumentsButton({ itineraryId, itineraryCode, la
             className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 border-b border-gray-100"
           >
             <Eye className="w-4 h-4 text-gray-500" />
-            <span>View Documents</span>
+            <span>{t('View Documents')}</span>
           </button>
 
           {/* Divider with label */}
           <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50">
-            Generate New
+            {t('Generate New')}
           </div>
 
           {/* Generation Options */}
@@ -163,7 +170,7 @@ export default function GenerateDocumentsButton({ itineraryId, itineraryCode, la
               }`}
             >
               <type.icon className="w-4 h-4 text-gray-500" />
-              <span>{type.label}</span>
+              <span>{t(type.label)}</span>
             </button>
           ))}
         </div>

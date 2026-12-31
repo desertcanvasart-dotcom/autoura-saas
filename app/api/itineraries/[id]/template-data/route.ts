@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { tripServices } from '@/lib/itineraries/trip-services'
 import { effectiveItineraryTotal, totalAfterSale } from '@/lib/itinerary-client-total'
 import { formatMoney } from '@/lib/currency-totals'
@@ -18,7 +19,7 @@ export async function GET(
     }
     const { supabase } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const { id: itineraryId } = await params
@@ -36,7 +37,7 @@ export async function GET(
       .single()
 
     if (itineraryError || !itinerary) {
-      return NextResponse.json({ success: false, error: 'Itinerary not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Itinerary not found') }, { status: 404 })
     }
 
     const { data: days } = await supabase

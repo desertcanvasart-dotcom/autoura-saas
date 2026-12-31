@@ -1,9 +1,10 @@
 'use client'
 
+import { useTripWords } from '@/components/itineraries/useTripWords'
+import { serviceTypeLabel } from '@/lib/itineraries/display'
 import { useState, useEffect } from 'react'
 import { quotedMargin } from '@/lib/itineraries/margin'
 import { serviceClientPrice } from '@/lib/itinerary-client-total'
-import { getCurrencySymbol } from '@/lib/currency'
 import type { TripPnL } from '@/lib/trip-pnl'
 import { 
   TrendingUp,
@@ -77,6 +78,7 @@ export default function ItineraryPL({
   days,
   actual,
 }: ItineraryPLProps) {
+  const { t, tn, language, signed, percent: pct } = useTripWords()
   const [expanded, setExpanded] = useState(false)
   const [breakdown, setBreakdown] = useState<PLBreakdown[]>([])
   const [totals, setTotals] = useState({
@@ -138,7 +140,7 @@ export default function ItineraryPL({
 
 
   const formatCurrency = (amount: number) => {
-    return `${getCurrencySymbol(currency)}${amount.toFixed(2)}`
+    return signed(amount, currency)
   }
 
   const getMarginColor = (percent: number) => {
@@ -166,13 +168,13 @@ export default function ItineraryPL({
             <TrendingUp className="h-5 w-5 text-green-600" />
           </div>
           <div className="text-left">
-            <h3 className="text-sm font-semibold text-gray-900">Profit & Loss</h3>
-            <p className="text-xs text-gray-500">Quoted from the services; actual from invoices and expenses</p>
+            <h3 className="text-sm font-semibold text-gray-900">{t('Profit & Loss')}</h3>
+            <p className="text-xs text-gray-500">{t('Quoted from the services; actual from invoices and expenses')}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-gray-500">
-          <span className="hidden sm:inline">{expanded ? 'Hide breakdown' : 'By service type'}</span>
+          <span className="hidden sm:inline">{expanded ? t('Hide breakdown') : t('By service type')}</span>
           {expanded ? <ChevronUp className="h-5 w-5 text-gray-400" /> : <ChevronDown className="h-5 w-5 text-gray-400" />}
         </div>
       </button>
@@ -191,26 +193,26 @@ export default function ItineraryPL({
         return (
           <div className="px-5 pb-4 grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="p-3 rounded-lg border border-gray-200">
-              <p className="text-xs text-gray-500">Client price</p>
+              <p className="text-xs text-gray-500">{t('Client price')}</p>
               <p className="text-lg font-semibold text-blue-600">{formatCurrency(totals.clientPrice)}</p>
-              <p className="text-xs text-gray-400">What the client pays</p>
+              <p className="text-xs text-gray-400">{t('What the client pays')}</p>
             </div>
             <div className="p-3 rounded-lg border border-gray-200">
-              <p className="text-xs text-gray-500">Supplier cost</p>
+              <p className="text-xs text-gray-500">{t('Supplier cost')}</p>
               <p className="text-lg font-semibold text-gray-900">{formatCurrency(totals.supplierCost)}</p>
-              <p className="text-xs text-gray-400">The priced services</p>
+              <p className="text-xs text-gray-400">{t('The priced services')}</p>
             </div>
             <div className="p-3 rounded-lg border border-gray-200">
-              <p className="text-xs text-gray-500">Extra expenses</p>
+              <p className="text-xs text-gray-500">{t('Extra expenses')}</p>
               <p className="text-lg font-semibold text-gray-900">{extras == null ? '—' : formatCurrency(extras)}</p>
-              <p className="text-xs text-gray-400">{extras == null ? 'Not loaded' : 'Recorded beyond the suppliers'}</p>
+              <p className="text-xs text-gray-400">{extras == null ? t('Not loaded') : t('Recorded beyond the suppliers')}</p>
             </div>
             <div className={`p-3 rounded-lg border ${getMarginBg(netPercent)}`}>
-              <p className="text-xs text-gray-500">Net margin</p>
-              <p className={`text-lg font-bold ${getMarginColor(netPercent)}`}>{formatCurrency(net)} <span className="text-sm font-semibold">({netPercent.toFixed(1)}%)</span></p>
+              <p className="text-xs text-gray-500">{t('Net margin')}</p>
+              <p className={`text-lg font-bold ${getMarginColor(netPercent)}`}>{formatCurrency(net)} <span className="text-sm font-semibold">({pct(netPercent)})</span></p>
               <p className="text-xs text-gray-500">
-                Quoted {formatCurrency(totals.margin)} ({totals.marginPercent.toFixed(1)}%)
-                {commission !== 0 && <> · commissions {commission > 0 ? '+' : ''}{formatCurrency(commission)}</>}
+                {t('Quoted {amount} ({percent})', { amount: formatCurrency(totals.margin), percent: pct(totals.marginPercent) })}
+                {commission !== 0 && <> · {t('commissions')} {commission > 0 ? '+' : ''}{formatCurrency(commission)}</>}
               </p>
             </div>
           </div>
@@ -222,25 +224,25 @@ export default function ItineraryPL({
           supplier's confirmed cost is an expense here, never counted twice. */}
       {actual && (
         <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/60 text-xs flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span className="font-semibold text-gray-700">Actual so far</span>
+          <span className="font-semibold text-gray-700">{t('Actual so far')}</span>
           {actual.invoice_count === 0 ? (
             <span className="text-gray-600">
-              No invoice yet{actual.total_expenses > 0 ? ` · costs recorded ${formatCurrency(actual.total_expenses)}` : ''}. Actual profit shows once the trip is invoiced.
+              {t('No invoice yet')}{actual.total_expenses > 0 ? ` · ${t('costs recorded {amount}', { amount: formatCurrency(actual.total_expenses) })}` : ''}. {t('Actual profit shows once the trip is invoiced.')}
             </span>
           ) : (
             <>
-              <span className="text-gray-600">Invoiced <span className="font-medium text-gray-900">{formatCurrency(actual.total_revenue)}</span></span>
-              <span className="text-gray-600">Expenses <span className="font-medium text-gray-900">{formatCurrency(actual.total_expenses)}</span></span>
+              <span className="text-gray-600">{t('Invoiced')} <span className="font-medium text-gray-900">{formatCurrency(actual.total_revenue)}</span></span>
+              <span className="text-gray-600">{t('Expenses')} <span className="font-medium text-gray-900">{formatCurrency(actual.total_expenses)}</span></span>
               {actual.net_commission !== 0 && (
-                <span className="text-gray-600">Commissions <span className="font-medium text-gray-900">{actual.net_commission > 0 ? '+' : ''}{formatCurrency(actual.net_commission)}</span></span>
+                <span className="text-gray-600">{t('Commissions')} <span className="font-medium text-gray-900">{actual.net_commission > 0 ? '+' : ''}{formatCurrency(actual.net_commission)}</span></span>
               )}
               <span className={`font-semibold ${getMarginColor(actual.profit_margin)}`}>
-                Profit {formatCurrency(actual.gross_profit)} ({actual.profit_margin.toFixed(1)}% of revenue)
+                {t('Profit {amount} ({percent} of revenue)', { amount: formatCurrency(actual.gross_profit), percent: pct(actual.profit_margin) })}
               </span>
             </>
           )}
           {!actual.complete && (
-            <span className="text-amber-700">Incomplete: {actual.holes.length} line(s) in another currency had no rate and are left out.</span>
+            <span className="text-amber-700">{tn(actual.holes.length, { one: 'Incomplete: {count} line(s) in another currency had no rate and are left out.', other: 'Incomplete: {count} line(s) in another currency had no rate and are left out.' })}</span>
           )}
         </div>
       )}
@@ -248,7 +250,7 @@ export default function ItineraryPL({
       {expanded && (
         <div className="border-t border-gray-200">
           <div className="p-5">
-            <h4 className="text-sm font-semibold text-gray-900 mb-4">Breakdown by Service Type</h4>
+            <h4 className="text-sm font-semibold text-gray-900 mb-4">{t('Breakdown by Service Type')}</h4>
             <div className="space-y-3">
               {breakdown.map((item) => {
                 const Icon = SERVICE_ICONS[item.service_type] || SERVICE_ICONS.other
@@ -258,8 +260,8 @@ export default function ItineraryPL({
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <Icon className="w-5 h-5 text-gray-500" />
-                        <span className="text-sm font-medium text-gray-900 capitalize">{item.service_type.replace('_', ' ')}</span>
-                        <span className="text-xs text-gray-400">({item.count} items)</span>
+                        <span className={`text-sm font-medium text-gray-900 ${language === 'en' ? 'capitalize' : ''}`}>{language === 'en' ? item.service_type.replace('_', ' ') : t(serviceTypeLabel(item.service_type))}</span>
+                        <span className="text-xs text-gray-400">({tn(item.count, { one: '{count} items', other: '{count} items' })})</span>
                       </div>
                       <div className="flex items-center gap-4 text-sm">
                         <span className="text-gray-500">{formatCurrency(item.supplier_cost)}</span>
@@ -278,7 +280,7 @@ export default function ItineraryPL({
                         style={{ width: `${marginWidth}%` }}
                       />
                     </div>
-                    <p className="text-xs text-gray-400 mt-1 text-right">{item.margin_percent.toFixed(1)}% margin</p>
+                    <p className="text-xs text-gray-400 mt-1 text-right">{t('{percent} margin', { percent: pct(item.margin_percent) })}</p>
                   </div>
                 )
               })}
@@ -288,8 +290,7 @@ export default function ItineraryPL({
           <div className="px-5 pb-5">
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <p className="text-xs text-blue-700">
-                <strong>Note:</strong> Tips and water are typically pass-through costs with no margin. 
-                Transportation, guides, and entrances carry the standard {marginPercent}% markup.
+                <strong>{t('Note:')}</strong> {t('Tips and water are typically pass-through costs with no margin. Transportation, guides, and entrances carry the standard {percent}% markup.', { percent: marginPercent })}
               </p>
             </div>
           </div>

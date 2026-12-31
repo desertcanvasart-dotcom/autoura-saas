@@ -1,7 +1,9 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, MessageCircle, AlertTriangle } from 'lucide-react'
+import { useBookingWords } from '@/components/booking/useBookingWords'
 
 // ============================================
 // TRAVELLER CHAT — the office side of the trip thread
@@ -24,12 +26,13 @@ interface TripMessage {
 // Outcomes that mean "nobody was told" — worth a visible marker so a silent
 // notification channel is diagnosed here, not months later.
 const NOTIFY_PROBLEM: Record<string, string> = {
-  failed: 'Office notification failed',
-  not_configured: 'No notification channel is configured',
-  no_recipients: 'No one is reachable — no push subscriptions and no contact email',
+  failed: msg('Office notification failed'),
+  not_configured: msg('No notification channel is configured'),
+  no_recipients: msg('No one is reachable — no push subscriptions and no contact email'),
 }
 
 export default function TravellerChat({ itineraryId }: { itineraryId: string }) {
+  const { t, moment } = useBookingWords()
   const [messages, setMessages] = useState<TripMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [draft, setDraft] = useState('')
@@ -50,8 +53,8 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
 
   useEffect(() => {
     fetchMessages()
-    const t = setInterval(fetchMessages, 30000)
-    return () => clearInterval(t)
+    const poll = setInterval(fetchMessages, 30000)
+    return () => clearInterval(poll)
   }, [fetchMessages])
 
   // Reading happens when a human SEES the thread, not when it mounts —
@@ -89,12 +92,12 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
         body: JSON.stringify({ message: draft.trim() }),
       })
       const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to send')
+      if (!res.ok || !data.success) throw new Error(data.error || msg('Failed to send'))
       setMessages(prev => [...prev, data.message])
       setDraft('')
       markRead() // replying is reading, even if the observer never fired
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to send')
+      setError(e instanceof Error ? e.message : msg('Failed to send'))
     } finally {
       setSending(false)
     }
@@ -102,9 +105,7 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
 
   const fmtTime = (iso: string) => {
     try {
-      return new Date(iso).toLocaleString('en-GB', {
-        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-      })
+      return moment(iso)
     } catch { return iso }
   }
 
@@ -114,18 +115,18 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
     <div ref={rootRef} className="bg-white rounded-lg border border-gray-200 shadow-sm">
       <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
         <MessageCircle className="w-4 h-4 text-gray-500" />
-        <h3 className="text-sm font-semibold text-gray-900">Traveller chat</h3>
-        <span className="text-xs text-gray-400">shared with the traveller&rsquo;s trip page</span>
+        <h3 className="text-sm font-semibold text-gray-900">{t('Traveller chat')}</h3>
+        <span className="text-xs text-gray-400">{t('shared with the traveller’s trip page')}</span>
       </div>
 
       <div className="px-4 py-3 max-h-80 overflow-y-auto">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-gray-500 py-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading…
+            <Loader2 className="w-4 h-4 animate-spin" /> {t('Loading…')}
           </div>
         ) : messages.length === 0 ? (
           <p className="text-sm text-gray-400 py-2">
-            No messages yet. Anything you send here appears on the traveller&rsquo;s trip page.
+            {t('No messages yet. Anything you send here appears on the traveller’s trip page.')}
           </p>
         ) : (
           <ol className="space-y-2">
@@ -140,7 +141,7 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
                   <p className={`mt-1 text-xs ${m.direction === 'outbound' ? 'text-white/70' : 'text-gray-500'}`}>
                     {m.sender_name ? `${m.sender_name} · ` : ''}{fmtTime(m.created_at)}
                     {m.direction === 'inbound' && m.notify_outcome && NOTIFY_PROBLEM[m.notify_outcome] && (
-                      <span className="ml-1 text-amber-600" title={NOTIFY_PROBLEM[m.notify_outcome]}><AlertTriangle className="inline w-3 h-3 -mt-0.5 mr-0.5" />not notified</span>
+                      <span className="ml-1 text-amber-600" title={t(NOTIFY_PROBLEM[m.notify_outcome])}><AlertTriangle className="inline w-3 h-3 -mt-0.5 mr-0.5" />{t('not notified')}</span>
                     )}
                   </p>
                 </div>
@@ -157,7 +158,7 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
             maxLength={2000}
-            placeholder="Reply to the traveller…"
+            placeholder={t('Reply to the traveller…')}
             className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
           <button
@@ -165,10 +166,10 @@ export default function TravellerChat({ itineraryId }: { itineraryId: string }) 
             disabled={sending || !draft.trim()}
             className="px-4 py-2 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-40"
           >
-            {sending ? 'Sending…' : 'Send'}
+            {sending ? t('Sending…') : t('Send')}
           </button>
         </div>
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-2 text-sm text-red-600">{t(error)}</p>}
       </div>
     </div>
   )

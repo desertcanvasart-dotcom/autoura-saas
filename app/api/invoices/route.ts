@@ -7,6 +7,7 @@
 // Security: Requires authentication for all operations
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { gateRole } from '@/lib/api-role-gate'
 import { resolveDepositRule } from '@/lib/bookings/deposit-rule'
 import { NextRequest, NextResponse } from 'next/server'
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -95,7 +96,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('❌ Error fetching invoices:', error)
-      return NextResponse.json({ error: 'Failed to fetch invoices' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch invoices') }, { status: 500 })
     }
 
     // Flatten the response to include client_phone at the top level
@@ -112,7 +113,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(formattedData)
   } catch (error) {
     console.error('❌ Error in invoices GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -140,7 +141,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -149,7 +150,7 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     if (!body.client_name) {
       return NextResponse.json(
-        { error: 'Client name is required' },
+        { error: msg('Client name is required') },
         { status: 400 }
       )
     }
@@ -164,14 +165,14 @@ export async function POST(request: NextRequest) {
 
       if (itineraryError || !itinerary) {
         return NextResponse.json(
-          { error: 'Itinerary not found or access denied' },
+          { error: msg('Itinerary not found or access denied') },
           { status: 404 }
         )
       }
 
       if (itinerary.tenant_id !== tenant_id) {
         return NextResponse.json(
-          { error: 'Cannot create invoice for itinerary from another tenant' },
+          { error: msg('Cannot create invoice for itinerary from another tenant') },
           { status: 403 }
         )
       }
@@ -214,7 +215,7 @@ export async function POST(request: NextRequest) {
     // the typed total stood in for the trip, and a 300 deposit saved as 30.
     if ((invoiceType === 'deposit' || invoiceType === 'final') && !(Number(body.full_trip_cost) > 0)) {
       return NextResponse.json(
-        { success: false, error: 'A deposit or final invoice needs the trip and its full cost' },
+        { success: false, error: msg('A deposit or final invoice needs the trip and its full cost') },
         { status: 400 }
       )
     }
@@ -326,7 +327,7 @@ export async function POST(request: NextRequest) {
     // An invoice for nothing, or for less than nothing (a discount above the
     // subtotal), is refused — as an edit already was.
     if (!(totalAmount > 0)) {
-      return NextResponse.json({ success: false, error: 'The invoice total must be above 0' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('The invoice total must be above 0') }, { status: 400 })
     }
 
     const baseInvoice = {
@@ -362,7 +363,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('❌ Error creating invoice:', error)
-      return NextResponse.json({ error: 'Failed to create invoice' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to create invoice') }, { status: 500 })
     }
 
     // Stamp the extras this document bills, so the next invoice for the trip
@@ -386,7 +387,7 @@ export async function POST(request: NextRequest) {
         const { error: undoError } = await supabase.from('invoices').delete().eq('id', data.id)
         if (undoError) console.error('invoices: could not withdraw the double-billing invoice', data.id, undoError)
         return NextResponse.json(
-          { error: 'Another invoice for this trip was created at the same moment and already includes its extras. Refresh and check before creating another.' },
+          { error: msg('Another invoice for this trip was created at the same moment and already includes its extras. Refresh and check before creating another.') },
           { status: 409 }
         )
       }
@@ -400,7 +401,7 @@ export async function POST(request: NextRequest) {
     )
   } catch (error) {
     console.error('❌ Error in invoices POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 

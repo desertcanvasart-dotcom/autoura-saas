@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { gateRole } from '@/lib/api-role-gate'
 import { tripServices } from '@/lib/itineraries/trip-services'
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -63,21 +64,21 @@ export async function POST(request: NextRequest) {
 
     if (dbError || !itinerary) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary not found' },
+        { success: false, error: msg('Itinerary not found') },
         { status: 404 }
       )
     }
 
     if (!itinerary.client_phone) {
       return NextResponse.json(
-        { success: false, error: 'Client phone number not found' },
+        { success: false, error: msg('Client phone number not found') },
         { status: 400 }
       )
     }
 
     if (!itinerary.start_date || !itinerary.end_date) {
       return NextResponse.json(
-        { success: false, error: 'Itinerary start and end dates are required' },
+        { success: false, error: msg('Itinerary start and end dates are required') },
         { status: 400 }
       )
     }
