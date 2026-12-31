@@ -21,6 +21,7 @@ import {
   Filter,
   Rocket
 } from 'lucide-react'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 // ============================================
 // TYPES
@@ -258,7 +259,7 @@ export default function CapacityPage() {
 
   const loadItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       if (response.ok) {
         const result = await response.json()
         if (result.success) {

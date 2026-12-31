@@ -37,6 +37,7 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { formatMoney, formatTotals, type CurrencyTotals } from '@/lib/currency-totals'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
 
 interface Commission {
   id: string
@@ -206,7 +207,7 @@ export default function CommissionsPage() {
 
   const fetchItineraries = async () => {
     try {
-      const response = await fetch('/api/itineraries')
+      const response = await fetch(TRIP_PICKER_URL)
       if (response.ok) {
         const result = await response.json()
         setItineraries(result.data || result || [])
