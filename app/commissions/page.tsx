@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { todayLocal } from '@/lib/today'
 import { 
   Plus, 
@@ -34,10 +34,12 @@ import {
 import Link from 'next/link'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
-import { formatMoney, formatTotals, type CurrencyTotals } from '@/lib/currency-totals'
+import { type CurrencyTotals } from '@/lib/currency-totals'
+import { msg } from '@/lib/i18n/core'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { TRIP_PICKER_URL } from '@/lib/itineraries/picker'
+import { COMMISSION_STATUSES, useCommissionWords } from './useCommissionWords'
 
 interface Commission {
   id: string
@@ -91,28 +93,28 @@ interface Itinerary {
 }
 
 const CATEGORY_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
-    hotel: { label: 'Hotel', icon: Building, color: 'text-blue-600 bg-blue-50' },
-    shopping: { label: 'Shopping', icon: Store, color: 'text-primary-600 bg-primary-50' },
-    restaurant: { label: 'Restaurant', icon: UtensilsCrossed, color: 'text-amber-600 bg-amber-50' },
-    transport: { label: 'Transport', icon: Car, color: 'text-primary-600 bg-primary-50' },
-    cruise: { label: 'Cruise', icon: Ship, color: 'text-primary-600 bg-primary-50' },
-    attraction: { label: 'Attraction', icon: Receipt, color: 'text-amber-600 bg-amber-50' },
-    optional_tour: { label: 'Optional Tour', icon: MapPin, color: 'text-primary-600 bg-primary-50' },
-    activity: { label: 'Activity', icon: Sparkles, color: 'text-primary-600 bg-primary-50' },
-    show: { label: 'Show/Event', icon: Ticket, color: 'text-primary-600 bg-primary-50' },
-    spa: { label: 'Spa/Wellness', icon: Heart, color: 'text-red-600 bg-red-50' },
-    agent_referral: { label: 'Agent Referral', icon: Users, color: 'text-primary-600 bg-primary-50' },
-    partner: { label: 'Partner', icon: Handshake, color: 'text-primary-600 bg-primary-50' },
-    other: { label: 'Other', icon: MoreHorizontal, color: 'text-gray-600 bg-gray-50' }
+    hotel: { label: msg('Hotel'), icon: Building, color: 'text-blue-600 bg-blue-50' },
+    shopping: { label: msg('Shopping'), icon: Store, color: 'text-primary-600 bg-primary-50' },
+    restaurant: { label: msg('Restaurant'), icon: UtensilsCrossed, color: 'text-amber-600 bg-amber-50' },
+    transport: { label: msg('Transport'), icon: Car, color: 'text-primary-600 bg-primary-50' },
+    cruise: { label: msg('Cruise'), icon: Ship, color: 'text-primary-600 bg-primary-50' },
+    attraction: { label: msg('Attraction'), icon: Receipt, color: 'text-amber-600 bg-amber-50' },
+    optional_tour: { label: msg('Optional Tour'), icon: MapPin, color: 'text-primary-600 bg-primary-50' },
+    activity: { label: msg('Activity'), icon: Sparkles, color: 'text-primary-600 bg-primary-50' },
+    show: { label: msg('Show/Event'), icon: Ticket, color: 'text-primary-600 bg-primary-50' },
+    spa: { label: msg('Spa/Wellness'), icon: Heart, color: 'text-red-600 bg-red-50' },
+    agent_referral: { label: msg('Agent Referral'), icon: Users, color: 'text-primary-600 bg-primary-50' },
+    partner: { label: msg('Partner'), icon: Handshake, color: 'text-primary-600 bg-primary-50' },
+    other: { label: msg('Other'), icon: MoreHorizontal, color: 'text-gray-600 bg-gray-50' }
   }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-  pending: { label: 'Pending', color: 'text-amber-700 bg-amber-50', icon: Clock },
-  invoiced: { label: 'Invoiced', color: 'text-blue-700 bg-blue-50', icon: Receipt },
-  received: { label: 'Received', color: 'text-green-700 bg-green-50', icon: Check },
-  paid: { label: 'Paid', color: 'text-green-700 bg-green-50', icon: Check },
-  cancelled: { label: 'Cancelled', color: 'text-gray-500 bg-gray-100', icon: X },
-  disputed: { label: 'Disputed', color: 'text-red-700 bg-red-50', icon: AlertCircle }
+const STATUS_CONFIG: Record<string, { color: string; icon: any }> = {
+  pending: { color: 'text-amber-700 bg-amber-50', icon: Clock },
+  invoiced: { color: 'text-blue-700 bg-blue-50', icon: Receipt },
+  received: { color: 'text-green-700 bg-green-50', icon: Check },
+  paid: { color: 'text-green-700 bg-green-50', icon: Check },
+  cancelled: { color: 'text-gray-500 bg-gray-100', icon: X },
+  disputed: { color: 'text-red-700 bg-red-50', icon: AlertCircle }
 }
 
 interface FormData {
@@ -152,6 +154,10 @@ const initialFormData: FormData = {
 }
 
 export default function CommissionsPage() {
+  const { t, money, totals, statusName, rate, dayOf } = useCommissionWords()
+  // Read when a load fails, so a language that arrives late does not load twice.
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
   const [commissions, setCommissions] = useState<Commission[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -184,7 +190,7 @@ export default function CommissionsPage() {
         setSummary(result.summary || null)
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Could not load commissions')
+        showToast('error', tRef.current(err.error || 'Could not load commissions'))
       }
     } catch (error) {
       console.error('Error fetching commissions:', error)
@@ -252,11 +258,11 @@ export default function CommissionsPage() {
         fetchCommissions()
       } else {
         const error = await response.json()
-        showToast('error', error.error || 'Failed to save commission')
+        showToast('error', t(error.error || 'Failed to save commission'))
       }
     } catch (error) {
       console.error('Error saving commission:', error)
-      showToast('error', 'Failed to save commission')
+      showToast('error', t('Failed to save commission'))
     } finally {
       setSaving(false)
     }
@@ -285,7 +291,7 @@ export default function CommissionsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to delete this commission record?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete this commission record?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/commissions/${id}`, { method: 'DELETE' })
@@ -293,11 +299,11 @@ export default function CommissionsPage() {
         fetchCommissions()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Failed to delete commission')
+        showToast('error', t(err.error || 'Failed to delete commission'))
       }
     } catch (error) {
       console.error('Error deleting commission:', error)
-      showToast('error', 'Failed to delete commission')
+      showToast('error', t('Failed to delete commission'))
     }
   }
 
@@ -312,11 +318,11 @@ export default function CommissionsPage() {
         fetchCommissions()
       } else {
         const err = await response.json().catch(() => ({}))
-        showToast('error', err.error || 'Failed to update commission')
+        showToast('error', t(err.error || 'Failed to update commission'))
       }
     } catch (error) {
       console.error('Error updating commission:', error)
-      showToast('error', 'Failed to update commission')
+      showToast('error', t('Failed to update commission'))
     }
   }
 
@@ -340,8 +346,6 @@ export default function CommissionsPage() {
     )
   })
 
-  const formatCurrency = (amount: number, currency: string = 'EUR') => formatMoney(amount, currency)
-
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -353,14 +357,14 @@ export default function CommissionsPage() {
   return (
     <div className="p-6 space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-primary-50 rounded-lg">
             <Handshake className="h-5 w-5 text-primary-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Commission Tracking</h1>
-            <p className="text-sm text-gray-500">Track commissions from hotels, shops, and partners</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Commission Tracking')}</h1>
+            <p className="text-sm text-gray-500">{t('Track commissions from hotels, shops, and partners')}</p>
           </div>
         </div>
         <button
@@ -368,73 +372,73 @@ export default function CommissionsPage() {
           className="flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
         >
           <Plus className="h-4 w-4" />
-          Add Commission
+          {t('Add Commission')}
         </button>
       </div>
 
       {/* Summary Cards */}
       {summary && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4">
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="h-4 w-4 text-green-500" />
-              <span className="text-xs text-gray-500">Receivable</span>
+              <span className="text-xs text-gray-500">{t('Receivable')}</span>
             </div>
-            <p className="text-xl font-bold text-green-600">{formatTotals(summary.total_receivable)}</p>
+            <p className="text-xl font-bold text-green-600">{totals(summary.total_receivable)}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <TrendingDown className="h-4 w-4 text-red-500" />
-              <span className="text-xs text-gray-500">Payable</span>
+              <span className="text-xs text-gray-500">{t('Payable')}</span>
             </div>
-            <p className="text-xl font-bold text-red-600">{formatTotals(summary.total_payable)}</p>
+            <p className="text-xl font-bold text-red-600">{totals(summary.total_payable)}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <Clock className="h-4 w-4 text-amber-500" />
-              <span className="text-xs text-gray-500">Pending In</span>
+              <span className="text-xs text-gray-500">{t('Pending In')}</span>
             </div>
-            <p className="text-xl font-bold text-amber-600">{formatTotals(summary.pending_receivable)}</p>
+            <p className="text-xl font-bold text-amber-600">{totals(summary.pending_receivable)}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <Clock className="h-4 w-4 text-amber-500" />
-              <span className="text-xs text-gray-500">Pending Out</span>
+              <span className="text-xs text-gray-500">{t('Pending Out')}</span>
             </div>
-            <p className="text-xl font-bold text-amber-600">{formatTotals(summary.pending_payable)}</p>
+            <p className="text-xl font-bold text-amber-600">{totals(summary.pending_payable)}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <Check className="h-4 w-4 text-primary-500" />
-              <span className="text-xs text-gray-500">Received</span>
+              <span className="text-xs text-gray-500">{t('Received')}</span>
             </div>
-            <p className="text-xl font-bold text-primary-600">{formatTotals(summary.received)}</p>
+            <p className="text-xl font-bold text-primary-600">{totals(summary.received)}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <Check className="h-4 w-4 text-blue-500" />
-              <span className="text-xs text-gray-500">Paid Out</span>
+              <span className="text-xs text-gray-500">{t('Paid Out')}</span>
             </div>
-            <p className="text-xl font-bold text-blue-600">{formatTotals(summary.paid)}</p>
+            <p className="text-xl font-bold text-blue-600">{totals(summary.paid)}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-1">
               <DollarSign className="h-4 w-4 text-primary-500" />
-              <span className="text-xs text-gray-500">Net</span>
+              <span className="text-xs text-gray-500">{t('Net')}</span>
             </div>
             <p className={`text-xl font-bold ${Object.values(summary.net_commission).every(v => v >= 0) ? 'text-green-600' : 'text-red-600'}`}>
-              {formatTotals(summary.net_commission)}
+              {totals(summary.net_commission)}
             </p>
           </div>
         </div>
       )}
 
       {/* Filters */}
-      <div className="flex items-center gap-4 bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-4 bg-white rounded-lg border border-gray-200 shadow-sm p-4">
+        <div className="relative flex-1 min-w-[12rem] max-w-sm">
           <input
             type="text"
-            placeholder="Search commissions..."
+            placeholder={t('Search commissions...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -447,9 +451,9 @@ export default function CommissionsPage() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="appearance-none pl-4 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white cursor-pointer"
           >
-            <option value="">All Types</option>
-            <option value="receivable">Receivable</option>
-            <option value="payable">Payable</option>
+            <option value="">{t('All Types')}</option>
+            <option value="receivable">{t('Receivable')}</option>
+            <option value="payable">{t('Payable')}</option>
           </select>
           <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
@@ -460,9 +464,9 @@ export default function CommissionsPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="appearance-none pl-4 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white cursor-pointer"
           >
-            <option value="">All Categories</option>
+            <option value="">{t('All Categories')}</option>
             {Object.entries(CATEGORY_CONFIG).map(([key, config]) => (
-              <option key={key} value={key}>{config.label}</option>
+              <option key={key} value={key}>{t(config.label)}</option>
             ))}
           </select>
           <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
@@ -474,12 +478,8 @@ export default function CommissionsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="appearance-none pl-4 pr-10 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white cursor-pointer"
           >
-            <option value="">All Status</option>
-            <option value="pending">Pending</option>
-            <option value="invoiced">Invoiced</option>
-            <option value="received">Received</option>
-            <option value="paid">Paid</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="">{t('All Status')}</option>
+            {COMMISSION_STATUSES.map(code => <option key={code} value={code}>{statusName(code)}</option>)}
           </select>
           <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
@@ -491,16 +491,16 @@ export default function CommissionsPage() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">Type</th>
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">Category</th>
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">Source / Supplier</th>
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">Itinerary</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase px-4 py-3">Base Amount</th>
-                <th className="text-center text-xs font-semibold text-gray-600 uppercase px-4 py-3">Rate</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase px-4 py-3">Commission</th>
-                <th className="text-center text-xs font-semibold text-gray-600 uppercase px-4 py-3">Status</th>
-                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">Date</th>
-                <th className="text-right text-xs font-semibold text-gray-600 uppercase px-4 py-3">Actions</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Type')}</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Category')}</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Source / Supplier')}</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Itinerary')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Base Amount')}</th>
+                <th className="text-center text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Rate')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Commission')}</th>
+                <th className="text-center text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Status')}</th>
+                <th className="text-left text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Date')}</th>
+                <th className="text-right text-xs font-semibold text-gray-600 uppercase px-4 py-3">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -508,12 +508,12 @@ export default function CommissionsPage() {
                 <tr>
                   <td colSpan={10} className="px-4 py-12 text-center">
                     <Handshake className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                    <p className="text-sm text-gray-500">No commissions found</p>
+                    <p className="text-sm text-gray-500">{t('No commissions found')}</p>
                     <button
                       onClick={openAddModal}
                       className="mt-3 text-sm text-primary-500 hover:underline font-medium"
                     >
-                      Add your first commission
+                      {t('Add your first commission')}
                     </button>
                   </td>
                 </tr>
@@ -537,13 +537,13 @@ export default function CommissionsPage() {
                           ) : (
                             <TrendingDown className="h-3 w-3" />
                           )}
-                          {commission.commission_type === 'receivable' ? 'In' : 'Out'}
+                          {commission.commission_type === 'receivable' ? t('In') : t('Out')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs font-medium ${categoryConfig.color}`}>
                           <CategoryIcon className="h-3 w-3" />
-                          {categoryConfig.label}
+                          {t(categoryConfig.label)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -565,12 +565,12 @@ export default function CommissionsPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="text-sm text-gray-600">
-                          {commission.base_amount > 0 ? formatCurrency(commission.base_amount, commission.currency) : '-'}
+                          {commission.base_amount > 0 ? money(commission.base_amount, commission.currency) : '-'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className="text-sm text-gray-600">
-                          {commission.commission_rate ? `${commission.commission_rate}%` : '-'}
+                          {commission.commission_rate ? rate(commission.commission_rate) : '-'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -578,18 +578,18 @@ export default function CommissionsPage() {
                           commission.commission_type === 'receivable' ? 'text-green-600' : 'text-red-600'
                         }`}>
                           {commission.commission_type === 'payable' ? '-' : ''}
-                          {formatCurrency(commission.commission_amount, commission.currency)}
+                          {money(commission.commission_amount, commission.currency)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${statusConfig.color}`}>
                           <StatusIcon className="h-3 w-3" />
-                          {statusConfig.label}
+                          {statusName(commission.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <span className="text-sm text-gray-600">
-                          {commission.transaction_date ? new Date(`${commission.transaction_date.slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '—'}
+                          {dayOf(commission.transaction_date)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -598,7 +598,7 @@ export default function CommissionsPage() {
                             <button
                               onClick={() => handleMarkAs(commission.id, commission.commission_type === 'receivable' ? 'received' : 'paid')}
                               className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-                              title={commission.commission_type === 'receivable' ? 'Mark as Received' : 'Mark as Paid'}
+                              title={commission.commission_type === 'receivable' ? t('Mark as Received') : t('Mark as Paid')}
                             >
                               <Check className="h-4 w-4" />
                             </button>
@@ -606,14 +606,14 @@ export default function CommissionsPage() {
                           <button
                             onClick={() => handleEdit(commission)}
                             className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                            title="Edit"
+                            title={t('Edit')}
                           >
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(commission.id)}
                             className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Delete"
+                            title={t('Delete')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -634,7 +634,7 @@ export default function CommissionsPage() {
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50 rounded-t-xl">
               <h2 className="text-lg font-semibold text-gray-900">
-                {editingId ? 'Edit Commission' : 'Add Commission'}
+                {editingId ? t('Edit Commission') : t('Add Commission')}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -647,8 +647,8 @@ export default function CommissionsPage() {
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               {/* Type Selection */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Commission Type</label>
-                <div className="grid grid-cols-2 gap-3">
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('Commission Type')}</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setFormData(prev => ({ ...prev, commission_type: 'receivable' }))}
@@ -661,9 +661,9 @@ export default function CommissionsPage() {
                     <TrendingUp className={`h-5 w-5 ${formData.commission_type === 'receivable' ? 'text-green-600' : 'text-gray-400'}`} />
                     <div className="text-left">
                       <p className={`text-sm font-medium ${formData.commission_type === 'receivable' ? 'text-green-700' : 'text-gray-700'}`}>
-                        Receivable (Income)
+                        {t('Receivable (Income)')}
                       </p>
-                      <p className="text-xs text-gray-500">Commission you receive</p>
+                      <p className="text-xs text-gray-500">{t('Commission you receive')}</p>
                     </div>
                   </button>
                   <button
@@ -678,9 +678,9 @@ export default function CommissionsPage() {
                     <TrendingDown className={`h-5 w-5 ${formData.commission_type === 'payable' ? 'text-red-600' : 'text-gray-400'}`} />
                     <div className="text-left">
                       <p className={`text-sm font-medium ${formData.commission_type === 'payable' ? 'text-red-700' : 'text-gray-700'}`}>
-                        Payable (Expense)
+                        {t('Payable (Expense)')}
                       </p>
-                      <p className="text-xs text-gray-500">Commission you pay out</p>
+                      <p className="text-xs text-gray-500">{t('Commission you pay out')}</p>
                     </div>
                   </button>
                 </div>
@@ -688,8 +688,8 @@ export default function CommissionsPage() {
 
               {/* Category */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
-                <div className="grid grid-cols-3 gap-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('Category')}</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {Object.entries(CATEGORY_CONFIG).map(([key, config]) => {
                     const Icon = config.icon
                     return (
@@ -705,7 +705,7 @@ export default function CommissionsPage() {
                       >
                         <Icon className={`h-4 w-4 ${formData.category === key ? 'text-primary-500' : 'text-gray-400'}`} />
                         <span className={`text-sm ${formData.category === key ? 'text-primary-500 font-medium' : 'text-gray-600'}`}>
-                          {config.label}
+                          {t(config.label)}
                         </span>
                       </button>
                     )
@@ -714,27 +714,27 @@ export default function CommissionsPage() {
               </div>
 
               {/* Source / Supplier */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Supplier (Optional)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Supplier (Optional)')}</label>
                   <select
                     value={formData.supplier_id}
                     onChange={(e) => setFormData(prev => ({ ...prev, supplier_id: e.target.value }))}
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                   >
-                    <option value="">Select Supplier</option>
+                    <option value="">{t('Select Supplier')}</option>
                     {suppliers.map(s => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Or Enter Source Name</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Or Enter Source Name')}</label>
                   <input
                     type="text"
                     value={formData.source_name}
                     onChange={(e) => setFormData(prev => ({ ...prev, source_name: e.target.value }))}
-                    placeholder="e.g., Khan El Khalili Shop"
+                    placeholder={t('e.g., Khan El Khalili Shop')}
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
@@ -742,13 +742,13 @@ export default function CommissionsPage() {
 
               {/* Itinerary Link */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Link to Itinerary (Optional)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('Link to Itinerary (Optional)')}</label>
                 <select
                   value={formData.itinerary_id}
                   onChange={(e) => setFormData(prev => ({ ...prev, itinerary_id: e.target.value }))}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
-                  <option value="">No Itinerary Link</option>
+                  <option value="">{t('No Itinerary Link')}</option>
                   {itineraries.map(it => (
                     <option key={it.id} value={it.id}>{it.itinerary_code} - {it.client_name}</option>
                   ))}
@@ -756,9 +756,9 @@ export default function CommissionsPage() {
               </div>
 
               {/* Financial Details */}
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Base Amount</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Base Amount')}</label>
                   <input
                     type="number"
                     value={formData.base_amount}
@@ -768,10 +768,10 @@ export default function CommissionsPage() {
                     min="0"
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Sale/booking amount</p>
+                  <p className="text-xs text-gray-500 mt-1">{t('Sale/booking amount')}</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Rate (%)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Rate (%)')}</label>
                   <input
                     type="number"
                     value={formData.commission_rate}
@@ -784,7 +784,7 @@ export default function CommissionsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Currency</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Currency')}</label>
                   <select
                     value={formData.currency}
                     onChange={(e) => setFormData(prev => ({ ...prev, currency: e.target.value }))}
@@ -794,7 +794,7 @@ export default function CommissionsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Commission Amount <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Commission Amount')} <span className="text-red-500">*</span></label>
                   <input
                     type="number"
                     value={formData.commission_amount}
@@ -809,9 +809,9 @@ export default function CommissionsPage() {
               </div>
 
               {/* Date and Status */}
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Transaction Date</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Transaction Date')}</label>
                   <input
                     type="date"
                     value={formData.transaction_date}
@@ -820,7 +820,7 @@ export default function CommissionsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Due Date</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Due Date')}</label>
                   <input
                     type="date"
                     value={formData.due_date}
@@ -829,42 +829,37 @@ export default function CommissionsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Status')}</label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
                     className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                   >
-                    <option value="pending">Pending</option>
-                    <option value="invoiced">Invoiced</option>
-                    <option value="received">Received</option>
-                    <option value="paid">Paid</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="disputed">Disputed</option>
+                    {COMMISSION_STATUSES.map(code => <option key={code} value={code}>{statusName(code)}</option>)}
                   </select>
                 </div>
               </div>
 
               {/* Description */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('Description')}</label>
                 <input
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="e.g., 10% commission on guest purchases"
+                  placeholder={t('e.g., 10% commission on guest purchases')}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('Notes')}</label>
                 <textarea
                   value={formData.notes}
                   onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                   rows={2}
-                  placeholder="Additional notes..."
+                  placeholder={t('Additional notes...')}
                   className="w-full px-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                 />
               </div>
@@ -876,14 +871,14 @@ export default function CommissionsPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2.5 text-sm font-medium bg-primary-500 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : editingId ? 'Update Commission' : 'Add Commission'}
+                  {saving ? t('Saving...') : editingId ? t('Update Commission') : t('Add Commission')}
                 </button>
               </div>
             </form>
