@@ -106,7 +106,7 @@ describe('round 3 — security', () => {
     expect(src).toContain('SUPPLIER_DOCUMENT_FIELDS')
     const fields = src.slice(src.indexOf('SUPPLIER_DOCUMENT_FIELDS = ['), src.indexOf('] as const'))
     expect(fields).not.toMatch(/'status'|'confirmed_at'|'sent_at'|'tenant_id'/)
-    expect(src).toContain("error: 'Supplier not found'")
+    expect(src).toContain("error: msg('Supplier not found')")
   })
 
   it('stored paths are checked before the service role signs or deletes them', () => {

@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/components/i18n/LanguageProvider'
 import { msg } from '@/lib/i18n/core'
+import { PREFERRED_FIRST } from '@/lib/currency'
 import { DOCUMENT_TITLES } from '@/components/documents/SupplierDocumentPreview'
 import { useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 
@@ -509,7 +510,7 @@ export default function EditSupplierDocumentPage() {
                   onChange={(e) => setDocument({ ...document, currency: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
-                  {['EUR', 'USD', 'EGP', 'GBP'].map(c => <option key={c} value={c}>{c}</option>)}
+                  {[...PREFERRED_FIRST, 'GBP'].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
