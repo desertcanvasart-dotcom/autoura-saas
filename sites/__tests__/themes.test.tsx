@@ -154,6 +154,8 @@ for (const archetype of ARCHETYPES) {
     })
     it('every number on the page comes from the facts', () => {
       const allowed = new Set(['841', '682', '904', '25', '2026', '16', '30', '100', '5', '2', '8', '3', '4', '1'])
+      // The footer's © year is today's, whatever year the test runs in.
+      allowed.add(String(new Date().getFullYear()))
       // Modern's free window starts the day after the policy's earliest charge (30 → "31+ days").
       if (archetype === 'modern') allowed.add('31')
       for (const n of words.match(/\d+/g) ?? []) expect(allowed, n).toContain(n)

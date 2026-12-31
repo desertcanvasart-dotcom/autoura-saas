@@ -26,7 +26,7 @@ export function useReportWords() {
       }
     }
 
-    /** "€1,250.5": an amount as it is, with cents only when it has some. */
+    /** "1,250.5" with its currency sign: an amount as it is, with cents only when it has some. */
     const amount = (n: number, currency: string | null | undefined) => {
       const code = currency || 'EUR'
       if (english) return `${getCurrencySymbol(code)}${n.toLocaleString()}`
@@ -35,7 +35,7 @@ export function useReportWords() {
 
     const count = (n: number) => (english ? n.toLocaleString() : formatNumber(n, language, { useGrouping: 'always' }))
 
-    /** "€12.5K", beside a chart. */
+    /** "12.5K" with its currency sign, beside a chart. */
     const short = (n: number, currency: string) =>
       new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(n)
 

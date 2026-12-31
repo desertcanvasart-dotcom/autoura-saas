@@ -289,7 +289,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
               <DollarSign className="h-5 w-5 text-blue-600" />
               <span className="text-sm font-medium text-blue-600">{t('Revenue')}</span>
             </div>
-            <p className="text-2xl md:text-lg xl:text-2xl font-bold text-blue-700">
+            <p className="text-lg sm:text-2xl md:text-lg xl:text-2xl font-bold text-blue-700">
               {sum(revenue)}
             </p>
             {pnlData.revenue_basis === 'quoted' && (
@@ -318,7 +318,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
               <Receipt className="h-5 w-5 text-red-600" />
               <span className="text-sm font-medium text-red-600">{t('Expenses')}</span>
             </div>
-            <p className="text-2xl md:text-lg xl:text-2xl font-bold text-red-700">
+            <p className="text-lg sm:text-2xl md:text-lg xl:text-2xl font-bold text-red-700">
               {sum(costs)}
             </p>
             {pnlData.extras_supplier_cost > 0 && (
@@ -345,7 +345,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
               <Handshake className="h-5 w-5 text-amber-600" />
               <span className="text-sm font-medium text-amber-600">{t('Commission')}</span>
             </div>
-            <p className="text-2xl md:text-lg xl:text-2xl font-bold text-amber-700">
+            <p className="text-lg sm:text-2xl md:text-lg xl:text-2xl font-bold text-amber-700">
               {sum(Math.abs(pnlData.net_commission))}
             </p>
             {pnlData.commission_count > 0 ? (
@@ -381,7 +381,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
                 {pnlData.gross_profit >= 0 ? t('Profit') : t('Loss')}
               </span>
             </div>
-            <p className={`text-2xl md:text-lg xl:text-2xl font-bold ${getProfitColor(pnlData.gross_profit)}`}>
+            <p className={`text-lg sm:text-2xl md:text-lg xl:text-2xl font-bold ${getProfitColor(pnlData.gross_profit)}`}>
               {pnlData.gross_profit >= 0 ? '+' : ''}{sum(pnlData.gross_profit)}
             </p>
             <p className={`inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-medium ${getMarginColor(pnlData.profit_margin)}`}>
