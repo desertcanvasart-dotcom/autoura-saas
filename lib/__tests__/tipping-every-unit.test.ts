@@ -186,12 +186,13 @@ describe('the form says what pricing does', () => {
   })
   it('the page shows it, and flags a row that cannot be priced', () => {
     const page = readFileSync(join(process.cwd(), 'app/rates/tipping/page.tsx'), 'utf8')
-    expect(page).toContain('howTipIsCounted(formData)')
+    expect(page).toContain('howTipIsCounted(formData, t)')
     expect(page).toContain('Not priced — hover for why')
   })
-  it('the rules stay import-free — the page is a client component (only `next build` catches a server import)', () => {
+  it('the rules import only the wording, itself import-free — the page is a client component (only `next build` catches a server import)', () => {
     const rules = readFileSync(join(process.cwd(), 'lib/pricing/tipping.ts'), 'utf8')
-    expect(rules).not.toMatch(/^import /m)
+    expect(rules.match(/^import .*$/gm)).toEqual(["import { ENGLISH, msg, type Words } from '@/lib/i18n/core'"])
+    expect(readFileSync(join(process.cwd(), 'lib/i18n/core.ts'), 'utf8')).not.toMatch(/^import /m)
   })
 })
 

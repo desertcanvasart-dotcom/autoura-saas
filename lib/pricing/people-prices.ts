@@ -17,6 +17,8 @@
 //
 // Pure.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+
 /** The most people one car's price list goes to. */
 export const MAX_PEOPLE_PRICES = 12
 
@@ -73,13 +75,13 @@ export function carCost(row: CarRow, people: number): { cost: number; cars: numb
  * needs its price: a blank would be a guess. One price for all of them is
  * stored as one price.
  */
-export function cleanPeoplePrices(input: unknown, what = 'This vehicle'): { ok: true; prices: number[] | null; full: number } | { ok: false; error: string } {
-  if (!Array.isArray(input) || input.length === 0) return { ok: false, error: `${what}: enter its price for each number of people` }
-  if (input.length > MAX_PEOPLE_PRICES) return { ok: false, error: `${what}: prices by number of people go up to ${MAX_PEOPLE_PRICES} people` }
+export function cleanPeoplePrices(input: unknown, what = 'This vehicle', t: Words['t'] = ENGLISH.t): { ok: true; prices: number[] | null; full: number } | { ok: false; error: string } {
+  if (!Array.isArray(input) || input.length === 0) return { ok: false, error: t('{vehicle}: enter its price for each number of people', { vehicle: what }) }
+  if (input.length > MAX_PEOPLE_PRICES) return { ok: false, error: t('{vehicle}: prices by number of people go up to {max} people', { vehicle: what, max: MAX_PEOPLE_PRICES }) }
   const prices = parsePeoplePrices(input)
   if (!prices) {
     const at = input.findIndex(v => v === null || v === '' || !(Number(v) > 0))
-    return { ok: false, error: `${what}: enter the price for ${at + 1} ${at === 0 ? 'person' : 'people'}` }
+    return { ok: false, error: at === 0 ? t('{vehicle}: enter the price for 1 person', { vehicle: what }) : t('{vehicle}: enter the price for {people} people', { vehicle: what, people: at + 1 }) }
   }
   return { ok: true, prices: prices.every(p => p === prices[0]) ? null : prices, full: prices[prices.length - 1] }
 }

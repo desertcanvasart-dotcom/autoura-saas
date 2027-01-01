@@ -6,6 +6,7 @@
 // Uses entrance_fees table
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { officialUrlWriteField } from '@/lib/rates/official-url'
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -144,7 +145,7 @@ export async function POST(request: NextRequest) {
     const rateCheck = validateRatePayload(body)
     if (!rateCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Invalid rate values', violations: rateCheck.errors },
+        { success: false, error: msg('Invalid rate values'), violations: rateCheck.errors },
         { status: 400 }
       )
     }
@@ -176,7 +177,7 @@ export async function POST(request: NextRequest) {
     if (!attraction_name || !city) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Attraction name and city are required' 
+        error: msg('Attraction name and city are required') 
       }, { status: 400 })
     }
     

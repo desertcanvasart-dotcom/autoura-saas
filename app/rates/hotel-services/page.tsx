@@ -18,6 +18,7 @@ import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { uniqueServiceCode } from '@/lib/rates/unique-code'
 import { cityOptionsFor } from '@/components/CitySelect'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // CONSTANTS
@@ -84,15 +85,16 @@ function Pagination({
   onPageChange: (page: number) => void
   onItemsPerPageChange: (items: number) => void
 }) {
+  const { t } = useI18n()
   const goToPage = (page: number) => {
     onPageChange(Math.max(1, Math.min(page, totalPages)))
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
+    <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3 border-t border-gray-200 bg-gray-50">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">Show</span>
+          <span className="text-sm text-gray-500">{t('Show', undefined, 'pager')}</span>
           <select
             value={itemsPerPage}
             onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -102,10 +104,10 @@ function Pagination({
               <option key={option} value={option}>{option}</option>
             ))}
           </select>
-          <span className="text-sm text-gray-500">per page</span>
+          <span className="text-sm text-gray-500">{t('per page')}</span>
         </div>
         <span className="text-sm text-gray-500">
-          Showing {startIndex + 1}-{endIndex} of {totalItems} rates
+          {t('Showing {from}-{to} of {total} rates', { from: startIndex + 1, to: endIndex, total: totalItems })}
         </span>
       </div>
 
@@ -114,7 +116,7 @@ function Pagination({
           onClick={() => goToPage(1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="First page"
+          title={t('First page')}
         >
           <ChevronsLeft className="h-4 w-4" />
         </button>
@@ -122,7 +124,7 @@ function Pagination({
           onClick={() => goToPage(currentPage - 1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Previous page"
+          title={t('Previous page')}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -161,7 +163,7 @@ function Pagination({
           onClick={() => goToPage(currentPage + 1)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Next page"
+          title={t('Next page')}
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -169,7 +171,7 @@ function Pagination({
           onClick={() => goToPage(totalPages)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Last page"
+          title={t('Last page')}
         >
           <ChevronsRight className="h-4 w-4" />
         </button>
@@ -183,6 +185,7 @@ function Pagination({
 // ============================================
 
 export default function HotelServicesPage() {
+  const { t, tn } = useI18n()
   const dialog = useConfirmDialog()
   const { loading: currencyLoading } = useCurrency()
   
@@ -195,7 +198,7 @@ export default function HotelServicesPage() {
   // tiers a hotel category is one of ('all' means every hotel).
   const { labelFor: formatServiceType } = useVocabulary('hotel_service_type')
   const { items: tierItems, labelFor: tierLabel } = useVocabulary('tier')
-  const categoryLabel = (c: string) => (c === 'all' ? 'All hotels' : tierLabel(c))
+  const categoryLabel = (c: string) => (c === 'all' ? t('All hotels') : t(tierLabel(c)))
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [showInactive, setShowInactive] = useState(false)
   const [showModal, setShowModal] = useState(false)
@@ -257,7 +260,7 @@ export default function HotelServicesPage() {
       const data = await response.json()
       if (data.success) setRates(data.data)
     } catch (error) {
-      showToast('error', 'Failed to load hotel service rates')
+      showToast('error', t('Failed to load hotel service rates'))
     } finally {
       setLoading(false)
     }
@@ -345,14 +348,14 @@ export default function HotelServicesPage() {
         const data = await response.json()
       
         if (data.success) {
-          showToast('success', editingRate ? 'Rate updated!' : 'Rate created!')
+          showToast('success', editingRate ? t('Rate updated!') : t('Rate created!'))
           setShowModal(false)
           fetchRates()
         } else {
-          showToast('error', data.error || 'Failed to save')
+          showToast('error', t(data.error || 'Failed to save'))
         }
       } catch (error) {
-        showToast('error', 'Failed to save rate')
+        showToast('error', t('Failed to save rate'))
       }
   })
   }
@@ -375,15 +378,15 @@ export default function HotelServicesPage() {
       city: rate.city || ''
     })
     setShowModal(true)
-    showToast('success', 'Rate cloned - modify and save as new')
+    showToast('success', t('Rate cloned - modify and save as new'))
   }
 
   const handleDelete = async (rate: HotelStaffRate) => {
     const serviceName = formatServiceType(rate.service_type)
     const categoryName = categoryLabel(rate.hotel_category)
     
-    const confirmed = await dialog.confirmDelete('Hotel Service Rate',
-      `Are you sure you want to delete the "${serviceName}" service for ${categoryName} hotels? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Hotel Service Rate', undefined, 'delete'),
+      t('Are you sure you want to delete the "{service}" service for {category} hotels? This action cannot be undone.', { service: t(serviceName), category: categoryName })
     )
     
     if (!confirmed) return
@@ -393,13 +396,13 @@ export default function HotelServicesPage() {
       const data = await response.json()
       
       if (data.success) { 
-        showToast('success', 'Hotel service rate deleted!') 
+        showToast('success', t('Hotel service rate deleted!')) 
         fetchRates() 
       } else {
-        await dialog.alert('Error', data.error || 'Failed to delete hotel service rate', 'warning')
+        await dialog.alert(t('Error'), t(data.error || 'Failed to delete hotel service rate'), 'warning')
       }
     } catch { 
-      await dialog.alert('Error', 'Failed to delete hotel service rate. Please try again.', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete hotel service rate. Please try again.'), 'warning')
     }
   }
 
@@ -435,8 +438,8 @@ export default function HotelServicesPage() {
     const ids = Array.from(selectedIds)
     if (ids.length === 0) return
 
-    const confirmed = await dialog.confirmDelete('Hotel Service Rates',
-      `Delete ${ids.length} selected rate(s)? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Hotel Service Rates', undefined, 'delete'),
+      tn(ids.length, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })
     )
 
     if (!confirmed) return
@@ -459,9 +462,9 @@ export default function HotelServicesPage() {
       })
 
       if (failed === 0) {
-        showToast('success', `Deleted ${deletedIds.length} rate${deletedIds.length === 1 ? '' : 's'}!`)
+        showToast('success', tn(deletedIds.length, { one: 'Deleted {count} rate!', other: 'Deleted {count} rates!' }))
       } else {
-        showToast('error', `Deleted ${deletedIds.length} of ${ids.length} — ${failed} failed`)
+        showToast('error', t('Deleted {done} of {total} — {failed} failed', { done: deletedIds.length, total: ids.length, failed: ids.length - deletedIds.length }))
       }
       fetchRates()
     } finally {
@@ -490,7 +493,7 @@ export default function HotelServicesPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading hotel service rates...</p>
+          <p className="text-sm text-gray-600">{t('Loading hotel service rates...')}</p>
         </div>
       </div>
     )
@@ -512,21 +515,21 @@ export default function HotelServicesPage() {
 
       <RatePageHeader
         icon={ConciergeBell}
-        title="Hotel services"
-        subtitle={`${stats.total} ${stats.total === 1 ? 'rate' : 'rates'}`}
+        title={t('Hotel services')}
+        subtitle={tn(stats.total, { one: '{count} rate', other: '{count} rates' })}
         table="hotel_staff_rates"
         onImported={fetchRates}
-        addLabel="Add rate"
+        addLabel={t('Add rate')}
         onAdd={handleAddNew}
       />
 
       <div className="container mx-auto px-4 lg:px-6 py-6">
         <RateStats stats={[
-          { label: 'Rates', value: stats.total },
-          { label: 'Active', value: stats.active, tone: 'green' },
-          { label: 'Porter services', value: stats.porter, tone: 'primary' },
-          { label: 'Concierge services', value: stats.concierge, tone: 'amber' },
-          { label: 'Avg. rate', value: fmtAverage(stats.avgRate), tone: 'green' },
+          { label: t('Rates'), value: stats.total },
+          { label: t('Active', undefined, 'several'), value: stats.active, tone: 'green' },
+          { label: t('Porter services'), value: stats.porter, tone: 'primary' },
+          { label: t('Concierge services'), value: stats.concierge, tone: 'amber' },
+          { label: t('Avg. rate'), value: fmtAverage(stats.avgRate), tone: 'green' },
         ]} />
 
         {/* Filters */}
@@ -535,22 +538,22 @@ export default function HotelServicesPage() {
             <div className="flex-1 relative min-w-[14rem]">
               <input 
                 type="text" 
-                placeholder="Search services, categories, or descriptions..." 
+                placeholder={t('Search services, categories, or descriptions...')} 
                 value={searchTerm} 
                 onChange={(e) => setSearchTerm(e.target.value)} 
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent" 
               />
             </div>
-            <VocabSelect kind="hotel_service_type" value={selectedService} onChange={setSelectedService} placeholder={"All Services"} emptyValue="all"
+            <VocabSelect kind="hotel_service_type" value={selectedService} onChange={setSelectedService} placeholder={t("All Services")} emptyValue="all"
               className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
             >
-              <option value="all">All Categories</option>
-              {tierItems.map(t => (
-                <option key={t.key} value={t.key}>{t.label}</option>
+              <option value="all">{t('All Categories')}</option>
+              {tierItems.map(tier => (
+                <option key={tier.key} value={tier.key}>{t(tier.label)}</option>
               ))}
             </select>
             <button 
@@ -559,11 +562,11 @@ export default function HotelServicesPage() {
                 showInactive ? 'bg-gray-100 text-gray-700' : 'bg-green-50 text-green-700 border border-green-200'
               }`}
             >
-              {showInactive ? 'Show All' : 'Active Only'}
+              {showInactive ? t('Show All') : t('Active Only')}
             </button>
           </div>
           <div className="mt-2 text-xs text-gray-500">
-            Showing {filteredRates.length} of {rates.length} hotel service rates
+            {t('Showing {shown} of {total} hotel service rates', { shown: filteredRates.length, total: rates.length })}
           </div>
         </div>
 
@@ -571,13 +574,13 @@ export default function HotelServicesPage() {
         {selectedIds.size > 0 && (
           <div className="bg-white rounded-lg shadow-md border p-3 mb-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-gray-900">{selectedIds.size} selected</span>
+              <span className="text-sm font-medium text-gray-900">{t('{count} selected', { count: selectedIds.size })}</span>
               <button
                 type="button"
                 onClick={() => setSelectedIds(new Set())}
                 className="text-sm text-primary-600 hover:text-primary-700 hover:underline"
               >
-                Clear selection
+                {t('Clear selection')}
               </button>
             </div>
             <button
@@ -587,7 +590,7 @@ export default function HotelServicesPage() {
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-4 h-4" />
-              {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+              {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
             </button>
           </div>
         )}
@@ -604,16 +607,16 @@ export default function HotelServicesPage() {
                       checked={allFilteredSelected}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
-                      aria-label="Select all hotel service rates"
+                      aria-label={t('Select all hotel service rates')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">Service Type</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">City</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">Hotel Category</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-primary-800">Rate</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">Description</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">Actions</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">{t('Service Type')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">{t('City')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">{t('Hotel Category')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-primary-800">{t('Rate', undefined, 'price')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-primary-800">{t('Description')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-primary-800">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -626,7 +629,7 @@ export default function HotelServicesPage() {
                         onChange={() => toggleSelect(rate.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
-                        aria-label={`Select rate ${rate.service_code}`}
+                        aria-label={t('Select rate {name}', { name: rate.service_code })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -636,11 +639,11 @@ export default function HotelServicesPage() {
                         rate.service_type === 'checkin_assist' ? 'bg-primary-100 text-primary-800' :
                         'bg-primary-100 text-primary-800'
                       }`}>
-                        {formatServiceType(rate.service_type)}
+                        {t(formatServiceType(rate.service_type))}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-700">
-                      {rate.city || <span className="text-gray-400">Any city</span>}
+                      {rate.city || <span className="text-gray-400">{t('Any city')}</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${
@@ -655,18 +658,18 @@ export default function HotelServicesPage() {
                     <td className="px-4 py-3 text-right text-sm font-bold text-green-600">
                       {fmtRate(Number(rate.rate_eur), rate, 2)}
                       <span className="block text-xs font-normal text-gray-500">
-                        {pricingBasisLabel(toPricingBasis(rate.pricing_type), rate.max_capacity)}
+                        {pricingBasisLabel(toPricingBasis(rate.pricing_type), rate.max_capacity, { t, tn })}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-600 max-w-[250px] truncate">
                       {rate.description || '-'}
-                      {rate.supplier_name && <span className="block text-xs text-gray-400 truncate">via {rate.supplier_name}</span>}
+                      {rate.supplier_name && <span className="block text-xs text-gray-400 truncate">{t('via {name}', { name: rate.supplier_name })}</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -674,21 +677,21 @@ export default function HotelServicesPage() {
                         <button
                           onClick={() => handleEdit(rate)}
                           className="p-1 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(rate)}
                           className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(rate)}
                           className="p-1 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -700,9 +703,9 @@ export default function HotelServicesPage() {
                   <tr>
                     <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
                       <ConciergeBell className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                      <p className="font-medium">No hotel service rates found</p>
+                      <p className="font-medium">{t('No hotel service rates found')}</p>
                       <button onClick={handleAddNew} className="mt-2 text-sm text-primary-600 hover:underline">
-                        Add your first hotel service rate
+                        {t('Add your first hotel service rate')}
                       </button>
                     </td>
                   </tr>
@@ -732,7 +735,7 @@ export default function HotelServicesPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900">{editingRate ? 'Edit' : 'Add'} Hotel Service Rate</h2>
+              <h2 className="text-lg font-bold text-gray-900">{editingRate ? t('Edit') : t('Add')} {t('Hotel Service Rate')}</h2>
               <button onClick={() => setShowModal(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded">
                 <X className="w-5 h-5" />
               </button>
@@ -740,12 +743,12 @@ export default function HotelServicesPage() {
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Service Type *</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Type *')}</label>
                   <VocabSelect kind="hotel_service_type" value={formData.service_type} onChange={v => setFormData(prev => ({ ...prev, service_type: v }))} placeholder={null} name="service_type"
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Hotel Category *</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Hotel Category *')}</label>
                   <select
                     name="hotel_category"
                     value={formData.hotel_category}
@@ -753,9 +756,9 @@ export default function HotelServicesPage() {
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
                   >
                     {/* The agency's tiers (Settings → Your vocabulary); 'all' = every hotel. */}
-                    <option value="all">All hotels</option>
-                    {tierItems.map(t => (
-                      <option key={t.key} value={t.key}>{t.label}</option>
+                    <option value="all">{t('All hotels')}</option>
+                    {tierItems.map(tier => (
+                      <option key={tier.key} value={tier.key}>{t(tier.label)}</option>
                     ))}
                   </select>
                 </div>
@@ -763,39 +766,39 @@ export default function HotelServicesPage() {
                   {/* A porter in Cairo is not a porter in Aswan. Blank = the
                       rate for every city; the engine prefers the day's city
                       and falls back to it. */}
-                  <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('City')}</label>
                   <select
                     name="city"
                     value={formData.city}
                     onChange={handleChange}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
                   >
-                    <option value="">Any city</option>
+                    <option value="">{t('Any city')}</option>
                     {cityOptionsFor(cityOptions, formData.city || '').map(city => (
                       <option key={city} value={city}>{city}</option>
                     ))}
                   </select>
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Supplier</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Supplier')}</label>
                   <select
                     value={formData.supplier_id}
                     onChange={e => handleSupplierChange(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
                   >
-                    <option value="">In-house / no supplier</option>
+                    <option value="">{t('In-house / no supplier')}</option>
                     {suppliers.map(s => (
                       <option key={s.id} value={s.id}>{s.name}{s.city ? ` (${s.city})` : ''}</option>
                     ))}
                   </select>
                   <p className="text-xs text-gray-400 mt-1">
-                    The company you buy this hotel assistance from — any supplier whose type behaves as ground handler.{' '}
-                    <Link href="/suppliers?type=ground_handler" className="text-primary-600 hover:underline">Manage suppliers &rarr;</Link>
+                    {t('The company you buy this hotel assistance from — any supplier whose type behaves as ground handler.')}{' '}
+                    <Link href="/suppliers?type=ground_handler" className="text-primary-600 hover:underline">{t('Manage suppliers →')}</Link>
                   </p>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Rate ({rateSymbol}) *</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Rate ({currency}) *', { currency: rateSymbol })}</label>
                 <div className="relative">
                   <input
                     type="number"
@@ -806,12 +809,12 @@ export default function HotelServicesPage() {
                     step="0.01"
                     required
                     placeholder="0.00"
-                    title="Rate"
+                    title={t('Rate', undefined, 'price')}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
                   />
                   <RateCurrencyField compact className="mt-2" value={rateCurrency} onChange={setRateCurrency} />
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Entered and shown in the rate&rsquo;s own currency</p>
+                <p className="text-xs text-gray-500 mt-1">{t('Entered and shown in the rate’s own currency')}</p>
               </div>
               <PricingBasisField
                 basis={formData.pricing_type}
@@ -820,36 +823,36 @@ export default function HotelServicesPage() {
                 focusRing="focus:ring-primary-600"
               />
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Description</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Description')}</label>
                 <input 
                   type="text" 
                   name="description" 
                   value={formData.description} 
                   onChange={handleChange} 
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" 
-                  placeholder="e.g., Porter service per stay" 
+                  placeholder={t('e.g., Porter service per stay')} 
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                 <input 
                   type="text" 
                   name="service_code" 
                   value={formData.service_code} 
                   onChange={handleChange} 
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 font-mono" 
-                  placeholder="Auto-generated if empty"
+                  placeholder={t('Auto-generated if empty')}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea 
                   name="notes" 
                   value={formData.notes} 
                   onChange={handleChange} 
                   rows={2}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" 
-                  placeholder="Internal notes..."
+                  placeholder={t('Internal notes...')}
                 />
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -860,7 +863,7 @@ export default function HotelServicesPage() {
                   onChange={handleCheckbox} 
                   className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500" 
                 />
-                <span className="text-sm text-gray-700">Active</span>
+                <span className="text-sm text-gray-700">{t('Active')}</span>
               </label>
               <div className="flex gap-2 pt-3 border-t">
                 <button 
@@ -868,14 +871,14 @@ export default function HotelServicesPage() {
                   onClick={() => setShowModal(false)} 
                   className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button 
                   type="submit" disabled={submitting} 
                   className="flex-1 px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  {editingRate ? 'Update' : 'Create'}
+                  {editingRate ? t('Update') : t('Create')}
                 </button>
               </div>
             </form>

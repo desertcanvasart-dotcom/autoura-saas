@@ -3435,7 +3435,7 @@ export default function TourManagerContent() {
                           min="1"
                           max="24"
                           required
-                          placeholder="e.g. 8"
+                          placeholder={t('e.g. 8')}
                           className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                         />
                       </div>

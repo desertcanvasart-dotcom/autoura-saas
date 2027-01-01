@@ -58,6 +58,8 @@
 //
 // Pure and import-free.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export const TIP_UNITS = ['per_day', 'per_service', 'per_night', 'per_cruise', 'per_person'] as const
 export type TipUnit = typeof TIP_UNITS[number]
 
@@ -137,36 +139,36 @@ function occasion(context: TipContext, d: DayOccasions): { happens: boolean; ser
 }
 
 /** Why a row can never be charged, or null when it can. Shown on the form. */
-export function whyTipRowIsNotPriced(row: TippingRow): string | null {
+export function whyTipRowIsNotPriced(row: TippingRow, t: Words['t'] = ENGLISH.t): string | null {
   const unit = norm(row.rate_unit), context = norm(row.context)
-  if (!(Number(row.rate_eur) > 0)) return 'It has no amount.'
-  if (!isUnit(unit)) return `"${row.rate_unit}" is a unit your agency added — pricing does not know how to count it. Use Per Day, Per Service, Per Night, Per Cruise or Per Person.`
-  if (context === 'felucca' || context === 'motorboat') return 'Tours do not record boat rides on their days, so there is nothing to count this against yet.'
-  if (!isPricedContext(context)) return `"${row.context}" is a context your agency added — pricing does not know when it happens.`
-  if (unit === 'per_night' && !(context === '' || context === 'hotel' || context === 'cruise')) return 'Per Night only counts nights: use the Hotel or Cruise context (or none).'
-  if (unit === 'per_cruise' && !(context === '' || context === 'cruise')) return 'Per Cruise only counts sailings: use the Cruise context (or none).'
+  if (!(Number(row.rate_eur) > 0)) return t('It has no amount.')
+  if (!isUnit(unit)) return t('"{unit}" is a unit your agency added — pricing does not know how to count it. Use Per Day, Per Service, Per Night, Per Cruise or Per Person.', { unit: row.rate_unit ?? '' })
+  if (context === 'felucca' || context === 'motorboat') return t('Tours do not record boat rides on their days, so there is nothing to count this against yet.')
+  if (!isPricedContext(context)) return t('"{context}" is a context your agency added — pricing does not know when it happens.', { context: row.context ?? '' })
+  if (unit === 'per_night' && !(context === '' || context === 'hotel' || context === 'cruise')) return t('Per Night only counts nights: use the Hotel or Cruise context (or none).')
+  if (unit === 'per_cruise' && !(context === '' || context === 'cruise')) return t('Per Cruise only counts sailings: use the Cruise context (or none).')
   return null
 }
 
 /** In words, how a priced row is counted — shown on the form as it is filled in. */
-export function howTipIsCounted(row: Pick<TippingRow, 'context' | 'rate_unit'>): string {
+export function howTipIsCounted(row: Pick<TippingRow, 'context' | 'rate_unit'>, t: Words['t'] = ENGLISH.t): string {
   const unit = norm(row.rate_unit), context = norm(row.context)
   const WHEN: Record<string, string> = {
-    '': 'day with guided sightseeing', day_tour: 'day with guided sightseeing', half_day_tour: 'half-day of sightseeing',
-    cruise: 'day aboard', transfer: 'day with a transfer', airport: 'day with an airport meet or assist',
-    hotel: 'day with a hotel night', restaurant: 'day with a restaurant meal',
+    '': msg('day with guided sightseeing'), day_tour: msg('day with guided sightseeing'), half_day_tour: msg('half-day of sightseeing'),
+    cruise: msg('day aboard'), transfer: msg('day with a transfer'), airport: msg('day with an airport meet or assist'),
+    hotel: msg('day with a hotel night'), restaurant: msg('day with a restaurant meal'),
   }
   const SERVICE: Record<string, string> = {
-    '': 'guided sightseeing day', day_tour: 'guided sightseeing day', half_day_tour: 'half-day of sightseeing', cruise: 'day aboard',
-    transfer: 'transfer', airport: 'airport meet or assist', hotel: 'hotel check-in or check-out', restaurant: 'restaurant meal',
+    '': msg('guided sightseeing day'), day_tour: msg('guided sightseeing day'), half_day_tour: msg('half-day of sightseeing'), cruise: msg('day aboard'),
+    transfer: msg('transfer'), airport: msg('airport meet or assist'), hotel: msg('hotel check-in or check-out'), restaurant: msg('restaurant meal'),
   }
-  const city = ' The day\'s own city row is used if there is one, otherwise the "any city" row.'
+  const city = ` ${t('The day\'s own city row is used if there is one, otherwise the "any city" row.')}`
   switch (unit) {
-    case 'per_day': return `Charged once for the group on every ${WHEN[context]}.` + city
-    case 'per_service': return `Charged once for the group for every ${SERVICE[context]}.` + city
-    case 'per_night': return `Charged once for the group for every ${context === 'hotel' ? 'hotel night' : context === 'cruise' ? 'night aboard' : 'night'}.` + city
-    case 'per_cruise': return 'Charged once for the group for each sailing, however many nights it lasts.' + city
-    case 'per_person': return `Charged for EACH traveller on every ${WHEN[context]}.` + city
+    case 'per_day': return t('Charged once for the group on every {when}.', { when: t(WHEN[context]) }) + city
+    case 'per_service': return t('Charged once for the group for every {service}.', { service: t(SERVICE[context]) }) + city
+    case 'per_night': return t('Charged once for the group for every {service}.', { service: context === 'hotel' ? t('hotel night') : context === 'cruise' ? t('night aboard') : t('night') }) + city
+    case 'per_cruise': return t('Charged once for the group for each sailing, however many nights it lasts.') + city
+    case 'per_person': return t('Charged for EACH traveller on every {when}.', { when: t(WHEN[context]) }) + city
     default: return ''
   }
 }

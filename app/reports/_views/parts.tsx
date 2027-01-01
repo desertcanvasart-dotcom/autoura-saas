@@ -1,3 +1,5 @@
+'use client'
+
 import { useI18n } from '@/components/i18n/LanguageProvider'
 import type { ReactNode } from 'react'
 import type { Report } from './useReport'

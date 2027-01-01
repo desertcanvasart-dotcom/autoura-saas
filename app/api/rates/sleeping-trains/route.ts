@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
     // then died on a Postgres constraint message the user could not act on.
     if (!body.origin_city || !body.destination_city) {
       return NextResponse.json(
-        { success: false, error: 'Required: origin_city, destination_city' },
+        { success: false, error: msg('Required: origin_city, destination_city') },
         { status: 400 }
       )
     }

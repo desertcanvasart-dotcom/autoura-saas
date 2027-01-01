@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -26,7 +27,7 @@ export async function GET(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -44,7 +45,7 @@ export async function GET(
 
     if (error) {
       console.error('GET flight_rates/[id] error:', error)
-      return NextResponse.json({ success: false, error: 'Flight rate not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Flight rate not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
@@ -75,7 +76,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -173,7 +174,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }

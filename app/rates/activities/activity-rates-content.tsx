@@ -1,6 +1,7 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RatePageHeader, { RateHeaderLink } from '@/components/rates/RatePageHeader'
 import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
@@ -16,6 +17,7 @@ import ActivityTiersEditor from '@/app/components/ActivityTiersEditor'
 import { parseTiers, type ActivityTier } from '@/lib/rates/activity-tiers'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { VocabSelect, VocabLabel, useVocabulary } from '@/components/vocabulary'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 
 
@@ -71,6 +73,7 @@ interface ActivityRate {
 const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100]
 
 export default function ActivityRatesContent() {
+  const { t, tn } = useI18n()
   // City vocabulary from the destination catalog (Egypt fallback pre-migration).
   const { cities: cityOptions } = useDestinationCities()
   const searchParams = useSearchParams()
@@ -293,7 +296,7 @@ export default function ActivityRatesContent() {
     // A tiered rate prices only from its bands — the engine never falls back to
     // base_rate — so saving one with no bands would leave the activity unpriced.
     if (formData.pricing_type === 'tiered' && tiers.length === 0) {
-      showNotification('error', 'Add a band', 'A tiered rate needs at least one group-size band. Add one, or switch to another pricing type.')
+      showNotification('error', t('Add a band'), t('A tiered rate needs at least one group-size band. Add one, or switch to another pricing type.'))
       return
     }
     guard(async () => {  try {
@@ -322,16 +325,16 @@ export default function ActivityRatesContent() {
         const data = await response.json()
 
         if (!response.ok || !data.success) {
-          showNotification('error', 'Error', data.error || 'Failed to save rate')
+          showNotification('error', t('Error'), t(data.error || 'Failed to save rate'))
           return
         }
 
-        showNotification('success', 'Success', editingRate ? 'Activity rate updated successfully!' : 'Activity rate created successfully!')
+        showNotification('success', t('Success'), editingRate ? t('Activity rate updated successfully!') : t('Activity rate created successfully!'))
         setShowModal(false)
         fetchRates()
       } catch (error) {
         console.error('Error saving rate:', error)
-        showNotification('error', 'Error', 'Failed to save rate. Please try again.')
+        showNotification('error', t('Error'), t('Failed to save rate. Please try again.'))
       }
   })
   }
@@ -354,14 +357,14 @@ export default function ActivityRatesContent() {
       const data = await response.json()
 
       if (data.success) {
-        showNotification('success', 'Deleted', `"${deleteModal.name}" has been deleted successfully.`)
+        showNotification('success', t('Deleted'), t('"{name}" has been deleted successfully.', { name: deleteModal.name }))
         fetchRates()
       } else {
-        showNotification('error', 'Cannot Delete', data.error || 'Failed to delete rate')
+        showNotification('error', t('Cannot Delete'), t(data.error || 'Failed to delete rate'))
       }
     } catch (error) {
       console.error('Error deleting rate:', error)
-      showNotification('error', 'Error', 'Failed to delete rate. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete rate. Please try again.'))
     } finally {
       setIsDeleting(false)
       setDeleteModal(null)
@@ -392,13 +395,13 @@ export default function ActivityRatesContent() {
       })
 
       if (failedCount === 0) {
-        showNotification('success', 'Deleted', `${succeededIds.length} rate(s) deleted successfully.`)
+        showNotification('success', t('Deleted'), tn(succeededIds.length, { one: '{count} rate(s) deleted successfully.', other: '{count} rate(s) deleted successfully.' }))
       } else {
-        showNotification('warning', 'Partially Deleted', `Deleted ${succeededIds.length} of ${ids.length} — ${failedCount} failed.`)
+        showNotification('warning', t('Partially Deleted'), t('Deleted {done} of {total} — {failed} failed.', { done: succeededIds.length, total: ids.length, failed: failedCount }))
       }
     } catch (error) {
       console.error('Error bulk deleting rates:', error)
-      showNotification('error', 'Error', 'Failed to delete selected rates. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete selected rates. Please try again.'))
     } finally {
       setBulkDeleting(false)
       setBulkDeleteModal(false)
@@ -498,7 +501,7 @@ export default function ActivityRatesContent() {
       key === 'flat' ? 'bg-amber-100 text-amber-700' :
       key === 'tiered' ? 'bg-primary-100 text-primary-700' :
       'bg-green-100 text-green-700'
-    return <span className={`px-2 py-0.5 ${colour} rounded text-xs font-medium`}>{pricingTypeLabel(key)}</span>
+    return <span className={`px-2 py-0.5 ${colour} rounded text-xs font-medium`}>{t(pricingTypeLabel(key))}</span>
   }
 
   // Headline rate for a row. A tiered row prices from its bands, never from
@@ -507,13 +510,13 @@ export default function ActivityRatesContent() {
   const renderRate = (rate: ActivityRate) => {
     if (rate.pricing_type !== 'tiered') return fmtRate(Number(rate.base_rate_eur), rate, 2)
     const bands = parseTiers((rate as { tiers?: unknown }).tiers) ?? []
-    if (bands.length === 0) return 'No bands'
+    if (bands.length === 0) return t('No bands')
     const amounts = bands.map(b => b.rate_eur)
     const lo = Math.min(...amounts)
     const hi = Math.max(...amounts)
     return lo === hi
-      ? `${fmtRate(lo, rate, 2)}/pax`
-      : `${fmtRate(lo, rate, 2)}–${fmtRate(hi, rate, 2)}/pax`
+      ? t('{price}/pax', { price: fmtRate(lo, rate, 2) })
+      : t('{price}/pax', { price: `${fmtRate(lo, rate, 2)}–${fmtRate(hi, rate, 2)}` })
   }
 
   // Get notification icon
@@ -536,7 +539,7 @@ export default function ActivityRatesContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading activity rates...</p>
+          <p className="text-sm text-gray-600">{t('Loading activity rates...')}</p>
         </div>
       </div>
     )
@@ -569,7 +572,7 @@ export default function ActivityRatesContent() {
                   'bg-blue-600 hover:bg-primary-700'
                 }`}
               >
-                Got it
+                {t('Got it')}
               </button>
             </div>
           </div>
@@ -584,15 +587,15 @@ export default function ActivityRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Activity Rate?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Activity Rate?')}</h3>
               <p className="text-sm text-gray-600 mb-1">
-                Are you sure you want to delete the rate for
+                {t('Are you sure you want to delete the rate for')}
               </p>
               <p className="text-sm font-semibold text-gray-900 mb-4">
-                "{deleteModal.name}"
+                {t('"{name}"', { name: deleteModal.name })}
               </p>
               <p className="text-xs text-gray-500 mb-6">
-                This action cannot be undone. The rate will be permanently removed.
+                {t('This action cannot be undone. The rate will be permanently removed.')}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -600,7 +603,7 @@ export default function ActivityRatesContent() {
                   disabled={isDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
@@ -610,12 +613,12 @@ export default function ActivityRatesContent() {
                   {isDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -633,9 +636,9 @@ export default function ActivityRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Selected Rates?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Selected Rates?')}</h3>
               <p className="text-sm text-gray-600 mb-6">
-                Delete {selectedIds.size} selected rate(s)? This action cannot be undone.
+                {tn(selectedIds.size, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -643,7 +646,7 @@ export default function ActivityRatesContent() {
                   disabled={bulkDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleBulkDelete}
@@ -653,12 +656,12 @@ export default function ActivityRatesContent() {
                   {bulkDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -670,24 +673,24 @@ export default function ActivityRatesContent() {
 
       <RatePageHeader
         icon={Ticket}
-        title="Activities"
-        subtitle={`${rates.length} ${rates.length === 1 ? 'rate' : 'rates'} · ${uniqueCities} ${uniqueCities === 1 ? 'city' : 'cities'}`}
+        title={t('Activities')}
+        subtitle={`${tn(rates.length, { one: '{count} rate', other: '{count} rates' })} · ${tn(uniqueCities, { one: '{count} city', other: '{count} cities' })}`}
         table="activity_rates"
         onImported={fetchRates}
-        extra={<RateHeaderLink href="/suppliers?type=activity_provider" icon={Users}>Suppliers</RateHeaderLink>}
-        addLabel="Add activity rate"
+        extra={<RateHeaderLink href="/suppliers?type=activity_provider" icon={Users}>{t('Suppliers')}</RateHeaderLink>}
+        addLabel={t('Add activity rate')}
         onAdd={handleAddNew}
       />
 
       <div className="p-4 lg:p-6 space-y-4">
         <RateStats stats={[
-          { label: 'Rates', value: rates.length },
-          { label: 'Active', value: activeRates, tone: 'green' },
-          { label: 'Per person', value: perPersonRates },
-          { label: 'Per unit', value: perUnitRates },
-          { label: 'Flat rate', value: flatRates },
-          { label: 'Tiered', value: tieredRates },
-          { label: 'Cities', value: uniqueCities },
+          { label: t('Rates'), value: rates.length },
+          { label: t('Active', undefined, 'several'), value: activeRates, tone: 'green' },
+          { label: t('Per person'), value: perPersonRates },
+          { label: t('Per unit'), value: perUnitRates },
+          { label: t('Flat rate'), value: flatRates },
+          { label: t('Tiered'), value: tieredRates },
+          { label: t('Cities'), value: uniqueCities },
         ]} />
 
       {/* Filters - Updated with pricing type filter */}
@@ -698,7 +701,7 @@ export default function ActivityRatesContent() {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search rates..."
+                placeholder={t('Search rates...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
@@ -707,11 +710,11 @@ export default function ActivityRatesContent() {
           </div>
 
           {/* Pricing Type Filter */}
-          <VocabSelect kind="activity_pricing_type" value={selectedPricingType} onChange={setSelectedPricingType} placeholder="All Pricing Types"
+          <VocabSelect kind="activity_pricing_type" value={selectedPricingType} onChange={setSelectedPricingType} placeholder={t('All Pricing Types')}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* Category Filter */}
-          <VocabSelect kind="activity_category" value={selectedCategory} onChange={setSelectedCategory} placeholder={"All Categories"}
+          <VocabSelect kind="activity_category" value={selectedCategory} onChange={setSelectedCategory} placeholder={t("All Categories")}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* City Filter */}
@@ -720,7 +723,7 @@ export default function ActivityRatesContent() {
             onChange={(e) => setSelectedCity(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
           >
-            <option value="">All Cities</option>
+            <option value="">{t('All Cities')}</option>
             {cityOptionsFor(cityOptions, selectedCity || '').map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
@@ -735,7 +738,7 @@ export default function ActivityRatesContent() {
                 : 'bg-green-100 text-green-700'
             }`}
           >
-            {showInactive ? 'Show All' : 'Active Only'}
+            {showInactive ? t('Show All') : t('Active Only')}
           </button>
 
           {/* View Mode */}
@@ -764,8 +767,7 @@ export default function ActivityRatesContent() {
         {/* Results Count */}
         <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between">
           <p className="text-xs text-gray-600">
-            Showing <span className="font-semibold">{paginatedRates.length}</span> of{' '}
-            <span className="font-semibold">{filteredRates.length}</span> rates
+            <SentenceWith text={t('Showing {shown} of {total} rates')} parts={{ shown: <span className="font-semibold">{paginatedRates.length}</span>, total: <span className="font-semibold">{filteredRates.length}</span> }} />
           </p>
           <select
             value={itemsPerPage}
@@ -773,7 +775,7 @@ export default function ActivityRatesContent() {
             className="text-xs border border-gray-300 rounded px-2 py-1"
           >
             {ITEMS_PER_PAGE_OPTIONS.map(n => (
-              <option key={n} value={n}>{n} per page</option>
+              <option key={n} value={n}>{t('{count} per page', { count: n })}</option>
             ))}
           </select>
         </div>
@@ -783,12 +785,12 @@ export default function ActivityRatesContent() {
       {selectedIds.size > 0 && (
         <div className="bg-white rounded-lg shadow-sm border border-primary-300 p-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold text-gray-900">{selectedIds.size} selected</span>
+            <span className="text-sm font-semibold text-gray-900">{t('{count} selected', { count: selectedIds.size })}</span>
             <button
               onClick={() => setSelectedIds(new Set())}
               className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline"
             >
-              Clear selection
+              {t('Clear selection')}
             </button>
           </div>
           <button
@@ -797,7 +799,7 @@ export default function ActivityRatesContent() {
             className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
           >
             <Trash2 className="w-4 h-4" />
-            Delete Selected
+            {t('Delete Selected')}
           </button>
         </div>
       )}
@@ -807,18 +809,18 @@ export default function ActivityRatesContent() {
         {paginatedRates.length === 0 ? (
           <div className="p-12 text-center">
             <Ticket className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No Rates Found</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('No Rates Found')}</h3>
             <p className="text-sm text-gray-600 mb-4">
               {searchTerm || selectedCity || selectedCategory || selectedPricingType
-                ? 'Try adjusting your filters'
-                : 'Get started by adding your first activity rate'}
+                ? t('Try adjusting your filters')
+                : t('Get started by adding your first activity rate')}
             </p>
             <button
               onClick={handleAddNew}
               className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
             >
               <Plus className="w-4 h-4" />
-              Add First Rate
+              {t('Add First Rate')}
             </button>
           </div>
         ) : viewMode === 'table' ? (
@@ -832,16 +834,16 @@ export default function ActivityRatesContent() {
                       checked={allFilteredSelected}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                      aria-label="Select all rates"
+                      aria-label={t('Select all rates')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Activity</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Category</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Pricing</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Activity')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Category')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Pricing')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Rate', undefined, 'price')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -854,7 +856,7 @@ export default function ActivityRatesContent() {
                         onChange={() => toggleSelect(rate.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                        aria-label={`Select ${rate.activity_name} rate`}
+                        aria-label={t('Select {name} rate', { name: rate.activity_name })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -893,7 +895,7 @@ export default function ActivityRatesContent() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -901,21 +903,21 @@ export default function ActivityRatesContent() {
                         <button
                           onClick={() => handleEdit(rate)}
                           className="p-1.5 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(rate)}
                           className="p-1.5 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => confirmDelete(rate.id, rate.activity_name)}
                           className="p-1.5 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -938,7 +940,7 @@ export default function ActivityRatesContent() {
                       onChange={() => toggleSelect(rate.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                      aria-label={`Select ${rate.activity_name} rate`}
+                      aria-label={t('Select {name} rate', { name: rate.activity_name })}
                     />
                     <Ticket className="w-5 h-5 text-primary-500" />
                     <span className="font-semibold text-gray-900">{rate.activity_name}</span>
@@ -946,7 +948,7 @@ export default function ActivityRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                 </div>
 
@@ -960,42 +962,42 @@ export default function ActivityRatesContent() {
                 </div>
 
                 <div className="space-y-1 text-sm text-gray-600 mb-3">
-                  <p><span className="text-gray-400">City:</span> {rate.city || '—'}</p>
+                  <p><span className="text-gray-400">{t('City:')}</span> {rate.city || '—'}</p>
                   {rate.pricing_type === 'per_unit' && (
                     <>
-                      <p><span className="text-gray-400">Unit:</span> {rate.unit_label || 'unit'}</p>
-                      <p><span className="text-gray-400">Capacity:</span> {rate.min_capacity}-{rate.max_capacity} pax</p>
+                      <p><span className="text-gray-400">{t('Unit:')}</span> {rate.unit_label || t('unit')}</p>
+                      <p><span className="text-gray-400">{t('Capacity:')}</span> {t('{count} pax', { count: `${rate.min_capacity}-${rate.max_capacity}` })}</p>
                     </>
                   )}
                   {rate.duration && (
-                    <p><span className="text-gray-400">Duration:</span> <VocabLabel kind="activity_duration" value={rate.duration} /></p>
+                    <p><span className="text-gray-400">{t('Duration:')}</span> <VocabLabel kind="activity_duration" value={rate.duration} /></p>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div>
-                    <p className="text-xs text-gray-500">Rate</p>
+                    <p className="text-xs text-gray-500">{t('Rate', undefined, 'price')}</p>
                     <p className="text-lg font-bold text-green-600">{renderRate(rate)}</p>
                   </div>
                   <div className="flex gap-1">
                     <button
                       onClick={() => handleEdit(rate)}
                       className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                      title="Edit"
+                      title={t('Edit')}
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleClone(rate)}
                       className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                      title="Clone"
+                      title={t('Clone')}
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => confirmDelete(rate.id, rate.activity_name)}
                       className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                      title="Delete"
+                      title={t('Delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1015,7 +1017,7 @@ export default function ActivityRatesContent() {
                     onChange={() => toggleSelect(rate.id)}
                     onClick={(e) => e.stopPropagation()}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                    aria-label={`Select ${rate.activity_name} rate`}
+                    aria-label={t('Select {name} rate', { name: rate.activity_name })}
                   />
                   <Ticket className="w-4 h-4 text-primary-500" />
                   <span className="font-medium text-gray-900">{rate.activity_name}</span>
@@ -1032,16 +1034,16 @@ export default function ActivityRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                   <div className="flex gap-1">
-                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title="Edit">
+                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title={t('Edit')}>
                       <Edit className="w-4 h-4" />
                     </button>
-                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-blue-600" title="Clone">
+                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-blue-600" title={t('Clone')}>
                       <Copy className="w-4 h-4" />
                     </button>
-                    <button onClick={() => confirmDelete(rate.id, rate.activity_name)} className="p-1 text-gray-400 hover:text-red-600" title="Delete">
+                    <button onClick={() => confirmDelete(rate.id, rate.activity_name)} className="p-1 text-gray-400 hover:text-red-600" title={t('Delete')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -1053,10 +1055,10 @@ export default function ActivityRatesContent() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between bg-gray-50">
+          <div className="px-4 py-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-y-2 bg-gray-50">
             <p className="text-sm text-gray-600">
-              Page <span className="font-semibold">{currentPage}</span> of <span className="font-semibold">{totalPages}</span>
-              <span className="text-gray-400 ml-2">({filteredRates.length} total)</span>
+              <SentenceWith text={t('Page {page} of {total}')} parts={{ page: <span className="font-semibold">{currentPage}</span>, total: <span className="font-semibold">{totalPages}</span> }} />
+              <span className="text-gray-400 ml-2">{t('({count} total)', { count: filteredRates.length })}</span>
             </p>
             <div className="flex items-center gap-1">
               <button
@@ -1064,7 +1066,7 @@ export default function ActivityRatesContent() {
                 disabled={currentPage === 1}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                First
+                {t('First')}
               </button>
               <button
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
@@ -1112,7 +1114,7 @@ export default function ActivityRatesContent() {
                 disabled={currentPage === totalPages}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                Last
+                {t('Last')}
               </button>
             </div>
           </div>
@@ -1125,7 +1127,7 @@ export default function ActivityRatesContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingRate ? 'Edit Activity Rate' : 'Add Activity Rate'}
+                {editingRate ? t('Edit Activity Rate') : t('Add Activity Rate')}
               </h2>
               <button onClick={() => setShowModal(false)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded">
                 <X className="w-4 h-4" />
@@ -1137,23 +1139,23 @@ export default function ActivityRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">1</span>
-                  Activity Details
+                  {t('Activity Details')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Activity Name *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Activity Name *')}</label>
                     <input
                       type="text"
                       name="activity_name"
                       value={formData.activity_name}
                       onChange={handleChange}
                       required
-                      placeholder="e.g., Felucca Ride - 1 Hour"
+                      placeholder={t('e.g., Felucca Ride - 1 Hour')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                     <input
                       type="text"
                       name="service_code"
@@ -1163,29 +1165,29 @@ export default function ActivityRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
-                    <VocabSelect kind="activity_category" value={formData.activity_category} onChange={v => setFormData(prev => ({ ...prev, activity_category: v }))} placeholder={"Select Category"} name="activity_category"
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Category')}</label>
+                    <VocabSelect kind="activity_category" value={formData.activity_category} onChange={v => setFormData(prev => ({ ...prev, activity_category: v }))} placeholder={t("Select Category")} name="activity_category"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Activity Type</label>
-                    <VocabSelect kind="activity_type" value={formData.activity_type} onChange={v => setFormData(prev => ({ ...prev, activity_type: v }))} placeholder={"Select Type"} name="activity_type"
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Activity Type')}</label>
+                    <VocabSelect kind="activity_type" value={formData.activity_type} onChange={v => setFormData(prev => ({ ...prev, activity_type: v }))} placeholder={t("Select Type")} name="activity_type"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Duration</label>
-                    <VocabSelect kind="activity_duration" value={formData.duration} onChange={v => setFormData(prev => ({ ...prev, duration: v }))} placeholder={"Select Duration"} name="duration"
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Duration')}</label>
+                    <VocabSelect kind="activity_duration" value={formData.duration} onChange={v => setFormData(prev => ({ ...prev, duration: v }))} placeholder={t("Select Duration")} name="duration"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('City')}</label>
                     <select
                       name="city"
                       value={formData.city}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     >
-                      <option value="">Select City</option>
+                      <option value="">{t('Select City')}</option>
                       {cityOptionsFor(cityOptions, formData.city || '').map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
@@ -1198,7 +1200,7 @@ export default function ActivityRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">2</span>
-                  Pricing Model
+                  {t('Pricing Model')}
                 </h3>
                 
                 {/* Pricing Type Selection */}
@@ -1219,10 +1221,10 @@ export default function ActivityRatesContent() {
                         <div className="flex items-center gap-2 mb-1">
                           <Icon className={`w-4 h-4 ${formData.pricing_type === type.key ? 'text-primary-600' : 'text-gray-400'}`} />
                           <span className={`text-sm font-semibold ${formData.pricing_type === type.key ? 'text-primary-600' : 'text-gray-900'}`}>
-                            {type.label}
+                            {t(type.label)}
                           </span>
                         </div>
-                        <p className="text-xs text-gray-500">{type.description}</p>
+                        <p className="text-xs text-gray-500">{type.description && t(type.description)}</p>
                       </button>
                     )
                   })}
@@ -1235,13 +1237,16 @@ export default function ActivityRatesContent() {
                   <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                     <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                     <div className="flex-1">
-                      This rate has {tiers.length} saved group-size band{tiers.length === 1 ? '' : 's'} that are only used by the Tiered pricing type. Saving as {pricingTypeLabel(formData.pricing_type)} will remove them.
+                      {tn(tiers.length, {
+                        one: 'This rate has {count} saved group-size band that are only used by the Tiered pricing type. Saving as {type} will remove them.',
+                        other: 'This rate has {count} saved group-size bands that are only used by the Tiered pricing type. Saving as {type} will remove them.',
+                      }, { type: t(pricingTypeLabel(formData.pricing_type)) })}
                       <button
                         type="button"
                         onClick={() => setFormData(prev => ({ ...prev, pricing_type: 'tiered' }))}
                         className="ml-2 font-semibold underline hover:text-amber-900"
                       >
-                        Switch to Tiered
+                        {t('Switch to Tiered')}
                       </button>
                     </div>
                   </div>
@@ -1252,16 +1257,16 @@ export default function ActivityRatesContent() {
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-3">
                     <p className="text-xs font-medium text-blue-800 flex items-center gap-2">
                       <Ship className="w-4 h-4" />
-                      Per Unit Settings (e.g., boat, ride, vehicle)
+                      {t('Per Unit Settings (e.g., boat, ride, vehicle)')}
                     </p>
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Unit Label *</label>
-                        <VocabSelect kind="activity_unit" value={formData.unit_label} onChange={v => setFormData(prev => ({ ...prev, unit_label: v }))} placeholder={"Select unit"} name="unit_label"
+                        <label className="block text-xs font-medium text-gray-600 mb-1">{t('Unit Label *')}</label>
+                        <VocabSelect kind="activity_unit" value={formData.unit_label} onChange={v => setFormData(prev => ({ ...prev, unit_label: v }))} placeholder={t("Select unit")} name="unit_label"
                           className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Min Capacity</label>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">{t('Min Capacity')}</label>
                         <input
                           type="number"
                           name="min_capacity"
@@ -1272,7 +1277,7 @@ export default function ActivityRatesContent() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Max Capacity</label>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">{t('Max Capacity')}</label>
                         <input
                           type="number"
                           name="max_capacity"
@@ -1284,7 +1289,7 @@ export default function ActivityRatesContent() {
                       </div>
                     </div>
                     <p className="text-xs text-blue-600">
-                      <Lightbulb className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />Example: Felucca ride costs {rateSymbol}25/boat and can hold 1-6 passengers
+                      <Lightbulb className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />{t('Example: Felucca ride costs {price}/boat and can hold 1-6 passengers', { price: `${rateSymbol}25` })}
                     </p>
                   </div>
                 )}
@@ -1294,17 +1299,17 @@ export default function ActivityRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold">3</span>
-                  Pricing
+                  {t('Pricing')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Base Rate ({rateSymbol}) *
+                      {t('Base Rate ({currency}) *', { currency: rateSymbol })}
                       <span className="text-gray-400 font-normal ml-1">
-                        {formData.pricing_type === 'per_person' && '/ person'}
-                        {formData.pricing_type === 'per_unit' && `/ ${formData.unit_label || 'unit'}`}
-                        {formData.pricing_type === 'flat' && '/ total'}
-                        {formData.pricing_type === 'tiered' && '(not used for tiered — pricing comes from the bands below)'}
+                        {formData.pricing_type === 'per_person' && t('/ person')}
+                        {formData.pricing_type === 'per_unit' && `/ ${t(formData.unit_label || 'unit')}`}
+                        {formData.pricing_type === 'flat' && t('/ total')}
+                        {formData.pricing_type === 'tiered' && t('(not used for tiered — pricing comes from the bands below)')}
                       </span>
                     </label>
                     <div className="relative">
@@ -1319,13 +1324,13 @@ export default function ActivityRatesContent() {
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                       />
                     </div>
-                    <p className="text-xs text-gray-400 mt-1">Entered and shown in the rate&rsquo;s own currency</p>
+                    <p className="text-xs text-gray-400 mt-1">{t('Entered and shown in the rate’s own currency')}</p>
                     <RateCurrencyField compact className="mt-2" value={rateCurrency} onChange={setRateCurrency} />
                     {formData.pricing_type === 'tiered' && (
                       <div className="mt-3 bg-primary-50 border border-primary-200 rounded-lg p-3">
                         <p className="text-xs font-medium text-primary-800 flex items-center gap-2 mb-2">
                           <TrendingDown className="w-4 h-4" />
-                          Group-size bands — per-person rate by pax count
+                          {t('Group-size bands — per-person rate by pax count')}
                         </p>
                         <ActivityTiersEditor
                           tiers={tiers}
@@ -1333,7 +1338,7 @@ export default function ActivityRatesContent() {
                           currencyLabel={rateCode}
                         />
                         <p className="text-xs text-primary-600 mt-2">
-                          <Lightbulb className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />Example: 1–4 pax at a higher per-person rate, 5–12 pax at a lower one. The matching band&apos;s rate is used at quote time.
+                          <Lightbulb className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />{t("Example: 1–4 pax at a higher per-person rate, 5–12 pax at a lower one. The matching band's rate is used at quote time.")}
                         </p>
                       </div>
                     )}
@@ -1345,7 +1350,7 @@ export default function ActivityRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-xs font-bold">4</span>
-                  Link to Supplier (Optional)
+                  {t('Link to Supplier (Optional)')}
                 </h3>
                 <select
                   name="supplier_id"
@@ -1353,7 +1358,7 @@ export default function ActivityRatesContent() {
                   onChange={(e) => handleSupplierChange(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                 >
-                  <option value="">-- Select a Supplier --</option>
+                  <option value="">{t('-- Select a Supplier --')}</option>
                   {suppliers.map(supplier => (
                     <option key={supplier.id} value={supplier.id}>
                       {supplier.name} {supplier.city ? `(${supplier.city})` : ''}
@@ -1366,11 +1371,11 @@ export default function ActivityRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">5</span>
-                  Validity Period
+                  {t('Validity Period')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid From')}</label>
                     <input
                       type="date"
                       name="rate_valid_from"
@@ -1380,7 +1385,7 @@ export default function ActivityRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid To')}</label>
                     <input
                       type="date"
                       name="rate_valid_to"
@@ -1394,13 +1399,13 @@ export default function ActivityRatesContent() {
 
               {/* Notes & Status */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea
                   name="notes"
                   value={formData.notes}
                   onChange={handleChange}
                   rows={2}
-                  placeholder="e.g., Includes tea service, best at sunset"
+                  placeholder={t('e.g., Includes tea service, best at sunset')}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                 />
               </div>
@@ -1413,7 +1418,7 @@ export default function ActivityRatesContent() {
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
                   />
-                  <span className="text-sm font-medium text-gray-900">Active (available for bookings)</span>
+                  <span className="text-sm font-medium text-gray-900">{t('Active (available for bookings)')}</span>
                 </label>
               </div>
             </form>
@@ -1424,14 +1429,14 @@ export default function ActivityRatesContent() {
                 onClick={() => setShowModal(false)}
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button disabled={submitting}
                 onClick={handleSubmit}
                 className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2"
               >
                 <Check className="w-4 h-4" />
-                {editingRate ? 'Update Rate' : 'Create Rate'}
+                {editingRate ? t('Update Rate') : t('Create Rate')}
               </button>
             </div>
           </div>

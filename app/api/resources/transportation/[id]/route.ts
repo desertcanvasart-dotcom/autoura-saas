@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { saveRoute } from '../route'
@@ -30,7 +31,7 @@ export async function GET(
 
     if (error) {
       console.error('Error fetching transportation rate:', error)
-      return NextResponse.json({ error: 'Transportation rate not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Transportation rate not found') }, { status: 404 })
     }
 
     const transformedData = { ...data, base_rate_non: data.base_rate_non_eur }
@@ -38,7 +39,7 @@ export async function GET(
     return NextResponse.json(transformedData)
   } catch (error) {
     console.error('Error in transportation rate GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -63,7 +64,7 @@ export async function PUT(
     return NextResponse.json(json, { status })
   } catch (error) {
     console.error('Error in transportation rate PUT:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -101,6 +102,6 @@ export async function DELETE(
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in transportation rate DELETE:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }

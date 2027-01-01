@@ -14,6 +14,7 @@ import { useCurrency } from '@/hooks/useCurrency'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface FlightRate {
   // The currency this row's amounts are in; blank means the tenant's.
@@ -132,6 +133,7 @@ const POPULAR_ROUTES = [
 const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100]
 
 export default function FlightsContent() {
+  const { t, tn } = useI18n()
   // City vocabulary from the destination catalog (Egypt fallback pre-migration).
   const { cities: cityOptions, catalog: destinationCatalog } = useDestinationCities()
   const dialog = useConfirmDialog()
@@ -351,31 +353,31 @@ export default function FlightsContent() {
 
     // Validation
     if (!formData.route_from) {
-      setError('Please select a departure city')
+      setError(t('Please select a departure city'))
       setSaving(false)
       return
     }
 
     if (!formData.route_to) {
-      setError('Please select an arrival city')
+      setError(t('Please select an arrival city'))
       setSaving(false)
       return
     }
 
     if (formData.route_from === formData.route_to) {
-      setError('Departure and arrival cities must be different')
+      setError(t('Departure and arrival cities must be different'))
       setSaving(false)
       return
     }
 
     if (!formData.airline) {
-      setError('Please select an airline')
+      setError(t('Please select an airline'))
       setSaving(false)
       return
     }
 
     if (!formData.base_rate_eur || formData.base_rate_eur <= 0) {
-      setError('Please enter a valid base rate')
+      setError(t('Please enter a valid base rate'))
       setSaving(false)
       return
     }
@@ -413,19 +415,19 @@ export default function FlightsContent() {
         setIsModalOpen(false)
         fetchRates()
       } else {
-        setError(result.error || 'Failed to save flight rate')
+        setError(t(result.error || 'Failed to save flight rate'))
       }
     } catch (error) {
       console.error('Error saving flight rate:', error)
-      setError('Failed to save flight rate. Please try again.')
+      setError(t('Failed to save flight rate. Please try again.'))
     } finally {
       setSaving(false)
     }
   }
 
   const handleDelete = async (rate: FlightRate) => {
-    const confirmed = await dialog.confirmDelete('Flight Rate',
-      `Are you sure you want to delete "${rate.service_code}"? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Flight Rate', undefined, 'delete'),
+      t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: rate.service_code })
     )
 
     if (!confirmed) return
@@ -437,13 +439,13 @@ export default function FlightsContent() {
 
       if (response.ok) {
         fetchRates()
-        await dialog.alert('Deleted', 'Flight rate has been deleted.', 'success')
+        await dialog.alert(t('Deleted'), t('Flight rate has been deleted.'), 'success')
       } else {
-        await dialog.alert('Error', 'Failed to delete flight rate. Please try again.', 'warning')
+        await dialog.alert(t('Error'), t('Failed to delete flight rate. Please try again.'), 'warning')
       }
     } catch (error) {
       console.error('Error deleting flight rate:', error)
-      await dialog.alert('Error', 'Failed to delete flight rate. Please try again.', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete flight rate. Please try again.'), 'warning')
     }
   }
 
@@ -471,8 +473,8 @@ export default function FlightsContent() {
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return
 
-    const confirmed = await dialog.confirmDelete('Flight Rates',
-      `Delete ${selectedIds.size} selected rate(s)? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Flight Rates', undefined, 'delete'),
+      tn(selectedIds.size, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })
     )
 
     if (!confirmed) return
@@ -496,16 +498,16 @@ export default function FlightsContent() {
       })
 
       if (deletedIds.length === ids.length) {
-        await dialog.alert('Deleted', `${deletedIds.length} flight rate(s) have been deleted.`, 'success')
+        await dialog.alert(t('Deleted'), tn(deletedIds.length, { one: '{count} flight rate(s) have been deleted.', other: '{count} flight rate(s) have been deleted.' }), 'success')
       } else {
-        await dialog.alert('Partial Delete',
-          `Deleted ${deletedIds.length} of ${ids.length} — ${ids.length - deletedIds.length} failed. Please try again.`,
+        await dialog.alert(t('Partial Delete'),
+          t('Deleted {done} of {total} — {failed} failed. Please try again.', { done: deletedIds.length, total: ids.length, failed: ids.length - deletedIds.length }),
           'warning'
         )
       }
     } catch (error) {
       console.error('Error bulk deleting flight rates:', error)
-      await dialog.alert('Error', 'Failed to delete flight rates. Please try again.', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete flight rates. Please try again.'), 'warning')
     } finally {
       setBulkDeleting(false)
     }
@@ -604,21 +606,21 @@ export default function FlightsContent() {
     <>
     <RatePageHeader
       icon={Plane}
-      title="Flights"
-      subtitle={`${totalRates} ${totalRates === 1 ? 'rate' : 'rates'} · ${uniqueAirlines} ${uniqueAirlines === 1 ? 'airline' : 'airlines'}`}
+      title={t('Flights')}
+      subtitle={`${tn(totalRates, { one: '{count} rate', other: '{count} rates' })} · ${tn(uniqueAirlines, { one: '{count} airline', other: '{count} airlines' })}`}
       table="flight_rates"
       onImported={fetchRates}
-      addLabel="Add flight rate"
+      addLabel={t('Add flight rate')}
       onAdd={openAddModal}
     />
     <div className="p-6 space-y-4">
       <RateStats stats={[
-        { label: 'Rates', value: totalRates },
-        { label: 'Active', value: activeRates, tone: 'green' },
-        { label: 'Domestic', value: domesticRoutes },
-        { label: 'International', value: internationalRoutes },
-        { label: 'Airlines', value: uniqueAirlines },
-        { label: 'Linked', value: linkedToSuppliers },
+        { label: t('Rates'), value: totalRates },
+        { label: t('Active', undefined, 'several'), value: activeRates, tone: 'green' },
+        { label: t('Domestic'), value: domesticRoutes },
+        { label: t('International'), value: internationalRoutes },
+        { label: t('Airlines'), value: uniqueAirlines },
+        { label: t('Linked'), value: linkedToSuppliers },
       ]} />
 
       {/* Search and Filters */}
@@ -626,7 +628,7 @@ export default function FlightsContent() {
         <div className="relative flex-1 max-w-xs">
           <input
             type="text"
-            placeholder="Search flights..."
+            placeholder={t('Search flights...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-3 pr-3 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
@@ -639,7 +641,7 @@ export default function FlightsContent() {
             onChange={(e) => setRouteFromFilter(e.target.value)}
             className="appearance-none pl-3 pr-8 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white"
           >
-            <option value="">From Any</option>
+            <option value="">{t('From Any')}</option>
             {cityOptionsFor(cityOptions, routeFromFilter || '').map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
@@ -653,7 +655,7 @@ export default function FlightsContent() {
             onChange={(e) => setRouteToFilter(e.target.value)}
             className="appearance-none pl-3 pr-8 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white"
           >
-            <option value="">To Any</option>
+            <option value="">{t('To Any')}</option>
             {cityOptionsFor(cityOptions, routeToFilter || '').map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
@@ -662,19 +664,19 @@ export default function FlightsContent() {
         </div>
 
         <div className="relative">
-          <VocabSelect kind="airline" value={airlineFilter} onChange={setAirlineFilter} placeholder={"All Airlines"}
+          <VocabSelect kind="airline" value={airlineFilter} onChange={setAirlineFilter} placeholder={t("All Airlines")}
             className="appearance-none pl-3 pr-8 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white" />
           <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
 
         <div className="relative">
-          <VocabSelect kind="flight_type" value={flightTypeFilter} onChange={setFlightTypeFilter} placeholder={"All Types"}
+          <VocabSelect kind="flight_type" value={flightTypeFilter} onChange={setFlightTypeFilter} placeholder={t("All Types")}
             className="appearance-none pl-3 pr-8 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white" />
           <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
 
         <div className="relative">
-          <VocabSelect kind="flight_cabin" value={cabinClassFilter} onChange={setCabinClassFilter} placeholder={"All Classes"}
+          <VocabSelect kind="flight_cabin" value={cabinClassFilter} onChange={setCabinClassFilter} placeholder={t("All Classes")}
             className="appearance-none pl-3 pr-8 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white" />
           <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         </div>
@@ -687,20 +689,20 @@ export default function FlightsContent() {
               : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
           }`}
         >
-          {showInactive ? 'Hide Inactive' : 'Show Inactive'}
+          {showInactive ? t('Hide Inactive') : t('Show Inactive')}
         </button>
       </div>
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-red-50 border border-red-200 rounded-md">
-          <span className="text-sm font-medium text-gray-700">{selectedIds.size} selected</span>
+          <span className="text-sm font-medium text-gray-700">{t('{count} selected', { count: selectedIds.size })}</span>
           <button
             type="button"
             onClick={() => setSelectedIds(new Set())}
             className="text-sm text-gray-500 hover:text-gray-700 underline"
           >
-            Clear selection
+            {t('Clear selection')}
           </button>
           <button
             type="button"
@@ -709,7 +711,7 @@ export default function FlightsContent() {
             className="ml-auto flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white text-sm rounded-md hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Trash2 className="h-4 w-4" />
-            {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+            {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
           </button>
         </div>
       )}
@@ -725,25 +727,25 @@ export default function FlightsContent() {
                   checked={filteredRates.length > 0 && filteredRates.every(r => selectedIds.has(r.id))}
                   onChange={handleSelectAll}
                   className="h-4 w-4 text-primary-500 border-gray-300 rounded focus:ring-primary-500"
-                  aria-label="Select all rates"
+                  aria-label={t('Select all rates')}
                 />
               </th>
-              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Route</th>
-              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Airline</th>
-              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Flight</th>
-              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Class</th>
-              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Schedule</th>
-              <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Rate</th>
-              <th className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Type</th>
-              <th className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Status</th>
-              <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">Actions</th>
+              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Route')}</th>
+              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Airline')}</th>
+              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Flight')}</th>
+              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Class')}</th>
+              <th className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Schedule')}</th>
+              <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Rate', undefined, 'price')}</th>
+              <th className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Type')}</th>
+              <th className="text-center text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Status')}</th>
+              <th className="text-right text-xs font-medium text-gray-500 uppercase tracking-wider px-4 py-2">{t('Actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {paginatedRates.length === 0 ? (
               <tr>
                 <td colSpan={10} className="px-4 py-8 text-center text-sm text-gray-500">
-                  No flight rates found
+                  {t('No flight rates found')}
                 </td>
               </tr>
             ) : (
@@ -756,7 +758,7 @@ export default function FlightsContent() {
                       onChange={() => handleSelectRate(rate.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="h-4 w-4 text-primary-500 border-gray-300 rounded focus:ring-primary-500"
-                      aria-label={`Select ${rate.service_code}`}
+                      aria-label={t('Select {name}', { name: rate.service_code })}
                     />
                   </td>
                   <td className="px-4 py-2">
@@ -814,7 +816,7 @@ export default function FlightsContent() {
                         ? 'bg-blue-100 text-blue-800' 
                         : 'bg-primary-100 text-primary-800'
                     }`}>
-                      {rate.flight_type === 'domestic' ? 'DOM' : 'INT'}
+                      {rate.flight_type === 'domestic' ? t('DOM') : t('INT')}
                     </span>
                   </td>
                   <td className="px-4 py-2 text-center">
@@ -823,7 +825,7 @@ export default function FlightsContent() {
                         ? 'bg-green-100 text-green-800' 
                         : 'bg-gray-100 text-gray-600'
                     }`}>
-                      {rate.is_active ? 'Active' : 'Inactive'}
+                      {rate.is_active ? t('Active') : t('Inactive')}
                     </span>
                   </td>
                   <td className="px-4 py-2 text-right">
@@ -831,21 +833,21 @@ export default function FlightsContent() {
                       <button
                         onClick={() => openEditModal(rate)}
                         className="p-1 text-gray-400 hover:text-primary-500 transition-colors"
-                        title="Edit"
+                        title={t('Edit')}
                       >
                         <Edit2 className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => handleClone(rate)}
                         className="p-1 text-gray-400 hover:text-blue-600 transition-colors"
-                        title="Clone"
+                        title={t('Clone')}
                       >
                         <Copy className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(rate)}
                         className="p-1 text-gray-400 hover:text-red-600 transition-colors"
-                        title="Delete"
+                        title={t('Delete')}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -859,10 +861,10 @@ export default function FlightsContent() {
 
         {/* Pagination */}
         {totalItems > 0 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3 border-t border-gray-200 bg-gray-50">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-500">Show</span>
+                <span className="text-sm text-gray-500">{t('Show', undefined, 'pager')}</span>
                 <select
                   value={itemsPerPage}
                   onChange={(e) => setItemsPerPage(Number(e.target.value))}
@@ -872,10 +874,10 @@ export default function FlightsContent() {
                     <option key={option} value={option}>{option}</option>
                   ))}
                 </select>
-                <span className="text-sm text-gray-500">per page</span>
+                <span className="text-sm text-gray-500">{t('per page')}</span>
               </div>
               <span className="text-sm text-gray-500">
-                Showing {startIndex + 1}-{endIndex} of {totalItems} rates
+                {t('Showing {from}-{to} of {total} rates', { from: startIndex + 1, to: endIndex, total: totalItems })}
               </span>
             </div>
 
@@ -884,7 +886,7 @@ export default function FlightsContent() {
                 onClick={() => goToPage(1)}
                 disabled={currentPage === 1}
                 className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-                title="First page"
+                title={t('First page')}
               >
                 <ChevronsLeft className="h-4 w-4" />
               </button>
@@ -892,7 +894,7 @@ export default function FlightsContent() {
                 onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage === 1}
                 className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Previous page"
+                title={t('Previous page')}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -930,7 +932,7 @@ export default function FlightsContent() {
                 onClick={() => goToPage(currentPage + 1)}
                 disabled={currentPage === totalPages}
                 className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Next page"
+                title={t('Next page')}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -938,7 +940,7 @@ export default function FlightsContent() {
                 onClick={() => goToPage(totalPages)}
                 disabled={currentPage === totalPages}
                 className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Last page"
+                title={t('Last page')}
               >
                 <ChevronsRight className="h-4 w-4" />
               </button>
@@ -953,7 +955,7 @@ export default function FlightsContent() {
           <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white flex items-center justify-between px-6 py-4 border-b border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900">
-                {editingRate ? 'Edit Flight Rate' : 'Add Flight Rate'}
+                {editingRate ? t('Edit Flight Rate') : t('Add Flight Rate')}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -973,7 +975,7 @@ export default function FlightsContent() {
               {/* Popular Routes Quick Select */}
               {!editingRate && (
                 <div className="space-y-2">
-                  <label className="block text-sm font-medium text-gray-600">Quick Select Popular Route</label>
+                  <label className="block text-sm font-medium text-gray-600">{t('Quick Select Popular Route')}</label>
                   <div className="flex flex-wrap gap-2">
                     {POPULAR_ROUTES.slice(0, 6).map((route, idx) => (
                       <button
@@ -997,24 +999,24 @@ export default function FlightsContent() {
               <div className="space-y-4">
                 <h3 className="text-sm font-medium text-gray-700 border-b pb-2 flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-primary-600" />
-                  Airline / Supplier
+                  {t('Airline / Supplier')}
                 </h3>
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Airline <span className="text-red-500">*</span>
+                      {t('Airline')} <span className="text-red-500">*</span>
                     </label>
                     <VocabSelect kind="airline" value={formData.airline} onChange={handleAirlineChange} placeholder={null} required
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500" />
                     <div className="mt-2">
-                      <label className="block text-xs font-medium text-gray-500 mb-1">IATA code</label>
+                      <label className="block text-xs font-medium text-gray-500 mb-1">{t('IATA code')}</label>
                       <input
                         type="text"
                         value={formData.airline_code || ''}
                         onChange={(e) => setFormData(prev => ({ ...prev, airline_code: e.target.value.toUpperCase().slice(0, 3) }))}
                         maxLength={3}
-                        placeholder="MS"
+                        placeholder={t('MS')}
                         className="w-24 px-3 py-1.5 text-sm border border-gray-200 rounded-md font-mono uppercase"
                       />
                     </div>
@@ -1022,14 +1024,14 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Link to Supplier
+                      {t('Link to Supplier')}
                     </label>
                     <select
                       value={formData.supplier_id}
                       onChange={(e) => handleSupplierChange(e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                     >
-                      <option value="">Select supplier (optional)</option>
+                      <option value="">{t('Select supplier (optional)')}</option>
                       {suppliers.map(supplier => (
                         <option key={supplier.id} value={supplier.id}>
                           {supplier.name}
@@ -1044,13 +1046,13 @@ export default function FlightsContent() {
               <div className="space-y-4">
                 <h3 className="text-sm font-medium text-gray-700 border-b pb-2 flex items-center gap-2">
                   <Plane className="h-4 w-4 text-primary-600" />
-                  Route Information
+                  {t('Route Information')}
                 </h3>
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      From <span className="text-red-500">*</span>
+                      {t('From')} <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={formData.route_from}
@@ -1058,7 +1060,7 @@ export default function FlightsContent() {
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                     >
-                      <option value="">Select departure city</option>
+                      <option value="">{t('Select departure city')}</option>
                       {cityOptionsFor(cityOptions, formData.route_from || '').map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
@@ -1067,7 +1069,7 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      To <span className="text-red-500">*</span>
+                      {t('To', undefined, 'dates')} <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={formData.route_to}
@@ -1075,7 +1077,7 @@ export default function FlightsContent() {
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                     >
-                      <option value="">Select arrival city</option>
+                      <option value="">{t('Select arrival city')}</option>
                       {cityOptions.filter(c => c !== formData.route_from).map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
@@ -1087,14 +1089,14 @@ export default function FlightsContent() {
                   <div className="flex items-center gap-2 px-3 py-2 bg-primary-50 border border-primary-100 rounded-md">
                     <Plane className="h-4 w-4 text-primary-600" />
                     <span className="text-sm text-primary-700">
-                      Route: <strong>{formData.route_from}</strong> → <strong>{formData.route_to}</strong>
+                      {t('Route:')} <strong>{formData.route_from}</strong> → <strong>{formData.route_to}</strong>
                     </span>
                     <span className={`ml-auto px-2 py-0.5 rounded text-xs font-medium ${
                       formData.flight_type === 'domestic' 
                         ? 'bg-blue-100 text-blue-700' 
                         : 'bg-primary-100 text-primary-700'
                     }`}>
-                      {formData.flight_type === 'domestic' ? 'Domestic' : 'International'}
+                      {formData.flight_type === 'domestic' ? t('Domestic') : t('International')}
                     </span>
                   </div>
                 )}
@@ -1102,20 +1104,20 @@ export default function FlightsContent() {
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Flight Number
+                      {t('Flight Number')}
                     </label>
                     <input
                       type="text"
                       value={formData.flight_number}
                       onChange={(e) => setFormData(prev => ({ ...prev, flight_number: e.target.value.toUpperCase() }))}
-                      placeholder="e.g., MS091"
+                      placeholder={t('e.g., MS091')}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 font-mono"
                     />
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Cabin Class <span className="text-red-500">*</span>
+                      {t('Cabin Class')} <span className="text-red-500">*</span>
                     </label>
                     <VocabSelect kind="flight_cabin" value={formData.cabin_class} onChange={handleCabinClassChange} placeholder={null} required
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500" />
@@ -1123,13 +1125,13 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Service Code
+                      {t('Service Code')}
                     </label>
                     <input
                       type="text"
                       value={formData.service_code}
                       onChange={(e) => setFormData(prev => ({ ...prev, service_code: e.target.value }))}
-                      placeholder="Auto-generated"
+                      placeholder={t('Auto-generated')}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 font-mono"
                     />
                   </div>
@@ -1140,13 +1142,13 @@ export default function FlightsContent() {
               <div className="space-y-4">
                 <h3 className="text-sm font-medium text-gray-700 border-b pb-2 flex items-center gap-2">
                   <Clock className="h-4 w-4 text-amber-600" />
-                  Schedule
+                  {t('Schedule')}
                 </h3>
                 
                 <div className="grid grid-cols-4 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Departure Time
+                      {t('Departure Time')}
                     </label>
                     <input
                       type="time"
@@ -1158,7 +1160,7 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Arrival Time
+                      {t('Arrival Time')}
                     </label>
                     <input
                       type="time"
@@ -1170,13 +1172,13 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Duration (min)
+                      {t('Duration (min)')}
                     </label>
                     <input
                       type="number"
                       value={formData.duration_minutes || ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, duration_minutes: parseInt(e.target.value) || 0 }))}
-                      placeholder="e.g., 80"
+                      placeholder={t('e.g., 80')}
                       min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                     />
@@ -1184,7 +1186,7 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Frequency
+                      {t('Frequency')}
                     </label>
                     <VocabSelect kind="flight_frequency" value={formData.frequency} onChange={v => setFormData(prev => ({ ...prev, frequency: v }))} placeholder={null}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500" />
@@ -1194,12 +1196,12 @@ export default function FlightsContent() {
 
               {/* Pricing */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium text-gray-700 border-b pb-2">Pricing</h3>
+                <h3 className="text-sm font-medium text-gray-700 border-b pb-2">{t('Pricing')}</h3>
                 
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Base Rate ({rateCode}) <span className="text-red-500">*</span>
+                      {t('Base Rate ({currency})', { currency: rateCode })} <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
                       <input
@@ -1217,7 +1219,7 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Tax ({rateCode})
+                      {t('Tax ({currency})', { currency: rateCode })}
                     </label>
                     <div className="relative">
                       {/* tax_eur is EUR by definition — hard-coded symbol is correct here (euro-literal ratchet) */}
@@ -1232,25 +1234,25 @@ export default function FlightsContent() {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1.5">Guide fare ({rateSymbol})</label>
+                    <label className="block text-sm font-medium text-gray-600 mb-1.5">{t('Guide fare ({currency})', { currency: rateSymbol })}</label>
                     <input
                       type="number"
                       value={formData.guide_rate ?? ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, guide_rate: e.target.value }))}
                       min="0"
                       step="0.01"
-                      placeholder="Blank = customer fare"
+                      placeholder={t('Blank = customer fare')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                     <p className="text-xs text-gray-500 mt-1">
-                      The throughout guide&rsquo;s seat. Blank = he pays the customer fare; 0 = rides free.
+                      {t('The throughout guide’s seat. Blank = he pays the customer fare; 0 = rides free.')}
                     </p>
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5 flex items-center gap-1">
                       <Luggage className="h-3.5 w-3.5" />
-                      Baggage (kg)
+                      {t('Baggage (kg)')}
                     </label>
                     <input
                       type="number"
@@ -1265,28 +1267,28 @@ export default function FlightsContent() {
 
               {/* Validity */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium text-gray-700 border-b pb-2">Validity Period</h3>
+                <h3 className="text-sm font-medium text-gray-700 border-b pb-2">{t('Validity Period')}</h3>
                 
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Season
+                      {t('Season')}
                     </label>
                     <select
                       value={formData.season}
                       onChange={(e) => setFormData(prev => ({ ...prev, season: e.target.value }))}
                       className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                     >
-                      <option value="">All Year</option>
-                      <option value="high_season">High Season</option>
-                      <option value="low_season">Low Season</option>
-                      <option value="peak">Peak</option>
+                      <option value="">{t('All Year')}</option>
+                      <option value="high_season">{t('High Season')}</option>
+                      <option value="low_season">{t('Low Season')}</option>
+                      <option value="peak">{t('Peak', undefined, 'season')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Valid From
+                      {t('Valid From')}
                     </label>
                     <input
                       type="date"
@@ -1298,7 +1300,7 @@ export default function FlightsContent() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                      Valid To
+                      {t('Valid To')}
                     </label>
                     <input
                       type="date"
@@ -1312,17 +1314,17 @@ export default function FlightsContent() {
 
               {/* Additional Info */}
               <div className="space-y-4">
-                <h3 className="text-sm font-medium text-gray-700 border-b pb-2">Additional Information</h3>
+                <h3 className="text-sm font-medium text-gray-700 border-b pb-2">{t('Additional Information')}</h3>
                 
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                    Notes
+                    {t('Notes')}
                   </label>
                   <textarea
                     value={formData.notes}
                     onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                     rows={3}
-                    placeholder="Any additional notes about this flight rate..."
+                    placeholder={t('Any additional notes about this flight rate...')}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 resize-none"
                   />
                 </div>
@@ -1336,7 +1338,7 @@ export default function FlightsContent() {
                     className="h-4 w-4 text-primary-500 border-gray-300 rounded focus:ring-primary-500"
                   />
                   <label htmlFor="is_active" className="text-sm text-gray-600">
-                    Active (available for booking)
+                    {t('Active (available for booking)')}
                   </label>
                 </div>
               </div>
@@ -1348,14 +1350,14 @@ export default function FlightsContent() {
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-4 py-2 text-sm bg-primary-500 text-white rounded-md hover:bg-primary-700 transition-colors disabled:opacity-50 min-w-[100px]"
                 >
-                  {saving ? 'Saving...' : editingRate ? 'Update Rate' : 'Add Rate'}
+                  {saving ? t('Saving...') : editingRate ? t('Update Rate') : t('Add Rate')}
                 </button>
               </div>
             </form>

@@ -1,5 +1,6 @@
 'use client'
 // @bulk-import
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RatePageHeader from '@/components/rates/RatePageHeader'
 import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
@@ -16,6 +17,7 @@ import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import Link from 'next/link'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface SleepingTrainRate {
   // The currency this row's amounts are in; blank means the tenant's.
@@ -46,6 +48,7 @@ interface SleepingTrainRate {
 const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100]
 
 export default function SleepingTrainRatesContent() {
+  const { t, tn } = useI18n()
   const searchParams = useSearchParams()
   const { loading: currencyLoading } = useCurrency()
 
@@ -303,16 +306,16 @@ export default function SleepingTrainRatesContent() {
         const data = await response.json()
 
         if (!response.ok || !data.success) {
-          showNotification('error', 'Error', data.error || 'Failed to save rate')
+          showNotification('error', t('Error'), t(data.error || 'Failed to save rate'))
           return
         }
 
-        showNotification('success', 'Success', editingRate ? 'Sleeping train rate updated successfully!' : 'Sleeping train rate created successfully!')
+        showNotification('success', t('Success'), editingRate ? t('Sleeping train rate updated successfully!') : t('Sleeping train rate created successfully!'))
         setShowModal(false)
         fetchRates()
       } catch (error) {
         console.error('Error saving rate:', error)
-        showNotification('error', 'Error', 'Failed to save rate. Please try again.')
+        showNotification('error', t('Error'), t('Failed to save rate. Please try again.'))
       }
   })
   }
@@ -343,7 +346,7 @@ export default function SleepingTrainRatesContent() {
     })
     void loadTrains(rate.supplier_id || '')
     setShowModal(true)
-    showNotification('info', 'Cloning Rate', 'Rate data copied. Make changes and save as new.')
+    showNotification('info', t('Cloning Rate'), t('Rate data copied. Make changes and save as new.'))
   }
 
   // Export to CSV
@@ -366,14 +369,14 @@ export default function SleepingTrainRatesContent() {
       const data = await response.json()
 
       if (data.success) {
-        showNotification('success', 'Deleted', `"${deleteModal.name}" has been deleted successfully.`)
+        showNotification('success', t('Deleted'), t('"{name}" has been deleted successfully.', { name: deleteModal.name }))
         fetchRates()
       } else {
-        showNotification('error', 'Cannot Delete', data.error || 'Failed to delete rate')
+        showNotification('error', t('Cannot Delete'), t(data.error || 'Failed to delete rate'))
       }
     } catch (error) {
       console.error('Error deleting rate:', error)
-      showNotification('error', 'Error', 'Failed to delete rate. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete rate. Please try again.'))
     } finally {
       setIsDeleting(false)
       setDeleteModal(null)
@@ -426,8 +429,8 @@ export default function SleepingTrainRatesContent() {
 
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds)
-    const confirmed = await dialog.confirmDelete('Sleeping Train Rates',
-      `Delete ${ids.length} selected rate(s)? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Sleeping Train Rates', undefined, 'delete'),
+      tn(ids.length, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })
     )
 
     if (!confirmed) return
@@ -451,13 +454,13 @@ export default function SleepingTrainRatesContent() {
       })
 
       if (failed === 0) {
-        showNotification('success', 'Deleted', `Deleted ${succeededIds.length} rate(s).`)
+        showNotification('success', t('Deleted'), tn(succeededIds.length, { one: 'Deleted {count} rate(s).', other: 'Deleted {count} rate(s).' }))
       } else {
-        showNotification('error', 'Partial Delete', `Deleted ${succeededIds.length} of ${ids.length} — ${failed} failed`)
+        showNotification('error', t('Partial Delete'), t('Deleted {done} of {total} — {failed} failed', { done: succeededIds.length, total: ids.length, failed }))
       }
     } catch (error) {
       console.error('Error bulk deleting rates:', error)
-      showNotification('error', 'Error', 'Failed to delete selected rates. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete selected rates. Please try again.'))
     } finally {
       setBulkDeleting(false)
     }
@@ -488,7 +491,7 @@ export default function SleepingTrainRatesContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading sleeping train rates...</p>
+          <p className="text-sm text-gray-600">{t('Loading sleeping train rates...')}</p>
         </div>
       </div>
     )
@@ -498,11 +501,11 @@ export default function SleepingTrainRatesContent() {
     <div className="bg-gray-50 min-h-screen">
     <RatePageHeader
       icon={BedDouble}
-      title="Sleeping trains"
-      subtitle={`${rates.length} ${rates.length === 1 ? 'rate' : 'rates'} · ${uniqueRoutes} ${uniqueRoutes === 1 ? 'route' : 'routes'}`}
+      title={t('Sleeping trains')}
+      subtitle={`${tn(rates.length, { one: '{count} rate', other: '{count} rates' })} · ${tn(uniqueRoutes, { one: '{count} route', other: '{count} routes' })}`}
       table="sleeping_train_rates"
       onImported={fetchRates}
-      addLabel="Add rate"
+      addLabel={t('Add rate')}
       onAdd={handleAddNew}
     />
     <div className="p-4 lg:p-6 space-y-4">
@@ -531,7 +534,7 @@ export default function SleepingTrainRatesContent() {
                   'bg-blue-600 hover:bg-primary-700'
                 }`}
               >
-                Got it
+                {t('Got it')}
               </button>
             </div>
           </div>
@@ -546,15 +549,15 @@ export default function SleepingTrainRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Sleeping Train Rate?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Sleeping Train Rate?')}</h3>
               <p className="text-sm text-gray-600 mb-1">
-                Are you sure you want to delete the rate for
+                {t('Are you sure you want to delete the rate for')}
               </p>
               <p className="text-sm font-semibold text-gray-900 mb-4">
-                "{deleteModal.name}"
+                {t('"{name}"', { name: deleteModal.name })}
               </p>
               <p className="text-xs text-gray-500 mb-6">
-                This action cannot be undone. The rate will be permanently removed.
+                {t('This action cannot be undone. The rate will be permanently removed.')}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -562,7 +565,7 @@ export default function SleepingTrainRatesContent() {
                   disabled={isDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
@@ -572,12 +575,12 @@ export default function SleepingTrainRatesContent() {
                   {isDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -588,10 +591,10 @@ export default function SleepingTrainRatesContent() {
       )}
 
       <RateStats stats={[
-        { label: 'Rates', value: rates.length },
-        { label: 'Active', value: activeRates, tone: 'green' },
-        { label: 'Avg. one-way', value: fmtAverage(avgOneway) },
-        { label: 'Routes', value: uniqueRoutes },
+        { label: t('Rates'), value: rates.length },
+        { label: t('Active', undefined, 'several'), value: activeRates, tone: 'green' },
+        { label: t('Avg. one-way'), value: fmtAverage(avgOneway) },
+        { label: t('Routes'), value: uniqueRoutes },
       ]} />
 
       {/* Filters */}
@@ -602,7 +605,7 @@ export default function SleepingTrainRatesContent() {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search rates..."
+                placeholder={t('Search rates...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
@@ -616,7 +619,7 @@ export default function SleepingTrainRatesContent() {
             onChange={(e) => setSelectedOrigin(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
           >
-            <option value="">All Origins</option>
+            <option value="">{t('All Origins')}</option>
             {SLEEPER_CITIES.map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
@@ -628,14 +631,14 @@ export default function SleepingTrainRatesContent() {
             onChange={(e) => setSelectedDestination(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
           >
-            <option value="">All Destinations</option>
+            <option value="">{t('All Destinations')}</option>
             {SLEEPER_CITIES.map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
           </select>
 
           {/* Cabin Filter */}
-          <VocabSelect kind="sleeper_cabin" value={selectedCabin} onChange={setSelectedCabin} placeholder="All Cabins"
+          <VocabSelect kind="sleeper_cabin" value={selectedCabin} onChange={setSelectedCabin} placeholder={t('All Cabins', undefined, 'train')}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* Active Only Toggle */}
@@ -647,7 +650,7 @@ export default function SleepingTrainRatesContent() {
                 : 'bg-green-100 text-green-700'
             }`}
           >
-            {showInactive ? 'Show All' : 'Active Only'}
+            {showInactive ? t('Show All') : t('Active Only')}
           </button>
 
           {/* View Mode */}
@@ -676,8 +679,7 @@ export default function SleepingTrainRatesContent() {
         {/* Results Count */}
         <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between">
           <p className="text-xs text-gray-600">
-            Showing <span className="font-semibold">{paginatedRates.length}</span> of{' '}
-            <span className="font-semibold">{filteredRates.length}</span> rates
+            <SentenceWith text={t('Showing {shown} of {total} rates')} parts={{ shown: <span className="font-semibold">{paginatedRates.length}</span>, total: <span className="font-semibold">{filteredRates.length}</span> }} />
           </p>
           <select
             value={itemsPerPage}
@@ -685,7 +687,7 @@ export default function SleepingTrainRatesContent() {
             className="text-xs border border-gray-300 rounded px-2 py-1"
           >
             {ITEMS_PER_PAGE_OPTIONS.map(n => (
-              <option key={n} value={n}>{n} per page</option>
+              <option key={n} value={n}>{t('{count} per page', { count: n })}</option>
             ))}
           </select>
         </div>
@@ -694,13 +696,13 @@ export default function SleepingTrainRatesContent() {
       {/* Bulk Action Bar */}
       {selectedIds.size > 0 && (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3 flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-700">{selectedIds.size} selected</span>
+          <span className="text-sm font-medium text-gray-700">{t('{count} selected', { count: selectedIds.size })}</span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelectedIds(new Set())}
               className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium"
             >
-              Clear selection
+              {t('Clear selection')}
             </button>
             <button
               onClick={handleBulkDelete}
@@ -708,7 +710,7 @@ export default function SleepingTrainRatesContent() {
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-4 h-4" />
-              {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+              {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
             </button>
           </div>
         </div>
@@ -719,18 +721,18 @@ export default function SleepingTrainRatesContent() {
         {paginatedRates.length === 0 ? (
           <div className="p-12 text-center">
             <BedDouble className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No Rates Found</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('No Rates Found')}</h3>
             <p className="text-sm text-gray-600 mb-4">
               {searchTerm || selectedOrigin || selectedDestination || selectedCabin
-                ? 'Try adjusting your filters'
-                : 'Get started by adding your first sleeping train rate'}
+                ? t('Try adjusting your filters')
+                : t('Get started by adding your first sleeping train rate')}
             </p>
             <button
               onClick={handleAddNew}
               className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
             >
               <Plus className="w-4 h-4" />
-              Add First Rate
+              {t('Add First Rate')}
             </button>
           </div>
         ) : viewMode === 'table' ? (
@@ -744,18 +746,18 @@ export default function SleepingTrainRatesContent() {
                       checked={allFilteredSelected}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-600"
-                      aria-label="Select all sleeping train rates"
+                      aria-label={t('Select all sleeping train rates')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Route</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Operator</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Train</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Cabin</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Schedule</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">One-way</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Roundtrip</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Route')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Operator')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Train')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Cabin', undefined, 'train')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Schedule')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('One-way')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Roundtrip')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -768,7 +770,7 @@ export default function SleepingTrainRatesContent() {
                         onChange={() => toggleSelect(rate.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-600"
-                        aria-label={`Select ${rate.origin_city} to ${rate.destination_city}`}
+                        aria-label={t('Select {from} to {to}', { from: rate.origin_city, to: rate.destination_city })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -822,7 +824,7 @@ export default function SleepingTrainRatesContent() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -830,21 +832,21 @@ export default function SleepingTrainRatesContent() {
                         <button
                           onClick={() => handleEdit(rate)}
                           className="p-1.5 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(rate)}
                           className="p-1.5 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => confirmDelete(rate.id, `${rate.origin_city} → ${rate.destination_city}`)}
                           className="p-1.5 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -869,7 +871,7 @@ export default function SleepingTrainRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                 </div>
 
@@ -887,13 +889,13 @@ export default function SleepingTrainRatesContent() {
                 {(rate.departure_time || rate.arrival_time) && (
                   <p className="text-xs text-gray-500 mb-3 flex items-center gap-1">
                     <Moon className="w-3 h-3" />
-                    Dep: {rate.departure_time || '—'} • Arr: {rate.arrival_time || '—'}
+                    {t('Dep: {departs} • Arr: {arrives}', { departs: rate.departure_time || '—', arrives: rate.arrival_time || '—' })}
                   </p>
                 )}
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div>
-                    <p className="text-xs text-gray-500">One-way / Roundtrip</p>
+                    <p className="text-xs text-gray-500">{t('One-way / Roundtrip')}</p>
                     <p className="text-lg font-bold text-green-600">
                       {fmtRate(Number(rate.rate_oneway_eur), rate, 2)}
                       {rate.rate_roundtrip_eur && (
@@ -905,21 +907,21 @@ export default function SleepingTrainRatesContent() {
                     <button
                       onClick={() => handleEdit(rate)}
                       className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                      title="Edit"
+                      title={t('Edit')}
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleClone(rate)}
                       className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                      title="Clone"
+                      title={t('Clone')}
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => confirmDelete(rate.id, `${rate.origin_city} → ${rate.destination_city}`)}
                       className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                      title="Delete"
+                      title={t('Delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -946,16 +948,16 @@ export default function SleepingTrainRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                   <div className="flex gap-1">
-                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title="Edit">
+                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title={t('Edit')}>
                       <Edit className="w-4 h-4" />
                     </button>
-                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-primary-600" title="Clone">
+                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-primary-600" title={t('Clone')}>
                       <Copy className="w-4 h-4" />
                     </button>
-                    <button onClick={() => confirmDelete(rate.id, `${rate.origin_city} → ${rate.destination_city}`)} className="p-1 text-gray-400 hover:text-red-600" title="Delete">
+                    <button onClick={() => confirmDelete(rate.id, `${rate.origin_city} → ${rate.destination_city}`)} className="p-1 text-gray-400 hover:text-red-600" title={t('Delete')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -967,10 +969,10 @@ export default function SleepingTrainRatesContent() {
 
         {/* Enhanced Pagination */}
         {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between bg-gray-50">
+          <div className="px-4 py-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-y-2 bg-gray-50">
             <p className="text-sm text-gray-600">
-              Page <span className="font-semibold">{currentPage}</span> of <span className="font-semibold">{totalPages}</span>
-              <span className="text-gray-400 ml-2">({filteredRates.length} total)</span>
+              <SentenceWith text={t('Page {page} of {total}')} parts={{ page: <span className="font-semibold">{currentPage}</span>, total: <span className="font-semibold">{totalPages}</span> }} />
+              <span className="text-gray-400 ml-2">{t('({count} total)', { count: filteredRates.length })}</span>
             </p>
             <div className="flex items-center gap-1">
               {/* First Page */}
@@ -979,7 +981,7 @@ export default function SleepingTrainRatesContent() {
                 disabled={currentPage === 1}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                First
+                {t('First')}
               </button>
               
               {/* Previous */}
@@ -1035,7 +1037,7 @@ export default function SleepingTrainRatesContent() {
                 disabled={currentPage === totalPages}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                Last
+                {t('Last')}
               </button>
             </div>
           </div>
@@ -1048,7 +1050,7 @@ export default function SleepingTrainRatesContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingRate ? 'Edit Sleeping Train Rate' : 'Add Sleeping Train Rate'}
+                {editingRate ? t('Edit Sleeping Train Rate') : t('Add Sleeping Train Rate')}
               </h2>
               <button onClick={() => setShowModal(false)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded">
                 <X className="w-4 h-4" />
@@ -1061,22 +1063,22 @@ export default function SleepingTrainRatesContent() {
                   recorded a fleet is never left looking at an absent field. */}
               <div className="mb-4 grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Train Operator</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Train Operator')}</label>
                   <select
                     value={formData.supplier_id}
                     onChange={(e) => handleSupplierChange(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                   >
-                    <option value="">Not recorded yet</option>
+                    <option value="">{t('Not recorded yet')}</option>
                     {trainSuppliers.some(s => ((s as { types?: string[] }).types ?? [s.type]).includes('train_operator')) && (
-                      <optgroup label="Train Operators">
+                      <optgroup label={t('Train Operators')}>
                         {trainSuppliers.filter(s => ((s as { types?: string[] }).types ?? [s.type]).includes('train_operator')).map(s => (
                           <option key={s.id} value={s.id}>{s.name}</option>
                         ))}
                       </optgroup>
                     )}
                     {trainSuppliers.some(s => !((s as { types?: string[] }).types ?? [s.type]).includes('train_operator')) && (
-                      <optgroup label="Other suppliers">
+                      <optgroup label={t('Other suppliers')}>
                         {trainSuppliers.filter(s => !((s as { types?: string[] }).types ?? [s.type]).includes('train_operator')).map(s => (
                           <option key={s.id} value={s.id}>{s.name}</option>
                         ))}
@@ -1084,18 +1086,18 @@ export default function SleepingTrainRatesContent() {
                     )}
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
-                    <Link href="/suppliers?type=train_operator" className="text-blue-600 hover:underline">Manage train operators &rarr;</Link>
+                    <Link href="/suppliers?type=train_operator" className="text-blue-600 hover:underline">{t('Manage train operators →')}</Link>
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Train</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Train')}</label>
                   {!formData.supplier_id ? (
                     <p className="px-3 py-2 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg">
-                      Pick an operator to choose one of its trains
+                      {t('Pick an operator to choose one of its trains')}
                     </p>
                   ) : trains.length === 0 ? (
                     <p className="px-3 py-2 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg">
-                      No trains recorded for this operator yet &mdash; add them on the supplier&apos;s Properties tab
+                      {t("No trains recorded for this operator yet — add them on the supplier's Properties tab")}
                     </p>
                   ) : (
                     <select
@@ -1103,7 +1105,7 @@ export default function SleepingTrainRatesContent() {
                       onChange={(e) => setFormData(prev => ({ ...prev, property_id: e.target.value }))}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     >
-                      <option value="">&mdash; Any / not specified &mdash;</option>
+                      <option value="">{t('— Any / not specified —')}</option>
                       {trains.map(tr => (
                         <option key={tr.id} value={tr.id}>{tr.name}</option>
                       ))}
@@ -1115,11 +1117,11 @@ export default function SleepingTrainRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">1</span>
-                  Route & Cabin Details
+                  {t('Route & Cabin Details')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                     <input
                       type="text"
                       name="service_code"
@@ -1129,7 +1131,7 @@ export default function SleepingTrainRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Origin City *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Origin City *')}</label>
                     <select
                       name="origin_city"
                       value={formData.origin_city}
@@ -1137,14 +1139,14 @@ export default function SleepingTrainRatesContent() {
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     >
-                      <option value="">Select Origin</option>
+                      <option value="">{t('Select Origin')}</option>
                       {SLEEPER_CITIES.map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Destination City *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Destination City *')}</label>
                     <select
                       name="destination_city"
                       value={formData.destination_city}
@@ -1152,19 +1154,19 @@ export default function SleepingTrainRatesContent() {
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     >
-                      <option value="">Select Destination</option>
+                      <option value="">{t('Select Destination')}</option>
                       {SLEEPER_CITIES.map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Cabin Type *</label>
-                    <VocabSelect kind="sleeper_cabin" name="cabin_type" value={formData.cabin_type} onChange={v => setFormData(prev => ({ ...prev, cabin_type: v }))} required placeholder="Select Cabin" />
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Cabin Type *', undefined, 'train')}</label>
+                    <VocabSelect kind="sleeper_cabin" name="cabin_type" value={formData.cabin_type} onChange={v => setFormData(prev => ({ ...prev, cabin_type: v }))} required placeholder={t('Select Cabin')} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Season</label>
-                    <VocabSelect kind="rate_season" value={formData.season} onChange={v => setFormData(prev => ({ ...prev, season: v }))} placeholder={"Select Season"} name="season"
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Season')}</label>
+                    <VocabSelect kind="rate_season" value={formData.season} onChange={v => setFormData(prev => ({ ...prev, season: v }))} placeholder={t("Select Season")} name="season"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                 </div>
@@ -1174,28 +1176,28 @@ export default function SleepingTrainRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">2</span>
-                  Schedule
+                  {t('Schedule')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Departure Time</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Departure Time')}</label>
                     <input
                       type="text"
                       name="departure_time"
                       value={formData.departure_time}
                       onChange={handleChange}
-                      placeholder="e.g., 20:00"
+                      placeholder={t('e.g., 20:00')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Arrival Time</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Arrival Time')}</label>
                     <input
                       type="text"
                       name="arrival_time"
                       value={formData.arrival_time}
                       onChange={handleChange}
-                      placeholder="e.g., 06:00"
+                      placeholder={t('e.g., 06:00')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                   </div>
@@ -1206,11 +1208,11 @@ export default function SleepingTrainRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold">3</span>
-                  Pricing
+                  {t('Pricing')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="rate_oneway_eur" className="block text-xs font-medium text-gray-600 mb-1">One-way Rate ({rateSymbol}) *</label>
+                    <label htmlFor="rate_oneway_eur" className="block text-xs font-medium text-gray-600 mb-1">{t('One-way Rate ({currency}) *', { currency: rateSymbol })}</label>
                     <div className="relative">
                       <input
                         type="number"
@@ -1228,7 +1230,7 @@ export default function SleepingTrainRatesContent() {
                     <RateCurrencyField compact className="mt-2" value={rateCurrency} onChange={setRateCurrency} />
                   </div>
                   <div>
-                    <label htmlFor="rate_roundtrip_eur" className="block text-xs font-medium text-gray-600 mb-1">Roundtrip Rate ({rateSymbol})</label>
+                    <label htmlFor="rate_roundtrip_eur" className="block text-xs font-medium text-gray-600 mb-1">{t('Roundtrip Rate ({currency})', { currency: rateSymbol })}</label>
                     <div className="relative">
                       <input
                         type="number"
@@ -1244,18 +1246,18 @@ export default function SleepingTrainRatesContent() {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Guide fare ({rateSymbol})</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Guide fare ({currency})', { currency: rateSymbol })}</label>
                     <input
                       type="number"
                       value={formData.guide_rate ?? ''}
                       onChange={(e) => setFormData(prev => ({ ...prev, guide_rate: e.target.value }))}
                       min="0"
                       step="0.01"
-                      placeholder="Blank = customer fare"
+                      placeholder={t('Blank = customer fare')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                     <p className="text-xs text-gray-500 mt-1">
-                      The throughout guide&rsquo;s berth (single cabin rows). Blank = he pays the customer fare; 0 = rides free.
+                      {t('The throughout guide’s berth (single cabin rows). Blank = he pays the customer fare; 0 = rides free.')}
                     </p>
                   </div>
                 </div>
@@ -1265,11 +1267,11 @@ export default function SleepingTrainRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">4</span>
-                  Validity Period
+                  {t('Validity Period')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid From')}</label>
                     <input
                       type="date"
                       name="rate_valid_from"
@@ -1279,7 +1281,7 @@ export default function SleepingTrainRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid To')}</label>
                     <input
                       type="date"
                       name="rate_valid_to"
@@ -1293,7 +1295,7 @@ export default function SleepingTrainRatesContent() {
 
               {/* Notes & Status */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea
                   name="notes"
                   value={formData.notes}
@@ -1311,7 +1313,7 @@ export default function SleepingTrainRatesContent() {
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
                   />
-                  <span className="text-sm font-medium text-gray-900">Active (available for bookings)</span>
+                  <span className="text-sm font-medium text-gray-900">{t('Active (available for bookings)')}</span>
                 </label>
               </div>
             </form>
@@ -1322,14 +1324,14 @@ export default function SleepingTrainRatesContent() {
                 onClick={() => setShowModal(false)}
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button disabled={submitting}
                 onClick={handleSubmit}
                 className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2"
               >
                 <Check className="w-4 h-4" />
-                {editingRate ? 'Update Rate' : 'Create Rate'}
+                {editingRate ? t('Update Rate') : t('Create Rate')}
               </button>
             </div>
           </div>
