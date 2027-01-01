@@ -73,7 +73,7 @@ export default function ChatRequestBar({ lookup, refreshKey, className = '', one
       showToast('success', t('Chat moved to the other request'))
       await load()
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t('Could not move the chat'))
+      showToast('error', e instanceof Error ? t(e.message) : t('Could not move the chat'))
     } finally { setMoving(false) }
   }
 

@@ -85,7 +85,7 @@ export default function WhatsAppSettingsPage() {
       })
 
     } catch (error: any) {
-      setTestResult({ success: false, message: error.message })
+      setTestResult({ success: false, message: t(error.message) })
     } finally {
       setTestLoading(false)
     }

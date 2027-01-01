@@ -851,10 +851,6 @@
     "one": "{count} servicio",
     "other": "{count} servicios"
   },
-  "Generated {count} commission record(s)": {
-    "one": "{count} comisión generada",
-    "other": "{count} comisiones generadas"
-  },
   "The client's language is Spanish, but {count} sentences are not approved yet, so the PDF is in English.": {
     "one": "El idioma del cliente es el español, pero {count} frase aún no está aprobada, así que el PDF está en inglés.",
     "other": "El idioma del cliente es el español, pero {count} frases aún no están aprobadas, así que el PDF está en inglés."

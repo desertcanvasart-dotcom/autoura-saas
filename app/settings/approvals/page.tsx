@@ -372,7 +372,7 @@ export default function ApprovalsPage() {
                 {i.edited && i.edit_diff?.parts && isSendParts(i.edit_diff.parts.to) ? ` · ${t('sent as {what}', { what: t(SEND_PARTS_LABEL[i.edit_diff.parts.to]) })}` : ''}
                 {i.edit_diff?.message ? t(' · wording changed') : ''}
                 {i.decision_note ? ` · “${i.decision_note}”` : ''}
-                {i.error ? <span className="block text-red-600 mt-1">{i.error}</span> : null}
+                {i.error ? <span className="block text-red-600 mt-1">{t(i.error)}</span> : null}
               </p>
             )}
           </div>

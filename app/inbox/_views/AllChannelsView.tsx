@@ -286,7 +286,7 @@ export default function ConversationsPage() {
                 const summary = syncSummary(res.ok, data, { t, tn })
                 showToast(summary.kind, summary.text)
               } catch (err: any) {
-                showToast('error', t('Sync failed: {reason}', { reason: err?.message || t('network error') }))
+                showToast('error', t('Sync failed: {reason}', { reason: t(err?.message || 'network error') }))
               } finally {
                 // The list is reloaded whatever happened: the scheduled sync
                 // may have stored mail since the page opened.

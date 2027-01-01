@@ -67,7 +67,7 @@ export default function RequestCard({ request, conversation, refreshKey, startOp
       await load()
       return true
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t('Could not save the trip details'))
+      showToast('error', e instanceof Error ? t(e.message) : t('Could not save the trip details'))
       return false
     } finally { setSaving(false) }
   }

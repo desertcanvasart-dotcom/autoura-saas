@@ -197,7 +197,7 @@ export default function ProfilePage() {
     } catch (err) {
       // Roll the preview back so the UI does not imply a save that failed.
       setProfileData(prev => ({ ...prev, avatar: profile?.avatar_url || '' }))
-      showToast('error', err instanceof Error ? err.message : t('Could not upload your photo.'))
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not upload your photo.'))
     } finally {
       URL.revokeObjectURL(preview)
     }
@@ -231,7 +231,7 @@ export default function ProfilePage() {
       setSavedProfile(next)
       setProfileData(prev => ({ ...prev, ...next }))
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : t('Could not save your profile.'))
+      setProfileError(err instanceof Error ? t(err.message) : t('Could not save your profile.'))
     } finally {
       setSavingProfile(false)
     }
@@ -281,7 +281,7 @@ export default function ProfilePage() {
       showToast('success', t('Password changed.'))
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : t('Could not change your password.'))
+      showToast('error', err instanceof Error ? t(err.message) : t('Could not change your password.'))
     } finally {
       setLoading(false)
     }

@@ -26,7 +26,7 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
 export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en']
 
 /** The lists a language is made of. */
-export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens', 'link-pages'] as const
+export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens', 'link-pages', 'server'] as const
 
 /** Where the browser remembers the language last used. */
 export const REMEMBERED_LANGUAGE = 'autoura.language'
@@ -51,13 +51,17 @@ function fill(text: string, vars?: Vars): string {
   return text.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole))
 }
 
+/** How a language's lists read a sentence the server finished; filled by ./lists. */
+export const finders = new WeakMap<Dictionary, (english: string) => string | undefined>()
+
 /**
  * `context` separates one English word that needs two translations: the list
  * then holds "context::English".
  */
 export function translate(dict: Dictionary, english: string, vars?: Vars, context?: string): string {
   const entry = (context ? dict[`${context}::${english}`] : undefined) ?? dict[english]
-  return fill(typeof entry === 'string' ? entry : english, vars)
+  if (typeof entry === 'string') return fill(entry, vars)
+  return (vars ? undefined : finders.get(dict)?.(english)) ?? fill(english, vars)
 }
 
 /** "1 day" / "3 days". The list is keyed by the English `other` form. */

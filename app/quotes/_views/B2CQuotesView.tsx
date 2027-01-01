@@ -306,7 +306,7 @@ export default function B2CQuotesPage() {
       await fetchQuotes()
       setSelectedQuotes(new Set())
     } catch (err: any) {
-      showToast('error', t('Error: {message}', { message: err.message }))
+      showToast('error', t('Error: {message}', { message: t(err.message) }))
     } finally {
       setBulkActionLoading(false)
     }
@@ -351,7 +351,7 @@ export default function B2CQuotesPage() {
       await fetchQuotes()
       setSelectedQuotes(new Set())
     } catch (err: any) {
-      showToast('error', t('Error: {message}', { message: err.message }))
+      showToast('error', t('Error: {message}', { message: t(err.message) }))
     } finally {
       setBulkActionLoading(false)
     }
@@ -744,7 +744,7 @@ export default function B2CQuotesPage() {
             <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-red-800">{t('Error loading quotes')}</p>
-              <p className="text-xs text-red-600 mt-1">{error}</p>
+              <p className="text-xs text-red-600 mt-1">{t(error)}</p>
             </div>
           </div>
         ) : filteredQuotes.length === 0 ? (

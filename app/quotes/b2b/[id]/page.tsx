@@ -209,7 +209,7 @@ export default function B2BQuoteDetailPage({ params: paramsPromise }: { params: 
       // Refresh quote data to get updated PDF URL
       await fetchQuote()
     } catch (err: any) {
-      showToast('error', t('Error generating PDF: {message}', { message: err.message }))
+      showToast('error', t('Error generating PDF: {message}', { message: t(err.message) }))
     } finally {
       setPdfGenerating(false)
     }
@@ -277,7 +277,7 @@ ${t(data.warning)}` : ''}`)
         // Refresh quote data to update status
         await fetchQuote()
       } catch (err: any) {
-        showToast('error', t('Error sending rate sheet via WhatsApp: {message}', { message: err.message }))
+        showToast('error', t('Error sending rate sheet via WhatsApp: {message}', { message: t(err.message) }))
       } finally {
         setSending(false)
       }

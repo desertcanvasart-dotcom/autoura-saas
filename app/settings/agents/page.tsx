@@ -483,7 +483,7 @@ function RunList({ rows }: { rows: RunRow[] | 'loading' | undefined }) {
                   <td className="py-1 pr-2 whitespace-nowrap">{when(r.started_at, screenLocale)}</td>
                   <td className="pr-2">{r.task_title ?? '—'}</td>
                   <td className="pr-2 whitespace-nowrap">{t(TRIGGER[r.trigger] ?? r.trigger)}</td>
-                  <td className="pr-2"><span className={st.cls}>{t(st.label)}</span>{(r.summary || r.error) && <div className="text-gray-600">{r.summary ?? r.error}</div>}</td>
+                  <td className="pr-2"><span className={st.cls}>{t(st.label)}</span>{(r.summary || r.error) && <div className="text-gray-600">{r.summary ?? (r.error && t(r.error))}</div>}</td>
                   <td className="pr-2">{Array.isArray(r.steps) ? r.steps.length : 0}</td>
                   <td>{formatTokens(r.input_tokens + r.output_tokens)}</td>
                 </tr>

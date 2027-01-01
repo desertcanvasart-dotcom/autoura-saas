@@ -172,7 +172,7 @@ export default function SupplierDocumentViewPage() {
       }
     } catch (error) {
       console.error('Error sending email:', error)
-      showToast('error', error instanceof Error ? error.message : t('Failed to send email'))
+      showToast('error', error instanceof Error ? t(error.message) : t('Failed to send email'))
     } finally {
       setActionLoading(null)
     }

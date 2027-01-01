@@ -199,7 +199,7 @@ export default function B2CQuoteDetailPage({ params: paramsPromise }: { params: 
       // Refresh quote data to get updated PDF URL
       await fetchQuote()
     } catch (err: any) {
-      showToast('error', t('Error generating PDF: {message}', { message: err.message }))
+      showToast('error', t('Error generating PDF: {message}', { message: t(err.message) }))
     } finally {
       setPdfGenerating(false)
     }
@@ -259,7 +259,7 @@ ${t(data.warning)}` : ''}`)
       setLinkRefresh(n => n + 1)
       await fetchQuote()
     } catch (err: any) {
-      showToast('error', t(method === 'whatsapp' ? 'Error sending quote via WhatsApp: {message}' : 'Error sending quote: {message}', { message: err.message }))
+      showToast('error', t(method === 'whatsapp' ? 'Error sending quote via WhatsApp: {message}' : 'Error sending quote: {message}', { message: t(err.message) }))
     } finally {
       setSending(false)
     }
