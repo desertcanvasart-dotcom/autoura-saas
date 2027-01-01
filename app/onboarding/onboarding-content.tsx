@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { msg } from '@/lib/i18n/core'
 import { Check } from 'lucide-react'
 import WelcomeStep from './steps/WelcomeStep'
 import BusinessStep from './steps/BusinessStep'
@@ -12,22 +13,24 @@ import BrandingStep from './steps/BrandingStep'
 import TeamSetupStep from './steps/TeamSetupStep'
 import QuickTourStep from './steps/QuickTourStep'
 import CompleteStep from './steps/CompleteStep'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // The Catalog step died with the global catalog (migration 331): every
 // company enters or CSV-imports its own rates.
 const STEPS = [
-  { id: 0, name: 'Welcome', component: WelcomeStep },
-  { id: 1, name: 'Business', component: BusinessStep },
+  { id: 0, name: msg('Welcome'), component: WelcomeStep },
+  { id: 1, name: msg('Business'), component: BusinessStep },
   // The agency's own words — cities it sells, its tiers, its supplier types
   // (migration 334/336). Egypt's defaults are pre-filled; editing is optional.
-  { id: 2, name: 'Your words', component: VocabularyStep },
-  { id: 3, name: 'Branding', component: BrandingStep },
-  { id: 4, name: 'Team', component: TeamSetupStep },
-  { id: 5, name: 'Tour', component: QuickTourStep },
-  { id: 6, name: 'Complete', component: CompleteStep },
+  { id: 2, name: msg('Your words'), component: VocabularyStep },
+  { id: 3, name: msg('Branding'), component: BrandingStep },
+  { id: 4, name: msg('Team'), component: TeamSetupStep },
+  { id: 5, name: msg('Tour'), component: QuickTourStep },
+  { id: 6, name: msg('Complete'), component: CompleteStep },
 ]
 
 export default function OnboardingContent() {
+  const { t } = useI18n()
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const { tenant, tenantMember, loading: tenantLoading } = useTenant()
@@ -113,11 +116,11 @@ export default function OnboardingContent() {
       } else {
         // It failed silently before: the button simply did nothing.
         const json = await response.json().catch(() => ({}))
-        setFinishError(json.error || 'Setup could not be finished. Please try again.')
+        setFinishError(json.error || msg('Setup could not be finished. Please try again.'))
       }
     } catch (error) {
       console.error('Error completing onboarding:', error)
-      setFinishError('Setup could not be finished. Check your connection and try again.')
+      setFinishError(msg('Setup could not be finished. Check your connection and try again.'))
     }
   }
 
@@ -126,7 +129,7 @@ export default function OnboardingContent() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#2d3b2d] mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
+          <p className="text-gray-600">{t('Loading...')}</p>
         </div>
       </div>
     )
@@ -148,7 +151,7 @@ export default function OnboardingContent() {
               <div key={step.id} className="flex items-center flex-1">
                 <div className="flex items-center">
                   <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
+                    className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
                       index < currentStep
                         ? 'bg-green-500 text-white'
                         : index === currentStep
@@ -169,12 +172,12 @@ export default function OnboardingContent() {
                         : 'text-gray-500'
                     }`}
                   >
-                    {step.name}
+                    {t(step.name, undefined, 'setup')}
                   </span>
                 </div>
                 {index < STEPS.length - 1 && (
                   <div
-                    className={`flex-1 h-0.5 mx-3 ${
+                    className={`flex-1 h-0.5 mx-1 sm:mx-3 ${
                       index < currentStep ? 'bg-green-500' : 'bg-gray-200'
                     }`}
                   />
@@ -188,7 +191,7 @@ export default function OnboardingContent() {
       {/* Content */}
       <div className="max-w-4xl mx-auto px-6 py-12">
         {finishError && (
-          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{finishError}</div>
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{t(finishError)}</div>
         )}
         <CurrentStepComponent
           onNext={handleNext}

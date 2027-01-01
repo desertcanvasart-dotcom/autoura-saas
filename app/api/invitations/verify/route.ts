@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
 
     if (!token) {
       return NextResponse.json(
-        { success: false, error: 'Token is required' },
+        { success: false, error: msg('Token is required') },
         { status: 400 }
       )
     }
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
 
     if (error || !invitation) {
       return NextResponse.json(
-        { success: false, error: 'Invalid invitation token' },
+        { success: false, error: msg('Invalid invitation token') },
         { status: 404 }
       )
     }
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
     // Check if already accepted
     if (invitation.accepted_at) {
       return NextResponse.json(
-        { success: false, error: 'This invitation has already been used' },
+        { success: false, error: msg('This invitation has already been used') },
         { status: 400 }
       )
     }
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
     // Check if expired
     if (new Date(invitation.expires_at) < new Date()) {
       return NextResponse.json(
-        { success: false, error: 'This invitation has expired' },
+        { success: false, error: msg('This invitation has expired') },
         { status: 400 }
       )
     }
@@ -106,7 +107,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error verifying invitation:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to verify invitation' },
+      { success: false, error: msg('Failed to verify invitation') },
       { status: 500 }
     )
   }

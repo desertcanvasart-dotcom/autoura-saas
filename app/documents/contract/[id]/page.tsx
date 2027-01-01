@@ -24,6 +24,7 @@ import {
   cancellationLines, contractPrice, contractSettingsFromTenant, defaultContractTerms, governingLawNote,
   paymentTermsText, standardTerms, type ContractTerms,
 } from '@/lib/contract-terms'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 /** The contract price: the services' client total, else the stored total; null = no price yet. */
 function contractTotal(itin: { total_cost?: unknown; margin_percent?: unknown; sale?: unknown; itinerary_days?: { itinerary_services?: { total_cost: number | string | null; client_price?: number | string | null; markup_percent?: number | string | null }[] | null }[] }): number | null {
@@ -89,6 +90,7 @@ function swapDefaults<T extends ContractTerms>(current: T, before: ContractTerms
 }
 
 export default function ContractPage() {
+  const { t } = useI18n()
   const { tenant } = useTenant()
   const params = useParams()
   const [itinerary, setItinerary] = useState<Itinerary | null>(null)
@@ -301,7 +303,7 @@ export default function ContractPage() {
       document.body.removeChild(a)
     } catch (error) {
       console.error('Error downloading PDF:', error)
-      showToast('error', 'Failed to download contract')
+      showToast('error', t('Failed to download contract'))
     } finally {
       setSaving(false)
     }
@@ -312,7 +314,7 @@ export default function ContractPage() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="w-12 h-12 border-3 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-500">Loading contract...</p>
+          <p className="text-sm text-gray-500">{t('Loading contract...')}</p>
         </div>
       </div>
     )
@@ -322,9 +324,9 @@ export default function ContractPage() {
     return (
       <div className="p-4 lg:p-6">
         <div className="max-w-3xl mx-auto text-center">
-          <h1 className="text-2xl font-semibold text-gray-900 mb-3">Itinerary Not Found</h1>
+          <h1 className="text-2xl font-semibold text-gray-900 mb-3">{t('Itinerary Not Found')}</h1>
           <Link href="/itineraries" className="text-primary-600 hover:text-primary-700 text-sm">
-            ← Back to Itineraries
+            {t('← Back to Itineraries')}
           </Link>
         </div>
       </div>
@@ -337,16 +339,16 @@ export default function ContractPage() {
     <div className="p-4 lg:p-6 bg-gray-50 min-h-screen">
       <div className="max-w-5xl mx-auto">
         
-        <TripBreadcrumb itineraryId={itinerary.id} trip={tripRef} current="Contract" />
+        <TripBreadcrumb itineraryId={itinerary.id} trip={tripRef} current={t('Contract')} />
         {/* COMPACT HEADER */}
         <div className="flex items-center justify-between mb-4">
           {/* A contract is its trip's: back goes to the trip, or wherever the
               user came from (the booking, the edit page). */}
-          <BackLink fallbackHref={`/itineraries/${itinerary.id}`} fallbackLabel={tripRef.code || 'Trip'} trip={tripRef} />
+          <BackLink fallbackHref={`/itineraries/${itinerary.id}`} fallbackLabel={tripRef.code || t('Trip')} trip={tripRef} />
           
           <div className="flex gap-2">
             <select
-              aria-label="Contract language"
+              aria-label={t('Contract language')}
               value={language}
               onChange={(e) => { picked.current = true; const next = e.target.value as ContractLanguage; void fetchPack(next).then(() => changeLanguage(next)) }}
               className="border border-gray-300 text-gray-700 px-2 py-1.5 rounded-md text-sm bg-white"
@@ -358,7 +360,7 @@ export default function ContractPage() {
               className="border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 flex items-center gap-1.5 text-sm font-medium"
             >
               {editMode ? <Eye className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
-              {editMode ? 'Preview' : 'Edit'}
+              {editMode ? t('Preview') : t('Edit')}
             </button>
             
             <button
@@ -369,12 +371,12 @@ export default function ContractPage() {
               {saving ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Generating...
+                  {t('Generating...')}
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  Download PDF
+                  {t('Download PDF')}
                 </>
               )}
             </button>
@@ -387,7 +389,7 @@ export default function ContractPage() {
                 clientPhone={itinerary.client_phone}
                 clientName={itinerary.client_name}
                 onSuccess={() => {
-                  showToast('success', 'Contract sent via WhatsApp!')
+                  showToast('success', t('Contract sent via WhatsApp!'))
                 }}
               />
             )}
@@ -406,7 +408,7 @@ export default function ContractPage() {
             {editMode ? (
               <div className="space-y-2 max-w-2xl mx-auto">
                 <div className="flex items-center gap-3">
-                  <label className="font-medium text-gray-700 w-32 text-right text-sm">Contract Number:</label>
+                  <label className="font-medium text-gray-700 w-32 text-right text-sm">{t('Contract Number:')}</label>
                   <input
                     type="text"
                     value={contractData.contractNumber}
@@ -415,7 +417,7 @@ export default function ContractPage() {
                   />
                 </div>
                 <div className="flex items-center gap-3">
-                  <label className="font-medium text-gray-700 w-32 text-right text-sm">Contract Date:</label>
+                  <label className="font-medium text-gray-700 w-32 text-right text-sm">{t('Contract Date:')}</label>
                   <input
                     type="date"
                     value={contractData.contractDate}
@@ -439,35 +441,35 @@ export default function ContractPage() {
             {editMode ? (
               <>
                 <div className="mb-4 space-y-2">
-                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">Service Provider:</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">{t('Service Provider:')}</h3>
                   <input
                     type="text"
                     value={contractData.serviceProvider}
                     onChange={(e) => handleChange('serviceProvider', e.target.value)}
                     className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
-                    placeholder="Company Name"
+                    placeholder={t('Company Name')}
                   />
                   <input
                     type="text"
                     value={contractData.providerWebsite}
                     onChange={(e) => handleChange('providerWebsite', e.target.value)}
                     className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
-                    placeholder="Website"
+                    placeholder={t('Website')}
                   />
                   <input
                     type="text"
                     value={contractData.providerLocation}
                     onChange={(e) => handleChange('providerLocation', e.target.value)}
                     className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
-                    placeholder="Location"
+                    placeholder={t('Location')}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">Client(s):</h3>
+                  <h3 className="font-semibold text-gray-900 mb-1.5 text-sm">{t('Client(s):')}</h3>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs text-gray-600">Primary Traveler Name</label>
+                      <label className="text-xs text-gray-600">{t('Primary Traveler Name')}</label>
                       <input
                         type="text"
                         value={contractData.clientName}
@@ -476,7 +478,7 @@ export default function ContractPage() {
                       />
                     </div>
                     <div>
-                      <label className="text-xs text-gray-600">Email</label>
+                      <label className="text-xs text-gray-600">{t('Email')}</label>
                       <input
                         type="email"
                         value={contractData.clientEmail}
@@ -486,7 +488,7 @@ export default function ContractPage() {
                     </div>
                   </div>
                   <div className="w-40">
-                    <label className="text-xs text-gray-600">Number of Travelers</label>
+                    <label className="text-xs text-gray-600">{t('Number of Travelers')}</label>
                     <input
                       type="number"
                       value={contractData.numTravelers || ''}
@@ -524,7 +526,7 @@ export default function ContractPage() {
             {editMode ? (
               <div className="space-y-2">
                 <div>
-                  <label className="text-xs text-gray-600">Tour Package Name</label>
+                  <label className="text-xs text-gray-600">{t('Tour Package Name')}</label>
                   <input
                     type="text"
                     value={contractData.tourPackage}
@@ -534,7 +536,7 @@ export default function ContractPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs text-gray-600">Start Date</label>
+                    <label className="text-xs text-gray-600">{t('Start Date')}</label>
                     <input
                       type="date"
                       value={contractData.startDate}
@@ -543,7 +545,7 @@ export default function ContractPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-gray-600">End Date</label>
+                    <label className="text-xs text-gray-600">{t('End Date')}</label>
                     <input
                       type="date"
                       value={contractData.endDate}
@@ -553,23 +555,23 @@ export default function ContractPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs text-gray-600">Duration</label>
+                  <label className="text-xs text-gray-600">{t('Duration')}</label>
                   <input
                     type="text"
                     value={contractData.duration}
                     onChange={(e) => handleChange('duration', e.target.value)}
                     className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
-                    placeholder="8 Days / 7 Nights"
+                    placeholder={t('8 Days / 7 Nights')}
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-600">Destinations</label>
+                  <label className="text-xs text-gray-600">{t('Destinations')}</label>
                   <input
                     type="text"
                     value={contractData.destinations}
                     onChange={(e) => handleChange('destinations', e.target.value)}
                     className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
-                    placeholder="Cairo, Luxor, Aswan"
+                    placeholder={t('Cairo, Luxor, Aswan')}
                   />
                 </div>
               </div>
@@ -590,7 +592,7 @@ export default function ContractPage() {
             {editMode ? (
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs text-gray-600">Total Package Price ({itinerary?.currency || 'currency'})</label>
+                  <label className="text-xs text-gray-600">{t('Total Package Price ({currency})', { currency: itinerary?.currency || t('currency') })}</label>
                   <input
                     type="number"
                     value={contractData.totalCost ?? ''}
@@ -603,7 +605,7 @@ export default function ContractPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-600">Deposit Percentage</label>
+                  <label className="text-xs text-gray-600">{t('Deposit Percentage')}</label>
                   <input
                     type="number"
                     value={contractData.depositPercentage}
@@ -614,7 +616,7 @@ export default function ContractPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-600">Payment Terms</label>
+                  <label className="text-xs text-gray-600">{t('Payment Terms')}</label>
                   <textarea
                     value={contractData.paymentTerms}
                     onChange={(e) => handleChange('paymentTerms', e.target.value)}
@@ -664,7 +666,7 @@ export default function ContractPage() {
                     <button
                       onClick={() => removeArrayItem('inclusions', index)}
                       className="p-1.5 text-red-600 hover:bg-red-50 rounded-md"
-                      title="Remove"
+                      title={t('Remove')}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -675,7 +677,7 @@ export default function ContractPage() {
                   className="px-3 py-1.5 bg-primary-600 text-white rounded-md hover:bg-primary-700 text-xs flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" />
-                  Add Item
+                  {t('Add Item')}
                 </button>
               </div>
             ) : (
@@ -700,7 +702,7 @@ export default function ContractPage() {
                     <button
                       onClick={() => removeArrayItem('exclusions', index)}
                       className="p-1.5 text-red-600 hover:bg-red-50 rounded-md"
-                      title="Remove"
+                      title={t('Remove')}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -711,7 +713,7 @@ export default function ContractPage() {
                   className="px-3 py-1.5 bg-primary-600 text-white rounded-md hover:bg-primary-700 text-xs flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" />
-                  Add Item
+                  {t('Add Item')}
                 </button>
               </div>
             ) : (
@@ -730,7 +732,7 @@ export default function ContractPage() {
             {editMode ? (
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">45+ Days Before</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('45+ Days Before')}</label>
                   <textarea
                     value={contractData.cancellation45Days}
                     onChange={(e) => handleChange('cancellation45Days', e.target.value)}
@@ -740,7 +742,7 @@ export default function ContractPage() {
                 </div>
                 
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">44-30 Days Before</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('44-30 Days Before')}</label>
                   <textarea
                     value={contractData.cancellation44to30Days}
                     onChange={(e) => handleChange('cancellation44to30Days', e.target.value)}
@@ -750,7 +752,7 @@ export default function ContractPage() {
                 </div>
                 
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">29-15 Days Before</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('29-15 Days Before')}</label>
                   <textarea
                     value={contractData.cancellation29to15Days}
                     onChange={(e) => handleChange('cancellation29to15Days', e.target.value)}
@@ -760,7 +762,7 @@ export default function ContractPage() {
                 </div>
                 
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">14-0 Days Before</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('14-0 Days Before')}</label>
                   <textarea
                     value={contractData.cancellation14to0Days}
                     onChange={(e) => handleChange('cancellation14to0Days', e.target.value)}
@@ -770,7 +772,7 @@ export default function ContractPage() {
                 </div>
                 
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">Flight Cancellation</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('Flight Cancellation')}</label>
                   <textarea
                     value={contractData.flightCancellation}
                     onChange={(e) => handleChange('flightCancellation', e.target.value)}
@@ -780,7 +782,7 @@ export default function ContractPage() {
                 </div>
                 
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">No-Show Policy</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('No-Show Policy')}</label>
                   <textarea
                     value={contractData.noShowPolicy}
                     onChange={(e) => handleChange('noShowPolicy', e.target.value)}
@@ -790,7 +792,7 @@ export default function ContractPage() {
                 </div>
                 
                 <div>
-                  <label className="text-xs text-gray-600 font-medium">Force Majeure</label>
+                  <label className="text-xs text-gray-600 font-medium">{t('Force Majeure')}</label>
                   <textarea
                     value={contractData.forceMajeure}
                     onChange={(e) => handleChange('forceMajeure', e.target.value)}
@@ -845,7 +847,7 @@ export default function ContractPage() {
                   <h3 className="font-semibold text-gray-900 mb-1">{i + 1}. {section.title.toUpperCase()}</h3>
                   {section.text.length > 1 ? (
                     <div className="text-gray-700 space-y-0.5">
-                      {section.text.map((t, j) => <p key={j}>• {t}</p>)}
+                      {section.text.map((line, j) => <p key={j}>• {line}</p>)}
                     </div>
                   ) : (
                     <p className="text-gray-700">{section.text[0]}</p>
@@ -861,13 +863,13 @@ export default function ContractPage() {
             
             {editMode ? (
               <div>
-                <label className="text-xs text-gray-600">Special Notes & Safety Information</label>
+                <label className="text-xs text-gray-600">{t('Special Notes & Safety Information')}</label>
                 <textarea
                   value={contractData.specialNotes}
                   onChange={(e) => handleChange('specialNotes', e.target.value)}
                   className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs mt-1"
                   rows={5}
-                  placeholder="Add safety notes, practical tips, packing suggestions, etc."
+                  placeholder={t('Add safety notes, practical tips, packing suggestions, etc.')}
                 />
               </div>
             ) : (

@@ -1,6 +1,8 @@
 'use client'
 
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import { Sparkles, ArrowRight } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface WelcomeStepProps {
   onNext: () => void
@@ -8,6 +10,7 @@ interface WelcomeStepProps {
 }
 
 export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
+  const { t } = useI18n()
   return (
     <div className="max-w-2xl mx-auto">
       <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -18,13 +21,13 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
 
         {/* Title */}
         <h1 className="text-3xl md:text-4xl font-bold text-gray-900 text-center mb-4">
-          Welcome to Autoura!
+          {t('Welcome to Autoura!')}
         </h1>
 
         <p className="text-lg text-gray-600 text-center mb-8">
-          We're excited to have you, <strong>{tenant?.company_name}</strong>!
+          <SentenceWith text={t("We're excited to have you, {company}!")} parts={{ company: <strong>{tenant?.company_name}</strong> }} />
           <br />
-          Let's get your account set up in just a few minutes.
+          {t("Let's get your account set up in just a few minutes.")}
         </p>
 
         {/* Features Overview */}
@@ -34,9 +37,9 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
               <span className="text-green-600 text-sm">✓</span>
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">WhatsApp AI Parser</h3>
+              <h3 className="font-semibold text-gray-900">{t('WhatsApp AI Parser')}</h3>
               <p className="text-sm text-gray-600">
-                Generate quotes instantly from WhatsApp conversations
+                {t('Generate quotes instantly from WhatsApp conversations')}
               </p>
             </div>
           </div>
@@ -46,9 +49,9 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
               <span className="text-green-600 text-sm">✓</span>
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">B2C & B2B Management</h3>
+              <h3 className="font-semibold text-gray-900">{t('B2C & B2B Management')}</h3>
               <p className="text-sm text-gray-600">
-                Manage both direct clients and partner agencies
+                {t('Manage both direct clients and partner agencies')}
               </p>
             </div>
           </div>
@@ -58,9 +61,9 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
               <span className="text-green-600 text-sm">✓</span>
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">Automated Pricing</h3>
+              <h3 className="font-semibold text-gray-900">{t('Automated Pricing')}</h3>
               <p className="text-sm text-gray-600">
-                Smart rate calculations and multi-pax pricing tables
+                {t('Smart rate calculations and multi-pax pricing tables')}
               </p>
             </div>
           </div>
@@ -70,9 +73,9 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
               <span className="text-green-600 text-sm">✓</span>
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">Financial Management</h3>
+              <h3 className="font-semibold text-gray-900">{t('Financial Management')}</h3>
               <p className="text-sm text-gray-600">
-                Track invoices, expenses, and payments in one place
+                {t('Track invoices, expenses, and payments in one place')}
               </p>
             </div>
           </div>
@@ -80,10 +83,9 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
 
         {/* What's Next */}
         <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 mb-8">
-          <h4 className="font-semibold text-gray-900 mb-2">What's Next?</h4>
+          <h4 className="font-semibold text-gray-900 mb-2">{t("What's Next?")}</h4>
           <p className="text-sm text-gray-600">
-            We'll help you configure your business settings, customize your branding,
-            and give you a quick tour of the platform. This should take about 3-5 minutes.
+            {t("We'll help you configure your business settings, customize your branding, and give you a quick tour of the platform. This should take about 3-5 minutes.")}
           </p>
         </div>
 
@@ -92,7 +94,7 @@ export default function WelcomeStep({ onNext, tenant }: WelcomeStepProps) {
           onClick={onNext}
           className="w-full bg-[#2d3b2d] text-white py-3 px-6 rounded-lg hover:bg-[#3d4b3d] transition-colors font-medium flex items-center justify-center gap-2 group"
         >
-          Let's Get Started
+          {t("Let's Get Started")}
           <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
         </button>
       </div>

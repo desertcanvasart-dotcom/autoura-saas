@@ -5,6 +5,7 @@ import { currentMembership, type MembershipDb } from '@/lib/current-membership'
 import { User } from '@supabase/supabase-js'
 import { createClient } from '@/app/supabase'
 import { useRouter } from 'next/navigation'
+import { msg } from '@/lib/i18n/core'
 
 interface UserProfile {
   id: string
@@ -23,7 +24,7 @@ interface AuthContextType {
   loading: boolean
   isSuperAdmin: boolean
   signIn: (email: string, password: string) => Promise<void>
-  signUp: (email: string, password: string, fullName: string, companyName?: string, termsAcceptedAt?: string) => Promise<void>
+  signUp: (email: string, password: string, fullName: string, companyName?: string, termsAcceptedAt?: string, language?: string) => Promise<void>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
 }
@@ -215,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     enterApp('/dashboard')
   }
 
-  const signUp = async (email: string, password: string, fullName: string, companyName?: string, termsAcceptedAt?: string) => {
+  const signUp = async (email: string, password: string, fullName: string, companyName?: string, termsAcceptedAt?: string, language?: string) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -229,6 +230,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // The record that this person ticked "I agree to the Terms and
           // Privacy Policy" on the sign-up form, and when.
           ...(termsAcceptedAt ? { terms_accepted_at: termsAcceptedAt } : {}),
+          // The app opens in the language they signed up in.
+          ...(language && language !== 'en' ? { ui_language: language } : {}),
         },
       },
     })
@@ -237,7 +240,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // identities and no email is sent — the form used to say "Check your
     // email" for a message that would never arrive.
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      throw new Error('An account with this email already exists. Sign in, or reset your password if you have forgotten it.')
+      throw new Error(msg('An account with this email already exists. Sign in, or reset your password if you have forgotten it.'))
     }
   }
 

@@ -1,4 +1,5 @@
-import { msg } from '@/lib/i18n/core'
+import { isUiLanguage, msg, type UiLanguage } from '@/lib/i18n/core'
+import { serverWords } from '@/lib/i18n/server'
 import { gateStructural } from '@/lib/usage-enforcement'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendMail } from '@/lib/email-send'
@@ -139,6 +140,11 @@ export async function POST(request: NextRequest) {
     // tenant_id and invited_by always come from the session — never the body.
     const tenant_id = authResult.tenant_id
     const invited_by = authResult.user!.id
+    // The invitee has not chosen a language yet: the email and the page its
+    // link opens are in the inviter's.
+    const own = authResult.user!.user_metadata?.ui_language
+    const language: UiLanguage = isUiLanguage(own) ? own : 'en'
+    const inLanguage = language === 'en' ? '' : `&lang=${language}`
 
     // Validate email
     if (!email || !email.includes('@')) {
@@ -220,9 +226,9 @@ export async function POST(request: NextRequest) {
         .update({ invitation_token: freshToken, expires_at: freshExpiry.toISOString() })
         .eq('id', existingInvitation.id)
       if (resendError) throw resendError
-      const resendUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://getautoura.net'}/invite/accept?token=${freshToken}`
+      const resendUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://getautoura.net'}/invite/accept?token=${freshToken}${inLanguage}`
       let resent = true
-      try { await sendInvitationEmail(email, role, resendUrl, await companyNameOf(supabase, tenant_id)) } catch (err) { console.error('Failed to resend invitation email:', err); resent = false }
+      try { await sendInvitationEmail(email, role, resendUrl, await companyNameOf(supabase, tenant_id), language) } catch (err) { console.error('Failed to resend invitation email:', err); resent = false }
       return NextResponse.json({ success: true, emailSent: resent, inviteUrl: resendUrl })
     }
 
@@ -258,12 +264,12 @@ export async function POST(request: NextRequest) {
 
     // Send invitation email
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://getautoura.net'
-    const inviteUrl = `${baseUrl}/invite/accept?token=${token}`
+    const inviteUrl = `${baseUrl}/invite/accept?token=${token}${inLanguage}`
 
     let emailSent = true
     let emailError: string | null = null
     try {
-      await sendInvitationEmail(email, role, inviteUrl, await companyNameOf(supabase, tenant_id))
+      await sendInvitationEmail(email, role, inviteUrl, await companyNameOf(supabase, tenant_id), language)
     } catch (err: any) {
       console.error('Failed to send invitation email:', err)
       emailSent = false
@@ -354,24 +360,28 @@ async function sendInvitationEmail(
   toEmail: string,
   role: string,
   inviteUrl: string,
-  companyName: string | null
+  companyName: string | null,
+  language: UiLanguage
 ) {
+  const { t } = await serverWords(language)
   // The company's name, so the invitee knows who is asking (it said only
   // "join Autoura"). Escaped: it is the tenant's own text.
   const company = String(companyName || '').trim().replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string))
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://getautoura.net'
 
   const roleLabels: Record<string, string> = {
-    owner: 'Owner',
-    admin: 'Administrator',
-    manager: 'Manager',
-    member: 'Member',
-    viewer: 'Viewer'
+    owner: msg('Owner'),
+    admin: msg('Administrator'),
+    manager: msg('Manager'),
+    member: msg('Member'),
+    viewer: msg('Viewer')
   }
+  const strong = (text: string) => `<strong>${text}</strong>`
+  const roleName = t(roleLabels[role] || role)
 
   const htmlContent = `
     <!DOCTYPE html>
-    <html>
+    <html lang="${language}">
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -381,34 +391,34 @@ async function sendInvitationEmail(
         <div style="background-color: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
           <!-- Header -->
           <div style="background-color: #647C47; padding: 32px; text-align: center;">
-            <h1 style="color: white; margin: 0; font-size: 24px; font-weight: 600;">You're Invited! 🎉</h1>
+            <h1 style="color: white; margin: 0; font-size: 24px; font-weight: 600;">${t("You're Invited! 🎉")}</h1>
           </div>
 
           <!-- Content -->
           <div style="padding: 32px;">
             <p style="color: #374151; font-size: 16px; margin: 0 0 16px 0;">
-              You've been invited to join <strong>${company || 'a team'}</strong> on Autoura as a <strong>${roleLabels[role] || role}</strong>.
+              ${t("You've been invited to join {company} on Autoura as a {role}.", { company: strong(company || t('a team')), role: strong(roleName) })}
             </p>
 
             <p style="color: #6b7280; font-size: 14px; margin: 0 0 24px 0;">
-              Autoura is a travel operations management platform that helps teams manage clients, itineraries, tasks, and more.
+              ${t('Autoura is a travel operations management platform that helps teams manage clients, itineraries, tasks, and more.')}
             </p>
 
             <div style="text-align: center; margin: 32px 0;">
               <a href="${inviteUrl}" style="display: inline-block; background-color: #647C47; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">
-                Accept Invitation
+                ${t('Accept Invitation')}
               </a>
             </div>
 
             <p style="color: #9ca3af; font-size: 12px; margin: 24px 0 0 0; text-align: center;">
-              This invitation will expire in 7 days.
+              ${t('This invitation will expire in 7 days.')}
             </p>
           </div>
 
           <!-- Footer -->
           <div style="background-color: #f9fafb; padding: 16px 24px; border-top: 1px solid #e5e7eb;">
             <p style="color: #9ca3af; font-size: 11px; margin: 0; text-align: center;">
-              If you didn't expect this invitation, you can safely ignore this email.
+              ${t("If you didn't expect this invitation, you can safely ignore this email.")}
             </p>
           </div>
         </div>
@@ -426,7 +436,7 @@ async function sendInvitationEmail(
   // by the caller's try/catch: no invitation email has ever been sent.
   const result = await sendMail({
     to: toEmail,
-    subject: company ? `You're invited to join ${companyName} on Autoura` : `You're invited to join Autoura`,
+    subject: company ? t("You're invited to join {company} on Autoura", { company: String(companyName) }) : t("You're invited to join Autoura"),
     html: htmlContent,
   })
 

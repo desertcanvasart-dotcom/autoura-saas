@@ -3,7 +3,9 @@
 import { SUPPORTED_CURRENCIES, getCurrencySymbol } from '@/lib/currency'
 import { useState, useEffect } from 'react'
 import { ArrowRight, ArrowLeft, Building2, DollarSign, Package, Map as MapIcon, Bus, Ship, Plane, Drama, type LucideIcon } from 'lucide-react'
+import { msg } from '@/lib/i18n/core'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface BusinessStepProps {
   onNext: () => void
@@ -21,20 +23,21 @@ const CURRENCIES = SUPPORTED_CURRENCIES.map(c => ({
 
 const LANGUAGES = [
   { value: 'en', label: 'English', note: null },
-  { value: 'fr', label: 'Français', note: 'coming soon' },
-  { value: 'es', label: 'Español', note: 'coming soon' }
+  { value: 'fr', label: 'Français', note: msg('coming soon') },
+  { value: 'es', label: 'Español', note: msg('coming soon') }
 ]
 
 const SERVICES: Array<{ value: string; label: string; icon: LucideIcon }> = [
-  { value: 'tours', label: 'Multi-Day Tours', icon: MapIcon },
-  { value: 'day-trips', label: 'Day Trips', icon: Bus },
-  { value: 'packages', label: 'Travel Packages', icon: Package },
-  { value: 'cruises', label: 'Cruises', icon: Ship },
-  { value: 'transfers', label: 'Airport Transfers', icon: Plane },
-  { value: 'experiences', label: 'Activities & Experiences', icon: Drama }
+  { value: 'tours', label: msg('Multi-Day Tours'), icon: MapIcon },
+  { value: 'day-trips', label: msg('Day Trips'), icon: Bus },
+  { value: 'packages', label: msg('Travel Packages'), icon: Package },
+  { value: 'cruises', label: msg('Cruises'), icon: Ship },
+  { value: 'transfers', label: msg('Airport Transfers'), icon: Plane },
+  { value: 'experiences', label: msg('Activities & Experiences'), icon: Drama }
 ]
 
 export default function BusinessStep({ onNext, onBack, currentStep, tenant }: BusinessStepProps) {
+  const { t } = useI18n()
   const [currency, setCurrency] = useState(tenant?.default_currency || 'EUR')
   const [locale, setLocale] = useState(tenant?.locale || 'en')
   const [services, setServices] = useState<string[]>(
@@ -54,7 +57,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
 
   const handleSave = async () => {
     if (services.length === 0) {
-      showToast('error', 'Please select at least one service')
+      showToast('error', t('Please select at least one service'))
       return
     }
 
@@ -76,14 +79,14 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
       })
 
       if (response.ok) {
-        showToast('success', 'Business settings saved!')
+        showToast('success', t('Business settings saved!'))
         onNext()
       } else {
-        showToast('error', 'Failed to save settings')
+        showToast('error', t('Failed to save settings'))
       }
     } catch (error) {
       console.error('Error saving business config:', error)
-      showToast('error', 'An error occurred')
+      showToast('error', t('An error occurred'))
     } finally {
       setSaving(false)
     }
@@ -98,10 +101,10 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
             <Building2 className="w-6 h-6 text-blue-600" />
           </div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Tell us about your business
+            {t('Tell us about your business')}
           </h2>
           <p className="text-gray-600">
-            This helps us customize your experience
+            {t('This helps us customize your experience')}
           </p>
         </div>
 
@@ -109,7 +112,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
           {/* Currency */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">
-              Default Currency
+              {t('Default Currency')}
             </label>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {CURRENCIES.map((curr) => (
@@ -133,7 +136,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
           {/* Language */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">
-              Preferred Language
+              {t('Preferred Language')}
             </label>
             <div className="grid grid-cols-3 gap-3">
               {LANGUAGES.map((lang) => (
@@ -148,20 +151,20 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
                 >
                   <div className="font-medium text-sm text-gray-900">{lang.label}</div>
                   {lang.note && (
-                    <div className="text-xs text-gray-500 mt-0.5">{lang.note}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">{t(lang.note)}</div>
                   )}
                 </button>
               ))}
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              The app is in English today. Choosing French or Spanish saves your preference — your workspace and documents will switch automatically when those languages launch.
+              {t('The app is in English today. Choosing French or Spanish saves your preference — your workspace and documents will switch automatically when those languages launch.')}
             </p>
           </div>
 
           {/* Services */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">
-              What services do you offer? (Select all that apply)
+              {t('What services do you offer? (Select all that apply)')}
             </label>
             <div className="grid md:grid-cols-2 gap-3">
               {SERVICES.map((service) => (
@@ -177,7 +180,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
                   <div className="flex items-center gap-3">
                     <service.icon className="w-5 h-5 text-primary-600" />
                     <div className="font-medium text-gray-900">
-                      {service.label}
+                      {t(service.label)}
                     </div>
                   </div>
                 </button>
@@ -189,7 +192,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
           <div className="grid md:grid-cols-2 gap-4 pt-4 border-t border-gray-200">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Company Phone (Optional)
+                {t('Company Phone (Optional)')}
               </label>
               <input
                 type="tel"
@@ -202,14 +205,14 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Website (Optional)
+                {t('Website (Optional)')}
               </label>
               <input
                 type="url"
                 value={website}
                 onChange={(e) => setWebsite(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2d3b2d] focus:border-transparent"
-                placeholder="https://yourcompany.com"
+                placeholder={t('https://yourcompany.com')}
               />
             </div>
           </div>
@@ -222,7 +225,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
             className="px-6 py-2 text-gray-600 hover:text-gray-900 font-medium flex items-center gap-2 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back
+            {t('Back')}
           </button>
 
           <button
@@ -230,7 +233,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
             disabled={saving || services.length === 0}
             className="bg-[#2d3b2d] text-white py-2 px-6 rounded-lg hover:bg-[#3d4b3d] disabled:opacity-50 disabled:cursor-not-allowed font-medium flex items-center gap-2 transition-colors"
           >
-            {saving ? 'Saving...' : 'Continue'}
+            {saving ? t('Saving...') : t('Continue')}
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

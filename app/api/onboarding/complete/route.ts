@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('Error completing onboarding:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to complete onboarding' },
+        { success: false, error: msg('Failed to complete onboarding') },
         { status: 500 }
       )
     }
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error in onboarding complete POST:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

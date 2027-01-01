@@ -11,11 +11,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookA, Loader2, Plus, X, Check } from 'lucide-react'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import { showToast } from '@/app/contexts/ToastContext'
 import { useAllVocabularies, clearVocabularyCache } from '@/hooks/useVocabulary'
 import { clearDestinationCache, type CatalogDestination } from '@/hooks/useDestinationCities'
 import { type VocabularyItem } from '@/lib/vocabulary'
 import { VOCABULARY_KIND_INFO } from '@/lib/vocabulary-info'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Props {
   onNext: () => void
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
+  const { t, tn } = useI18n()
   const { byKind, loading: vocabLoading, reload } = useAllVocabularies()
   const [catalog, setCatalog] = useState<CatalogDestination[]>([])
   const [catalogLoading, setCatalogLoading] = useState(true)
@@ -54,11 +57,11 @@ export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
     try {
       const res = await req()
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json.success) { showToast('error', json.error || 'Could not save'); return false }
+      if (!res.ok || !json.success) { showToast('error', t(json.error || 'Could not save')); return false }
       if (after === 'vocab') { clearVocabularyCache(); await reload() } else { clearDestinationCache(); await loadCatalog() }
       return true
     } catch {
-      showToast('error', 'Could not save')
+      showToast('error', t('Could not save'))
       return false
     } finally {
       setBusy(null)
@@ -110,12 +113,10 @@ export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-2">
           <BookA className="w-6 h-6 text-primary-500" />
-          <h2 className="text-2xl font-bold text-gray-900">Your words</h2>
+          <h2 className="text-2xl font-bold text-gray-900">{t('Your words', undefined, 'setup')}</h2>
         </div>
         <p className="text-gray-600">
-          Autoura will use <strong>your</strong> vocabulary everywhere — the cities you sell, what you call your service levels,
-          the kinds of suppliers you work with. Egypt&rsquo;s defaults are filled in; change what doesn&rsquo;t fit, or keep them and move on.
-          You can revisit all of this later in Settings &rarr; Your vocabulary.
+          <SentenceWith text={t("Autoura will use {your} vocabulary everywhere — the cities you sell, what you call your service levels, the kinds of suppliers you work with. Egypt’s defaults are filled in; change what doesn’t fit, or keep them and move on. You can revisit all of this later in Settings → Your vocabulary.")} parts={{ your: <strong>{t('your')}</strong> }} />
         </p>
       </div>
 
@@ -125,16 +126,16 @@ export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
         <div className="space-y-8">
           {/* 1. Cities */}
           <section>
-            <h3 className="text-base font-semibold text-gray-900">Where you sell</h3>
-            <p className="text-sm text-gray-500 mb-3">Tap a city to offer it or set it aside. Only the filled ones appear in your dropdowns.</p>
+            <h3 className="text-base font-semibold text-gray-900">{t('Where you sell')}</h3>
+            <p className="text-sm text-gray-500 mb-3">{t('Tap a city to offer it or set it aside. Only the filled ones appear in your dropdowns.')}</p>
             {destinations.length === 0 ? (
-              <p className="text-sm text-gray-500">No destination selected yet — you can pick your countries in Settings &rarr; Destinations.</p>
+              <p className="text-sm text-gray-500">{t('No destination selected yet — you can pick your countries in Settings → Destinations.')}</p>
             ) : destinations.map(d => (
               <div key={d.id} className="mb-4">
                 <div className="flex items-center justify-between mb-1.5">
-                  <p className="text-sm font-medium text-gray-800">{d.name} <span className="text-gray-400 font-normal">· {d.cities.length} of {d.all_cities.length} cities</span></p>
+                  <p className="text-sm font-medium text-gray-800">{d.name} <span className="text-gray-400 font-normal">· {tn(d.all_cities.length, { one: '{on} of {count} city', other: '{on} of {count} cities' }, { on: d.cities.length })}</span></p>
                   {d.city_ids && (
-                    <button type="button" onClick={() => void allCities(d)} disabled={busy !== null} className="text-xs text-gray-500 hover:text-primary-500">Offer every city</button>
+                    <button type="button" onClick={() => void allCities(d)} disabled={busy !== null} className="text-xs text-gray-500 hover:text-primary-500">{t('Offer every city')}</button>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -154,29 +155,29 @@ export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
 
           {/* 2. Tiers */}
           <section>
-            <h3 className="text-base font-semibold text-gray-900">{VOCABULARY_KIND_INFO.tier.title}</h3>
-            <p className="text-sm text-gray-500 mb-3">Lowest to highest. Rename them in your own words — e.g. {VOCABULARY_KIND_INFO.tier.example}.</p>
+            <h3 className="text-base font-semibold text-gray-900">{t(VOCABULARY_KIND_INFO.tier.title)}</h3>
+            <p className="text-sm text-gray-500 mb-3">{t('Lowest to highest. Rename them in your own words — e.g. {example}.', { example: t(VOCABULARY_KIND_INFO.tier.example) })}</p>
             <div className="space-y-2 max-w-md">
-              {tiers.map((t, i) => (
-                <div key={t.id} className="flex items-center gap-2">
+              {tiers.map((tier, i) => (
+                <div key={tier.id} className="flex items-center gap-2">
                   <span className="w-5 text-xs text-gray-400 text-right">{i + 1}</span>
                   <input
-                    value={tierDrafts[t.id] ?? t.label}
-                    onChange={e => setTierDrafts(prev => ({ ...prev, [t.id]: e.target.value }))}
-                    onBlur={() => void renameTier(t)}
+                    value={tierDrafts[tier.id] ?? tier.label}
+                    onChange={e => setTierDrafts(prev => ({ ...prev, [tier.id]: e.target.value }))}
+                    onBlur={() => void renameTier(tier)}
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                     className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
                   />
-                  {busy === t.id ? <Loader2 className="w-4 h-4 animate-spin text-gray-400" /> : (
-                    <button type="button" onClick={() => void removeTier(t)} disabled={busy !== null || tiers.length <= VOCABULARY_KIND_INFO.tier.minItems}
-                      title={tiers.length <= VOCABULARY_KIND_INFO.tier.minItems ? `Keep at least ${VOCABULARY_KIND_INFO.tier.minItems}` : 'Remove'}
+                  {busy === tier.id ? <Loader2 className="w-4 h-4 animate-spin text-gray-400" /> : (
+                    <button type="button" onClick={() => void removeTier(tier)} disabled={busy !== null || tiers.length <= VOCABULARY_KIND_INFO.tier.minItems}
+                      title={tiers.length <= VOCABULARY_KIND_INFO.tier.minItems ? t('Keep at least {count}', { count: VOCABULARY_KIND_INFO.tier.minItems }) : t('Remove')}
                       className="p-1.5 text-gray-400 hover:text-red-600 disabled:opacity-30"><X className="w-4 h-4" /></button>
                   )}
                 </div>
               ))}
               <div className="flex items-center gap-2 pl-7">
                 <input value={newTier} onChange={e => setNewTier(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void addTier() }}
-                  placeholder="Add a tier (e.g. Ultra luxury)" className="flex-1 px-3 py-2 text-sm border border-dashed border-gray-300 rounded-lg" />
+                  placeholder={t('Add a tier (e.g. Ultra luxury)')} className="flex-1 px-3 py-2 text-sm border border-dashed border-gray-300 rounded-lg" />
                 <button type="button" onClick={() => void addTier()} disabled={busy !== null || !newTier.trim()}
                   className="p-1.5 text-primary-500 hover:bg-primary-500/10 rounded disabled:opacity-30"><Plus className="w-4 h-4" /></button>
               </div>
@@ -185,14 +186,14 @@ export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
 
           {/* 3. Supplier types */}
           <section>
-            <h3 className="text-base font-semibold text-gray-900">{VOCABULARY_KIND_INFO.supplier_type.title}</h3>
-            <p className="text-sm text-gray-500 mb-3">Tick the kinds you work with. You can rename them later, or add your own.</p>
+            <h3 className="text-base font-semibold text-gray-900">{t(VOCABULARY_KIND_INFO.supplier_type.title)}</h3>
+            <p className="text-sm text-gray-500 mb-3">{t('Tick the kinds you work with. You can rename them later, or add your own.')}</p>
             <div className="flex flex-wrap gap-2">
-              {supplierTypes.map(t => (
-                <button key={t.id} type="button" onClick={() => void toggleSupplierType(t)} disabled={busy !== null}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors ${t.is_active ? 'bg-primary-500 text-white border-primary-500' : 'bg-white text-gray-500 border-gray-300 hover:border-primary-500 hover:text-primary-500'}`}>
-                  {t.is_active && <Check className="w-3.5 h-3.5" />}
-                  {t.label}
+              {supplierTypes.map(type => (
+                <button key={type.id} type="button" onClick={() => void toggleSupplierType(type)} disabled={busy !== null}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors ${type.is_active ? 'bg-primary-500 text-white border-primary-500' : 'bg-white text-gray-500 border-gray-300 hover:border-primary-500 hover:text-primary-500'}`}>
+                  {type.is_active && <Check className="w-3.5 h-3.5" />}
+                  {type.label}
                 </button>
               ))}
             </div>
@@ -202,12 +203,12 @@ export default function VocabularyStep({ onNext, onBack, currentStep }: Props) {
 
       <div className="flex justify-between pt-8 mt-8 border-t border-gray-200">
         <button type="button" onClick={onBack} className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-          <ArrowLeft className="w-4 h-4" /> Back
+          <ArrowLeft className="w-4 h-4" /> {t('Back')}
         </button>
         <button type="button" onClick={() => void handleContinue()} disabled={saving || loading}
           className="flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-[#2d3b2d] rounded-lg hover:bg-[#1f2a1f] disabled:opacity-50">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-          Continue <ArrowRight className="w-4 h-4" />
+          {t('Continue')} <ArrowRight className="w-4 h-4" />
         </button>
       </div>
     </div>
