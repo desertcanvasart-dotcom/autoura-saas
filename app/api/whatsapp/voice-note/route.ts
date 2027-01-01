@@ -20,6 +20,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { toConversationPhone } from '@/lib/whatsapp-phone'
 import { toWhatsAppVoiceNote, oggOpusDurationSeconds, VoiceNoteFormatError } from '@/lib/whatsapp/webm-opus-to-ogg'
 import { MEDIA_BUCKET, outboundVoicePath, MAX_VOICE_NOTE_BYTES, MAX_VOICE_NOTE_SECONDS, uploadWhatsAppMedia } from '@/lib/whatsapp/voice-note-storage'
+import { msg } from '@/lib/i18n/core'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,8 +53,8 @@ export async function POST(request: NextRequest) {
     if (typeof conversationId !== 'string' || !(audio instanceof Blob)) {
       return fail('Send conversation_id and the recording as audio.', 400)
     }
-    if (audio.size === 0) return fail('The recording is empty.', 400)
-    if (audio.size > MAX_VOICE_NOTE_BYTES) return fail('The recording is too large.', 413)
+    if (audio.size === 0) return fail(msg('The recording is empty.'), 400)
+    if (audio.size > MAX_VOICE_NOTE_BYTES) return fail(msg('The recording is too large.'), 413)
 
     // The caller's RLS-bound read: a conversation they cannot see is a 404.
     const { data: conv } = await supabase
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
       .select('id, phone_number, tenant_id')
       .eq('id', conversationId)
       .maybeSingle()
-    if (!conv || conv.tenant_id !== tenant_id) return fail('Conversation not found', 404)
+    if (!conv || conv.tenant_id !== tenant_id) return fail(msg('Conversation not found'), 404)
 
     let ogg: Uint8Array
     try {
@@ -77,14 +78,14 @@ export async function POST(request: NextRequest) {
     const { error: upErr } = await uploadWhatsAppMedia(admin() as never, path, ogg, { contentType: 'audio/ogg', upsert: false })
     if (upErr) {
       console.error('voice note upload error:', upErr.message)
-      return fail('Could not store the voice note.', 500)
+      return fail(msg('Could not store the voice note.'), 500)
     }
     const removeFile = () => admin().storage.from(MEDIA_BUCKET).remove([path]).then(() => undefined, () => undefined)
 
     const { data: signed, error: signErr } = await admin().storage.from(MEDIA_BUCKET).createSignedUrl(path, PROVIDER_LINK_TTL_SECONDS)
     if (signErr || !signed?.signedUrl) {
       await removeFile()
-      return fail('Could not prepare the voice note.', 500)
+      return fail(msg('Could not prepare the voice note.'), 500)
     }
 
     const to = toConversationPhone(conv.phone_number)
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
     })
     if (!sent.success || !sent.messageId) {
       await removeFile()
-      return fail(sent.error || 'WhatsApp did not accept the voice note.', sent.code ? 409 : 502)
+      return fail(sent.error || msg('WhatsApp did not accept the voice note.'), sent.code ? 409 : 502)
     }
 
     const sentAt = new Date().toISOString()
@@ -125,6 +126,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: saved, message_id: sent.messageId, assigned_to: assigned })
   } catch (error) {
     console.error('voice note send error:', error)
-    return fail('Failed to send the voice note.', 500)
+    return fail(msg('Failed to send the voice note.'), 500)
   }
 }

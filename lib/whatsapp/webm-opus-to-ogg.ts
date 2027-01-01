@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 // ============================================
 // A browser recording (WebM/Opus) → a WhatsApp voice note (Ogg/Opus)
 // ============================================
@@ -40,12 +41,12 @@ interface Vint { value: number; length: number; unknown: boolean }
 
 function readVint(b: Uint8Array, pos: number, keepMarker: boolean): Vint {
   const first = b[pos]
-  if (first === undefined) throw new VoiceNoteFormatError('The recording ended unexpectedly.')
+  if (first === undefined) throw new VoiceNoteFormatError(msg('The recording ended unexpectedly.'))
   let length = 1
   let mask = 0x80
   while (length <= 8 && !(first & mask)) { length++; mask >>= 1 }
   if (length > 8) throw new VoiceNoteFormatError('The recording is not a valid WebM file.')
-  if (pos + length > b.length) throw new VoiceNoteFormatError('The recording ended unexpectedly.')
+  if (pos + length > b.length) throw new VoiceNoteFormatError(msg('The recording ended unexpectedly.'))
   let value = keepMarker ? first : first & (mask - 1)
   let allOnes = (first & (mask - 1)) === mask - 1
   for (let i = 1; i < length; i++) {
@@ -118,7 +119,7 @@ export function readWebmOpus(webm: Uint8Array): OpusTrack {
 
   if (codec !== 'A_OPUS' || audioTrack === null) throw new VoiceNoteFormatError('The recording is not Opus audio.')
   const packets = raw.filter(r => r.track === audioTrack && r.data.length > 0).map(r => r.data)
-  if (packets.length === 0) throw new VoiceNoteFormatError('The recording has no sound in it.')
+  if (packets.length === 0) throw new VoiceNoteFormatError(msg('The recording has no sound in it.'))
   return { opusHead: opusHead ?? defaultOpusHead(channels), packets }
 }
 

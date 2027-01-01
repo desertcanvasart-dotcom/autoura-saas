@@ -15,6 +15,7 @@
 import { createAdminClient } from '@/lib/supabase-server'
 import { isWhatsAppUserId, toConversationPhone } from '@/lib/whatsapp-phone'
 import { windowState } from '@/lib/whatsapp-templates'
+import { msg } from '@/lib/i18n/core'
 
 export type RefusalCode = 'stopped' | 'window_closed' | 'check_failed' | 'bad_number'
 /** `because`: for a closed window, why WhatsApp takes only a template. */
@@ -52,7 +53,7 @@ export const sendingArgs = (from: SendingNumber | 'template') =>
 export async function sendRule(tenantId: string, to: string, from: SendingNumber | 'template', stopNotice = false): Promise<SendRule> {
   const phone = toConversationPhone(to)
   if (!phone.startsWith('+') && !isWhatsAppUserId(phone)) {
-    return refuse('bad_number', 'This phone number has no country code. Save it in full, like +20 100 123 4567.')
+    return refuse('bad_number', msg('This phone number has no country code. Save it in full, like +20 100 123 4567.'))
   }
   try {
     const { data, error } = await createAdminClient().rpc('whatsapp_send_state', { p_tenant_id: tenantId, p_phone: phone, ...sendingArgs(from) })
@@ -66,6 +67,6 @@ export async function sendRule(tenantId: string, to: string, from: SendingNumber
     return { ok: true }
   } catch (error) {
     console.error('WhatsApp rules not read — nothing sent:', (error as Error).message)
-    return refuse('check_failed', 'Autoura could not check WhatsApp’s rules for this number, so nothing was sent. Try again in a moment.')
+    return refuse('check_failed', msg('Autoura could not check WhatsApp’s rules for this number, so nothing was sent. Try again in a moment.'))
   }
 }

@@ -14,7 +14,7 @@ import UnknownPrices from '@/components/copilot/UnknownPrices'
 import CopilotSuggestPanel from '@/components/CopilotSuggestPanel'
 import { showToast } from '@/app/contexts/ToastContext'
 import MessageMedia, { hasMedia } from '@/components/whatsapp/MessageMedia'
-import { mediaLabel } from '@/lib/whatsapp/last-message'
+import { mediaLabel, previewIn } from '@/lib/whatsapp/last-message'
 import { isPhotoMessage, photoLine, photoRead } from '@/lib/whatsapp/photo-text'
 import VoiceRecorder from '@/components/whatsapp/VoiceRecorder'
 import { SENDABLE_ACCEPT, checkSendable } from '@/lib/whatsapp/attachments'
@@ -36,6 +36,8 @@ import ChatRequestBar from '@/components/inbox/ChatRequestBar'
 import FollowUpNotice from '@/components/whatsapp/FollowUpNotice'
 import { useStickToBottom } from '@/components/whatsapp/useStickToBottom'
 import { MESSAGE_PAGE, mayHaveOlder, mergeNewest, prependOlder } from '@/lib/whatsapp/message-pages'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { localSize } from '@/lib/i18n/size'
 
 // Supported languages for translation
 const SUPPORTED_LANGUAGES = [
@@ -181,6 +183,7 @@ function AgentSelector({
   onClaim: () => void
   isLoading: boolean
 }) {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   // No backdrop: the old fixed-inset-0 layer swallowed the press that closed
@@ -204,7 +207,7 @@ function AgentSelector({
         ) : (
           <>
             <UserX className="w-4 h-4 text-gray-400" />
-            <span className="text-gray-600">Nobody yet</span>
+            <span className="text-gray-600">{t('Nobody yet', undefined, 'conversations')}</span>
           </>
         )}
         <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -219,7 +222,7 @@ function AgentSelector({
               className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-green-50 text-green-700 border-b border-gray-100"
             >
               <UserPlus className="w-4 h-4" />
-              <span className="font-medium">Claim for myself</span>
+              <span className="font-medium">{t('Claim for myself')}</span>
             </button>
 
             {/* Unassign Option */}
@@ -228,12 +231,12 @@ function AgentSelector({
               className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-100"
             >
               <UserX className="w-4 h-4 text-gray-400" />
-              <span>Nobody (unassign)</span>
+              <span>{t('Nobody (unassign)')}</span>
             </button>
 
             {/* Agent List */}
             <div className="py-1">
-              <p className="px-3 py-1 text-xs font-medium text-gray-400 uppercase">Assign to</p>
+              <p className="px-3 py-1 text-xs font-medium text-gray-400 uppercase">{t('Assign to')}</p>
               {agents.filter(a => a.is_active).map(agent => (
                 <button
                   key={agent.id}
@@ -246,8 +249,7 @@ function AgentSelector({
                   <div className="flex-1 text-left">
                     <p className="font-medium">{agent.name}</p>
                     <p className="text-xs text-gray-500">
-                      {agent.current_conversations}/{agent.max_conversations} chats
-                      {!agent.is_available && ' • Away'}
+                      {[t('{count}/{max} chats', { count: agent.current_conversations, max: agent.max_conversations }), !agent.is_available && t('Away')].filter(Boolean).join(' • ')}
                     </p>
                   </div>
                   {selectedAgent?.id === agent.id && (
@@ -273,6 +275,7 @@ function ActivityPanel({
   activities: Activity[]
   isLoading: boolean 
 }) {
+  const { t, locale } = useI18n()
   const getActionIcon = (type: string) => {
     switch (type) {
       case 'claimed': return <UserPlus className="w-3.5 h-3.5 text-green-500" />
@@ -287,15 +290,15 @@ function ActivityPanel({
   }
 
   const getActionText = (activity: Activity) => {
-    const agentName = activity.agent?.name || 'Unknown'
+    const name = activity.agent?.name || t('Unknown')
     switch (activity.action_type) {
-      case 'claimed': return `${agentName} claimed this conversation`
-      case 'assigned': return `Assigned to ${agentName}`
-      case 'auto_assigned': return `Auto-assigned to ${agentName}`
-      case 'transferred': return `Transferred to ${agentName}`
-      case 'unassigned': return 'Conversation unassigned'
-      case 'replied': return `${agentName} replied`
-      case 'status_changed': return `Status changed by ${agentName}`
+      case 'claimed': return t('{name} claimed this conversation', { name })
+      case 'assigned': return t('Assigned to {name}', { name })
+      case 'auto_assigned': return t('Auto-assigned to {name}', { name })
+      case 'transferred': return t('Transferred to {name}', { name })
+      case 'unassigned': return t('Conversation unassigned')
+      case 'replied': return t('{name} replied', { name })
+      case 'status_changed': return t('Status changed by {name}', { name })
       default: return activity.action_type
     }
   }
@@ -305,10 +308,10 @@ function ActivityPanel({
     const now = new Date()
     const diffMins = Math.floor((now.getTime() - date.getTime()) / (1000 * 60))
     
-    if (diffMins < 1) return 'Just now'
-    if (diffMins < 60) return `${diffMins}m ago`
-    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
-    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    if (diffMins < 1) return t('Just now')
+    if (diffMins < 60) return t('{count}m ago', { count: diffMins })
+    if (diffMins < 1440) return t('{count}h ago', { count: Math.floor(diffMins / 60) })
+    return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   }
 
   if (isLoading) {
@@ -322,7 +325,7 @@ function ActivityPanel({
   if (activities.length === 0) {
     return (
       <div className="p-4 text-center text-gray-500 text-sm">
-        No activity yet
+        {t('No activity yet')}
       </div>
     )
   }
@@ -356,6 +359,7 @@ function DeleteConfirmationModal({
   onCancel: () => void
   isDeleting: boolean
 }) {
+  const { t } = useI18n()
   const displayName = conversation.client_name || conversation.clients?.full_name || addressText(conversation)
 
   return (
@@ -367,13 +371,13 @@ function DeleteConfirmationModal({
               <Trash2 className="w-5 h-5 text-red-600" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-gray-900">Delete Conversation</h3>
-              <p className="text-sm text-gray-600">This action will hide the conversation</p>
+              <h3 className="text-lg font-bold text-gray-900">{t('Delete Conversation')}</h3>
+              <p className="text-sm text-gray-600">{t('This action will hide the conversation')}</p>
             </div>
           </div>
         </div>
         <div className="p-6">
-          <p className="text-sm text-gray-700 mb-4">Are you sure you want to delete the conversation with:</p>
+          <p className="text-sm text-gray-700 mb-4">{t('Are you sure you want to delete the conversation with:')}</p>
           <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
@@ -387,17 +391,16 @@ function DeleteConfirmationModal({
           </div>
           <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
             <p className="text-xs text-amber-800">
-              <strong>Note:</strong> The conversation will be hidden from your inbox. 
-              Messages are not permanently deleted - they will reappear if the customer sends a new message.
+              <strong>{t('Note:')}</strong> {t('The conversation will be hidden from your inbox. Messages are not permanently deleted - they will reappear if the customer sends a new message.')}
             </p>
           </div>
         </div>
         <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex gap-3">
           <button onClick={onCancel} disabled={isDeleting} className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-100 disabled:opacity-50">
-            Cancel
+            {t('Cancel')}
           </button>
           <button onClick={onConfirm} disabled={isDeleting} className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 disabled:bg-red-300 flex items-center justify-center gap-2">
-            {isDeleting ? <><Loader2 className="w-4 h-4 animate-spin" />Deleting...</> : <><Trash2 className="w-4 h-4" />Delete</>}
+            {isDeleting ? <><Loader2 className="w-4 h-4 animate-spin" />{t('Deleting...')}</> : <><Trash2 className="w-4 h-4" />{t('Delete')}</>}
           </button>
         </div>
       </div>
@@ -417,6 +420,7 @@ function AgentsManagementModal({
   onClose: () => void
   onRefresh: () => void
 }) {
+  const { t, tn } = useI18n()
   const dialog = useConfirmDialog()
   const [newAgentName, setNewAgentName] = useState('')
   const [newAgentEmail, setNewAgentEmail] = useState('')
@@ -457,7 +461,7 @@ function AgentsManagementModal({
   }
 
   const deleteAgent = async (agentId: string) => {
-    if (!(await dialog.confirm({ message: 'Are you sure you want to deactivate this agent?', variant: 'danger', confirmText: 'Deactivate' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to deactivate this agent?'), variant: 'danger', confirmText: t('Deactivate') }))) return
     try {
       await fetch(`/api/whatsapp/agents?id=${agentId}`, { method: 'DELETE' })
       onRefresh()
@@ -472,7 +476,7 @@ function AgentsManagementModal({
         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-primary-600" />
-            <h3 className="text-lg font-bold text-gray-900">Sales Agents</h3>
+            <h3 className="text-lg font-bold text-gray-900">{t('Sales Agents')}</h3>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded"><X className="w-5 h-5 text-gray-500" /></button>
         </div>
@@ -480,20 +484,20 @@ function AgentsManagementModal({
         <div className="p-6">
           {/* Add New Agent */}
           <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-            <h4 className="text-sm font-medium text-gray-700 mb-3">Add New Agent</h4>
+            <h4 className="text-sm font-medium text-gray-700 mb-3">{t('Add New Agent')}</h4>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newAgentName}
                 onChange={(e) => setNewAgentName(e.target.value)}
-                placeholder="Agent name"
+                placeholder={t('Agent name')}
                 className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500"
               />
               <input
                 type="email"
                 value={newAgentEmail}
                 onChange={(e) => setNewAgentEmail(e.target.value)}
-                placeholder="Email (optional)"
+                placeholder={t('Email (optional)')}
                 className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500"
               />
               <button
@@ -509,7 +513,7 @@ function AgentsManagementModal({
           {/* Agent List */}
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {agents.length === 0 ? (
-              <p className="text-center text-gray-500 py-4">No agents yet. Add one above.</p>
+              <p className="text-center text-gray-500 py-4">{t('No agents yet. Add one above.')}</p>
             ) : (
               agents.map(agent => (
                 <div key={agent.id} className={`flex items-center gap-3 p-3 rounded-lg border ${agent.is_active ? 'border-gray-200' : 'border-red-200 bg-red-50'}`}>
@@ -517,7 +521,7 @@ function AgentsManagementModal({
                   <div className="flex-1">
                     <p className="font-medium text-gray-900">{agent.name}</p>
                     <p className="text-xs text-gray-500">
-                      {agent.email || 'No email'} • {agent.current_conversations} active chats
+                      {agent.email || t('No email')} • {tn(agent.current_conversations, { one: '{count} active chat', other: '{count} active chats' })}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -529,7 +533,7 @@ function AgentsManagementModal({
                           : 'bg-gray-100 text-gray-600'
                       }`}
                     >
-                      {agent.is_available ? 'Available' : 'Away'}
+                      {agent.is_available ? t('Available') : t('Away')}
                     </button>
                     <button
                       onClick={() => deleteAgent(agent.id)}
@@ -552,6 +556,7 @@ function AgentsManagementModal({
 // MAIN COMPONENT
 // ============================================
 export default function WhatsAppInboxPage() {
+  const { t, language, locale } = useI18n()
   const router = useRouter()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
@@ -626,14 +631,18 @@ export default function WhatsAppInboxPage() {
   const [translatedMessage, setTranslatedMessage] = useState('')
   const [isTranslating, setIsTranslating] = useState(false)
   const [customerLanguage, setCustomerLanguage] = useState('es') // Target language for outgoing messages
-  const [agentLanguage, setAgentLanguage] = useState('en') // Agent's preferred language for reading incoming
+  // The language incoming messages are read in: the one they use the app in, until they pick another.
+  const [readIn, setAgentLanguage] = useState<string | null>(null)
+  const agentLanguage = readIn ?? language
   const [showLanguageSelector, setShowLanguageSelector] = useState(false)
   const [showAgentLanguageSelector, setShowAgentLanguageSelector] = useState(false)
   const [incomingTranslations, setIncomingTranslations] = useState<Record<string, string>>({})
   const [translatingMessageIds, setTranslatingMessageIds] = useState<Set<string>>(new Set())
   const [showOriginalMap, setShowOriginalMap] = useState<Record<string, boolean>>({})
 
-  const getLanguageInfo = (code: string) => QUICK_LANGUAGES.find(l => l.code === code) || { code, name: code }
+  const languageName = (code: string) => t(QUICK_LANGUAGES.find(l => l.code === code)?.name ?? code, undefined, 'language')
+  // Inside a sentence: not capitalised outside English.
+  const inSentence = (code: string) => language === 'en' ? languageName(code) : languageName(code).toLocaleLowerCase(locale)
 
   // Fetch agents
   const fetchAgents = useCallback(async () => {
@@ -728,7 +737,7 @@ export default function WhatsAppInboxPage() {
       setHasOlder(mayHaveOlder(page.length, added))
     } catch (error) {
       console.error('Error fetching older messages:', error)
-      showToast('error', 'Could not load older messages')
+      showToast('error', t('Could not load older messages'))
     } finally {
       setLoadingOlder(false)
     }
@@ -763,7 +772,7 @@ export default function WhatsAppInboxPage() {
   // it on the chat and in the list without waiting for a reload.
   const showNewOwner = (conversationId: string, owner: { id: string } | null | undefined) => {
     if (!owner) {
-      if (nobodyOnTeam && !selectedConversation?.assigned_agent) showToast('warning', 'Sent, but this chat still has no owner: your login is not linked to anyone on the team.')
+      if (nobodyOnTeam && !selectedConversation?.assigned_agent) showToast('warning', t('Sent, but this chat still has no owner: your login is not linked to anyone on the team.'))
       return
     }
     const agent = agents.find(a => a.id === owner.id)
@@ -815,7 +824,7 @@ export default function WhatsAppInboxPage() {
     if (currentAgentId) {
       assignConversation(currentAgentId, 'claim')
     } else {
-      showToast('warning', 'Your login is not linked to anyone on the team yet. See the note above the chats.')
+      showToast('warning', t('Your login is not linked to anyone on the team yet. See the note above the chats.'))
     }
   }
 
@@ -844,21 +853,21 @@ export default function WhatsAppInboxPage() {
   const toggleBlock = async () => {
     if (!selectedConversation || blockBusy) return
     const phone = selectedConversation.phone_number
-    const who = chatPhone(phone) ?? (selectedConversation.client_name || 'This person')
+    const who = chatPhone(phone) ?? (selectedConversation.client_name || t('This person'))
     if (!selectedBlock) {
       const ok = await blockDialog.confirm({
-        title: chatPhone(phone) ? 'Block this number?' : 'Block this person?',
-        message: `New WhatsApp messages from ${who} will be ignored: not shown in the inbox, no notification, no lead, no AI reply. They can still send to your number — this blocks inside Autoura only. You can unblock it any time.`,
+        title: chatPhone(phone) ? t('Block this number?') : t('Block this person?'),
+        message: t('New WhatsApp messages from {who} will be ignored: not shown in the inbox, no notification, no lead, no AI reply. They can still send to your number — this blocks inside Autoura only. You can unblock it any time.', { who }),
         variant: 'danger',
-        confirmText: 'Block',
+        confirmText: t('Block'),
       })
       if (!ok) return
     }
     setBlockBusy(true)
     const r = selectedBlock ? await blockedNumbers.unblock(phone) : await blockedNumbers.block(phone)
     setBlockBusy(false)
-    if (r.ok) showToast('success', selectedBlock ? `${who} unblocked` : `${who} blocked`)
-    else showToast('error', r.error)
+    if (r.ok) showToast('success', selectedBlock ? t('{who} unblocked', { who }) : t('{who} blocked', { who }))
+    else showToast('error', t(r.error))
   }
 
   const openUnread = conversations.find(c => c.id === selectedConversation?.id)?.unread_count ?? 0
@@ -944,7 +953,7 @@ export default function WhatsAppInboxPage() {
         const res = await fetch('/api/whatsapp/attachment', { method: 'POST', body: form })
         const data = await res.json().catch(() => ({}))
         if (!res.ok || !data.success) {
-          showToast('error', data.error || 'The file could not be sent.')
+          showToast('error', t(data.error || 'The file could not be sent.'))
           return
         }
         chatScroll.followNext()
@@ -1121,10 +1130,10 @@ export default function WhatsAppInboxPage() {
     const date = new Date(dateString)
     const now = new Date()
     const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24))
-    if (diffDays === 0) return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-    if (diffDays === 1) return 'Yesterday'
-    if (diffDays < 7) return date.toLocaleDateString('en-GB', { weekday: 'short' })
-    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    if (diffDays === 0) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    if (diffDays === 1) return t('Yesterday')
+    if (diffDays < 7) return date.toLocaleDateString(locale, { weekday: 'short' })
+    return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   }
 
   const getStatusIcon = (status: string) => {
@@ -1147,9 +1156,9 @@ export default function WhatsAppInboxPage() {
       <div className="w-96 bg-white border-r border-gray-200 flex flex-col">
         <div className="p-4 border-b border-gray-200">
           <div className="flex items-center justify-between mb-3">
-            <h1 className="text-2xl font-semibold text-gray-900">WhatsApp Inbox</h1>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('WhatsApp Inbox')}</h1>
             <div className="flex items-center gap-2">
-              <button onClick={() => setShowAgentsModal(true)} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg" title="Manage Agents">
+              <button onClick={() => setShowAgentsModal(true)} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg" title={t('Manage Agents')}>
                 <Users className="w-4 h-4" />
               </button>
               <button onClick={() => fetchConversations(false)} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg">
@@ -1164,9 +1173,9 @@ export default function WhatsAppInboxPage() {
           {/* Filter Tabs */}
           <div className="flex gap-1 mb-3 p-1 bg-gray-100 rounded-lg">
             {[
-              { key: 'all', label: 'All' },
-              { key: 'mine', label: 'Mine' },
-              { key: 'unassigned', label: 'Nobody yet' }
+              { key: 'all', label: t('All', undefined, 'conversations') },
+              { key: 'mine', label: t('Mine') },
+              { key: 'unassigned', label: t('Nobody yet', undefined, 'conversations') }
             ].map(tab => (
               <button
                 key={tab.key}
@@ -1185,7 +1194,7 @@ export default function WhatsAppInboxPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search conversations..."
+              placeholder={t('Search conversations...')}
               className="w-full pl-3 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#25D366]"
             />
           </div>
@@ -1197,7 +1206,7 @@ export default function WhatsAppInboxPage() {
           {loading ? (
             <div className="flex items-center justify-center h-32"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#25D366]"></div></div>
           ) : conversations.length === 0 ? (
-            <div className="p-6 text-center text-gray-500"><MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" /><p className="text-sm">{filterMode === 'mine' && !currentAgentId ? 'Your login is not linked to anyone on the team yet, so no chat can be yours. See the note above.' : 'No conversations'}</p></div>
+            <div className="p-6 text-center text-gray-500"><MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" /><p className="text-sm">{filterMode === 'mine' && !currentAgentId ? t('Your login is not linked to anyone on the team yet, so no chat can be yours. See the note above.') : t('No conversations')}</p></div>
           ) : (
             conversations.map((conv) => (
               <div
@@ -1222,18 +1231,18 @@ export default function WhatsAppInboxPage() {
                       <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || addressText(conv)}</p>
                       <div className="flex items-center gap-1">
                         {conv.last_message_at && <span className="text-xs text-gray-500">{formatTime(conv.last_message_at)}</span>}
-                        <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(conv) }} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-opacity ml-1" title="Delete">
+                        <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(conv) }} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-opacity ml-1" title={t('Delete')}>
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
                     <div className="flex items-center justify-between mt-0.5">
-                      <p className="text-xs text-gray-500 truncate pr-2">{conv.last_message || 'No messages yet'}</p>
+                      <p className="text-xs text-gray-500 truncate pr-2">{conv.last_message ? previewIn(conv.last_message, t) : t('No messages yet')}</p>
                       {conv.unread_count > 0 && <span className="px-1.5 py-0.5 text-xs font-medium bg-[#25D366] text-white rounded-full">{conv.unread_count}</span>}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       {(conv.client_name || conv.clients?.full_name) && <p className="text-xs text-gray-500 truncate">{addressText(conv)}</p>}
-                      {!conv.assigned_agent && <span className="text-xs text-gray-600 whitespace-nowrap">Nobody yet</span>}
+                      {!conv.assigned_agent && <span className="text-xs text-gray-600 whitespace-nowrap">{t('Nobody yet', undefined, 'conversations')}</span>}
                     </div>
                   </div>
                 </div>
@@ -1253,28 +1262,28 @@ export default function WhatsAppInboxPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm">
                     {selectedConversation.client_id ? (
-                      <Link href={`/clients/${selectedConversation.client_id}`} className="font-medium text-gray-900 hover:underline" title="Open the client">{chatName}</Link>
+                      <Link href={`/clients/${selectedConversation.client_id}`} className="font-medium text-gray-900 hover:underline" title={t('Open the client')}>{chatName}</Link>
                     ) : (
                       <>
                         <span className="font-medium text-gray-900">{chatName}</span>
-                        <Link href={`/clients/new?phone=${chatPhone(selectedConversation.phone_number) ?? ''}`} className="ml-2 text-primary-700 hover:underline">Add as client</Link>
+                        <Link href={`/clients/new?phone=${chatPhone(selectedConversation.phone_number) ?? ''}`} className="ml-2 text-primary-700 hover:underline">{t('Add as client')}</Link>
                       </>
                     )}
                   </p>
                   {(chatName !== addressText(selectedConversation) || selectedBlock) && (
                     <p className="truncate text-xs text-gray-500">
                       {chatName !== addressText(selectedConversation) && addressText(selectedConversation)}
-                      {selectedBlock && <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-xs font-medium"><Ban className="w-3 h-3" aria-hidden />Blocked: new messages are ignored</span>}
+                      {selectedBlock && <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-xs font-medium"><Ban className="w-3 h-3" aria-hidden />{t('Blocked: new messages are ignored')}</span>}
                     </p>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {readingPhotos ? (
-                    <span role="status" className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Reading photos…</span>
+                    <span role="status" className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />{t('Reading photos…')}</span>
                   ) : !readsRequests && !isViewer && (
-                    <button type="button" onClick={() => { void parseConversation('price') }} disabled={messages.length === 0} title="Reads the days and photos into the Quote Builder"
+                    <button type="button" onClick={() => { void parseConversation('price') }} disabled={messages.length === 0} title={t('Reads the days and photos into the Quote Builder')}
                       className="flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-                      <Calculator className="w-4 h-4" aria-hidden />Quote this chat
+                      <Calculator className="w-4 h-4" aria-hidden />{t('Quote this chat')}
                     </button>
                   )}
                   <AgentSelector
@@ -1300,7 +1309,7 @@ export default function WhatsAppInboxPage() {
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <div className="flex items-center gap-2 mb-2">
                     <History className="w-4 h-4 text-gray-400" />
-                    <span className="text-xs font-medium text-gray-500 uppercase">Activity History</span>
+                    <span className="text-xs font-medium text-gray-500 uppercase">{t('Activity History')}</span>
                   </div>
                   <ActivityPanel activities={activities} isLoading={activitiesLoading} />
                 </div>
@@ -1334,7 +1343,7 @@ export default function WhatsAppInboxPage() {
               {messagesLoading ? (
                 <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#25D366]"></div></div>
               ) : messages.length === 0 ? (
-                <div className="flex items-center justify-center h-full"><p className="text-gray-500 bg-white/80 px-4 py-2 rounded-lg">No messages yet</p></div>
+                <div className="flex items-center justify-center h-full"><p className="text-gray-500 bg-white/80 px-4 py-2 rounded-lg">{t('No messages yet')}</p></div>
               ) : (
                 <div ref={chatScroll.contentRef} className="space-y-2">
                   {hasOlder ? (
@@ -1346,11 +1355,11 @@ export default function WhatsAppInboxPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-gray-700 bg-white/90 rounded-full shadow-sm hover:bg-white disabled:opacity-60"
                       >
                         {loadingOlder && <span className="inline-block h-3 w-3 animate-spin rounded-full border-b-2 border-[#25D366]" />}
-                        {loadingOlder ? 'Loading…' : 'Show older messages'}
+                        {loadingOlder ? t('Loading…') : t('Show older messages')}
                       </button>
                     </div>
                   ) : messages.length >= MESSAGE_PAGE ? (
-                    <p className="text-center text-xs text-gray-600 pb-1"><span className="bg-white/80 px-2 py-0.5 rounded-full">Start of the conversation</span></p>
+                    <p className="text-center text-xs text-gray-600 pb-1"><span className="bg-white/80 px-2 py-0.5 rounded-full">{t('Start of the conversation')}</span></p>
                   ) : null}
                   {messages.map((msg) => {
                     const isInbound = msg.direction === 'inbound'
@@ -1363,25 +1372,25 @@ export default function WhatsAppInboxPage() {
                           <MessageMedia message={msg} />
                           {isInbound && translationEnabled && messageWords(msg) && (
                             <div className="flex items-center gap-2 mb-1 pb-1 border-b border-gray-200">
-                              {isTranslatingThis ? <span className="flex items-center gap-1 text-xs text-blue-500"><Loader2 className="w-3 h-3 animate-spin" />Translating...</span>
-                                : hasTranslation ? <button type="button" onClick={() => setShowOriginalMap(p => ({ ...p, [msg.id]: !p[msg.id] }))} className="text-xs text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"><Languages className="w-3 h-3" />{showOriginal ? `Show ${getLanguageInfo(agentLanguage).name}` : 'Show Original'}</button>
-                                : <button onClick={() => handleTranslateMessage(msg.id, messageWords(msg))} className="text-xs text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"><Languages className="w-3 h-3" />Translate</button>}
+                              {isTranslatingThis ? <span className="flex items-center gap-1 text-xs text-blue-500"><Loader2 className="w-3 h-3 animate-spin" />{t('Translating...')}</span>
+                                : hasTranslation ? <button type="button" onClick={() => setShowOriginalMap(p => ({ ...p, [msg.id]: !p[msg.id] }))} className="text-xs text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"><Languages className="w-3 h-3" />{showOriginal ? t('Show {language}', { language: inSentence(agentLanguage) }) : t('Show Original')}</button>
+                                : <button onClick={() => handleTranslateMessage(msg.id, messageWords(msg))} className="text-xs text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"><Languages className="w-3 h-3" />{t('Translate')}</button>}
                             </div>
                           )}
                           {(msg.message_body?.trim() || !hasMedia(msg)) && <p className="text-sm text-gray-900 whitespace-pre-wrap">{isInbound && hasTranslation && !showOriginal ? incomingTranslations[msg.id] : msg.message_body}</p>}
                           {isInbound && hasTranslation && !showOriginal && (msg.message_body?.trim()
-                            ? <p className="text-xs text-gray-400 mt-1 italic">Original: {msg.message_body}</p>
+                            ? <p className="text-xs text-gray-400 mt-1 italic">{t('Original:')} {msg.message_body}</p>
                             // A voice note: its transcript shows above; this is the translation of it.
-                            : <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap"><span className="text-xs text-gray-400">Translation: </span>{incomingTranslations[msg.id]}</p>)}
+                            : <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap"><span className="text-xs text-gray-400">{t('Translation:')} </span>{incomingTranslations[msg.id]}</p>)}
                           <div className="flex items-center justify-end gap-1 mt-1">
                             {isInbound && tripCount > 0 && !isViewer && messageWords(msg) && (
-                              <button type="button" onClick={() => setExtraFrom(messageWords(msg))} title="Add this to the customer's booking"
+                              <button type="button" onClick={() => setExtraFrom(messageWords(msg))} title={t("Add this to the customer's booking")}
                                 className="mr-auto pr-3 inline-flex items-center gap-1 text-xs text-primary-600 hover:underline">
-                                <Plus className="w-3 h-3" />Add as extra
+                                <Plus className="w-3 h-3" />{t('Add as extra')}
                               </button>
                             )}
                             {!isInbound && msg.sent_by_name && <span className="text-xs text-gray-600 truncate max-w-[12rem]">{msg.sent_by_name} ·</span>}
-                            <span className="text-xs text-gray-500">{new Date(msg.sent_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span className="text-xs text-gray-500">{new Date(msg.sent_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
                             {msg.direction === 'outbound' && getStatusIcon(msg.status)}
                           </div>
                         </div>
@@ -1397,7 +1406,7 @@ export default function WhatsAppInboxPage() {
                 onClick={chatScroll.scrollToBottom}
                 className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-gray-800 shadow-md ring-1 ring-gray-200 hover:bg-gray-50"
               >
-                New messages <ArrowDown className="w-3.5 h-3.5" aria-hidden />
+                {t('New messages')} <ArrowDown className="w-3.5 h-3.5" aria-hidden />
               </button>
             )}
             </div>
@@ -1436,12 +1445,12 @@ export default function WhatsAppInboxPage() {
                 <div className="order-1 basis-full flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm">
                   <Paperclip className="w-4 h-4 shrink-0 text-gray-500" aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-gray-800">{attachedFile.name}</span>
-                  <span className="shrink-0 text-xs text-gray-500">{attachedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(attachedFile.size / 1024))} KB` : `${(attachedFile.size / (1024 * 1024)).toFixed(1)} MB`}</span>
-                  <button type="button" onClick={() => setAttachedFile(null)} className="shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700" aria-label="Remove the file"><X className="w-4 h-4" /></button>
+                  <span className="shrink-0 text-xs text-gray-500">{localSize(attachedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(attachedFile.size / 1024))} KB` : `${(attachedFile.size / (1024 * 1024)).toFixed(1)} MB`, language, locale)}</span>
+                  <button type="button" onClick={() => setAttachedFile(null)} className="shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700" aria-label={t('Remove the file')}><X className="w-4 h-4" /></button>
                 </div>
               )}
               {!voiceActive && unknownPrices.length > 0 && <div className="order-1 basis-full empty:hidden"><UnknownPrices prices={unknownPrices} text={newMessage} /></div>}
-                {!voiceActive && <MessageBox value={newMessage} onChange={setNewMessage} onSend={() => composerFormRef.current?.requestSubmit()} placeholder={attachedFile ? 'Add a caption (optional)…' : translationEnabled ? `Type any language → sends in ${getLanguageInfo(customerLanguage).name}` : 'Type a message…'} className="order-2 basis-full bg-transparent !border-0 !shadow-none !ring-0 px-2 py-1.5 text-sm !outline-none" />}
+                {!voiceActive && <MessageBox value={newMessage} onChange={setNewMessage} onSend={() => composerFormRef.current?.requestSubmit()} placeholder={attachedFile ? t('Add a caption (optional)…') : translationEnabled ? t('Type any language → sends in {language}', { language: inSentence(customerLanguage) }) : t('Type a message…')} className="order-2 basis-full bg-transparent !border-0 !shadow-none !ring-0 px-2 py-1.5 text-sm !outline-none" />}
                 {!voiceActive && (
                   <>
                     <input
@@ -1453,12 +1462,12 @@ export default function WhatsAppInboxPage() {
                         const f = e.target.files?.[0]
                         e.target.value = ''
                         if (!f) return
-                        const check = checkSendable({ name: f.name, type: f.type, size: f.size })
+                        const check = checkSendable({ name: f.name, type: f.type, size: f.size }, t)
                         if (!check.ok) { showToast('error', check.error); return }
                         setAttachedFile(f)
                       }}
                     />
-                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} className="order-3 p-1.5 text-gray-600 hover:text-gray-900 rounded-full hover:bg-gray-100 disabled:opacity-50" title="Attach a photo, video or document" aria-label="Attach a file">
+                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} className="order-3 p-1.5 text-gray-600 hover:text-gray-900 rounded-full hover:bg-gray-100 disabled:opacity-50" title={t('Attach a photo, video or document')} aria-label={t('Attach a file')}>
                       <Paperclip className="w-5 h-5" />
                     </button>
                   </>
@@ -1480,22 +1489,22 @@ export default function WhatsAppInboxPage() {
                 {!voiceActive && (
                   <button type="button" aria-pressed={translationEnabled} onClick={() => { setTranslationEnabled(!translationEnabled); setTranslatedMessage('') }}
                     className={`order-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${translationEnabled ? 'bg-blue-100 text-blue-800' : 'text-gray-700 hover:bg-gray-100'}`}>
-                    <Languages className="h-3.5 w-3.5" aria-hidden />{translationEnabled ? 'Translation on' : 'Translate'}
+                    <Languages className="h-3.5 w-3.5" aria-hidden />{translationEnabled ? t('Translation on') : t('Translate')}
                   </button>
                 )}
                 {!voiceActive && translationEnabled && (
                   <div className="order-1 flex basis-full flex-wrap items-center gap-3 px-2">
                       {/* Outgoing: Send to customer in this language */}
                       <div className="relative flex items-center gap-1.5">
-                        <div className="text-xs text-gray-600">Send in:</div>
+                        <div className="text-xs text-gray-600">{t('Send in:')}</div>
                         <button type="button" onClick={() => { setShowLanguageSelector(!showLanguageSelector); setShowAgentLanguageSelector(false) }} className="flex items-center gap-2 px-2 py-1 bg-white border border-gray-300 rounded-lg text-xs hover:bg-gray-50">
-                          <span>{getLanguageInfo(customerLanguage).name}</span><ChevronDown className="w-4 h-4 text-gray-400" />
+                          <span>{languageName(customerLanguage)}</span><ChevronDown className="w-4 h-4 text-gray-400" />
                         </button>
                         {showLanguageSelector && (
                           <div className="absolute bottom-full left-0 mb-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
                             {SUPPORTED_LANGUAGES.map(lang => (
                               <button type="button" key={lang.code} onClick={() => { setCustomerLanguage(lang.code); setShowLanguageSelector(false); setTranslatedMessage('') }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${customerLanguage === lang.code ? 'bg-blue-50 text-blue-700' : ''}`}>
-                                <span>{lang.name}</span>{customerLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
+                                <span>{languageName(lang.code)}</span>{customerLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
                               </button>
                             ))}
                           </div>
@@ -1503,15 +1512,15 @@ export default function WhatsAppInboxPage() {
                       </div>
                       {/* Incoming: Read messages in this language */}
                       <div className="relative flex items-center gap-1.5">
-                        <div className="text-xs text-gray-600">Read in:</div>
+                        <div className="text-xs text-gray-600">{t('Read in:')}</div>
                         <button type="button" onClick={() => { setShowAgentLanguageSelector(!showAgentLanguageSelector); setShowLanguageSelector(false) }} className="flex items-center gap-2 px-2 py-1 bg-white border border-gray-300 rounded-lg text-xs hover:bg-gray-50">
-                          <span>{getLanguageInfo(agentLanguage).name}</span><ChevronDown className="w-4 h-4 text-gray-400" />
+                          <span>{languageName(agentLanguage)}</span><ChevronDown className="w-4 h-4 text-gray-400" />
                         </button>
                         {showAgentLanguageSelector && (
                           <div className="absolute bottom-full left-0 mb-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
                             {SUPPORTED_LANGUAGES.map(lang => (
                               <button type="button" key={lang.code} onClick={() => { setAgentLanguage(lang.code); setShowAgentLanguageSelector(false); setIncomingTranslations({}) }} className={`w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 ${agentLanguage === lang.code ? 'bg-green-50 text-green-700' : ''}`}>
-                                <span>{lang.name}</span>{agentLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
+                                <span>{languageName(lang.code)}</span>{agentLanguage === lang.code && <Check className="w-4 h-4 ml-auto" />}
                               </button>
                             ))}
                           </div>
@@ -1519,21 +1528,21 @@ export default function WhatsAppInboxPage() {
                       </div>
                       {newMessage && (
                         <span className="text-xs">
-                          {isTranslating ? <span className="flex items-center gap-1 text-blue-700"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />Translating…</span>
+                          {isTranslating ? <span className="flex items-center gap-1 text-blue-700"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />{t('Translating…')}</span>
                             : translatedMessage ? null
-                            : <span className="text-gray-600">Not translated yet</span>}
+                            : <span className="text-gray-600">{t('Not translated yet')}</span>}
                         </span>
                       )}
                       {translatedMessage && !isTranslating && (
                         <div className="basis-full rounded-lg bg-blue-50 px-3 py-2">
-                          <p className="mb-1 text-xs font-medium text-blue-700">Will send:</p>
+                          <p className="mb-1 text-xs font-medium text-blue-700">{t('Will send:')}</p>
                           <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-sm text-gray-800">{translatedMessage}</p>
                         </div>
                       )}
                   </div>
                 )}
                 {/* Text typed → Send; empty → the microphone (as in WhatsApp). */}
-                {!voiceActive && (newMessage.trim() || attachedFile) && <button type="submit" disabled={sending || (translationEnabled && isTranslating)} aria-label="Send" className="order-3 ml-auto p-2 bg-[#25D366] text-white rounded-full hover:bg-[#20bd5a] disabled:opacity-50">
+                {!voiceActive && (newMessage.trim() || attachedFile) && <button type="submit" disabled={sending || (translationEnabled && isTranslating)} aria-label={t('Send')} className="order-3 ml-auto p-2 bg-[#25D366] text-white rounded-full hover:bg-[#20bd5a] disabled:opacity-50">
                   {sending ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <Send className="w-5 h-5" />}
                 </button>}
                 <div className={`order-3 ml-auto flex empty:hidden ${voiceActive ? 'basis-full' : ''}`}>
@@ -1559,9 +1568,9 @@ export default function WhatsAppInboxPage() {
           <div className="flex-1 flex items-center justify-center bg-gray-50">
             <div className="text-center">
               <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4"><MessageSquare className="w-8 h-8 text-gray-400" /></div>
-              <h2 className="text-lg font-medium text-gray-900 mb-1">WhatsApp Business</h2>
-              <p className="text-sm text-gray-500">Select a conversation to start messaging</p>
-              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400"><Users className="w-4 h-4" /><span>{agents.length} on the team</span></div>
+              <h2 className="text-lg font-medium text-gray-900 mb-1">{t('WhatsApp Business')}</h2>
+              <p className="text-sm text-gray-500">{t('Select a conversation to start messaging')}</p>
+              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400"><Users className="w-4 h-4" /><span>{t('{count} on the team', { count: agents.length })}</span></div>
             </div>
           </div>
         )}
@@ -1572,20 +1581,20 @@ export default function WhatsAppInboxPage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold text-gray-900">New Conversation</h2>
+              <h2 className="text-base font-semibold text-gray-900">{t('New Conversation')}</h2>
               <button onClick={() => setShowNewChat(false)} className="p-1 hover:bg-gray-100 rounded"><X className="w-5 h-5 text-gray-500" /></button>
             </div>
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('Phone Number')}</label>
               <div className="flex items-center gap-2">
                 <Phone className="w-5 h-5 text-gray-400" />
                 <input type="tel" value={newPhoneNumber} onChange={(e) => setNewPhoneNumber(e.target.value)} placeholder="+1234567890" className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#25D366]" />
               </div>
-              <p className="text-xs text-gray-500 mt-1">Include the country code (e.g. +44, +1, +20)</p>
+              <p className="text-xs text-gray-500 mt-1">{t('Include the country code (e.g. +44, +1, +20)')}</p>
             </div>
             <div className="flex justify-end gap-3">
-              <button onClick={() => setShowNewChat(false)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-              <button onClick={startNewConversation} disabled={!newPhoneNumber.trim()} className="px-4 py-2 text-sm bg-[#25D366] text-white rounded-lg hover:bg-[#20bd5a] disabled:opacity-50">Start Chat</button>
+              <button onClick={() => setShowNewChat(false)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{t('Cancel')}</button>
+              <button onClick={startNewConversation} disabled={!newPhoneNumber.trim()} className="px-4 py-2 text-sm bg-[#25D366] text-white rounded-lg hover:bg-[#20bd5a] disabled:opacity-50">{t('Start Chat')}</button>
             </div>
           </div>
         </div>

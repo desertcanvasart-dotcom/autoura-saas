@@ -4,15 +4,16 @@
 // sent from it. The newest message is read with the list instead of stored:
 // idx_whatsapp_messages_conv_sent (migration 431) answers it per chat.
 
-import { labelFor } from './attachments'
+import { msg, type Words } from '@/lib/i18n/core'
+import { FILE_TYPES, labelFor } from './attachments'
 import { messageWords } from './transcript'
 
 /** A short label for lists and previews: "Voice message", "Photo", … */
 export function mediaLabel(mediaType: string | null | undefined): string {
   const t = mediaType || ''
-  if (t.startsWith('audio/ogg')) return 'Voice message'
-  if (t.startsWith('image/')) return 'Photo'
-  if (t.startsWith('video/')) return 'Video'
+  if (t.startsWith('audio/ogg')) return msg('Voice message')
+  if (t.startsWith('image/')) return msg('Photo')
+  if (t.startsWith('video/')) return msg('Video')
   // Word, Excel, CSV… by name (lib/whatsapp/attachments).
   return labelFor(t)
 }
@@ -39,6 +40,14 @@ export function previewLine(m: PreviewMessage): string {
   }
   const chars = [...line]
   return chars.length > MAX ? `${chars.slice(0, MAX).join('')}…` : line
+}
+
+const LABELS = new Set(['Attachment', ...Object.values(FILE_TYPES).map(f => f.label)])
+
+/** A list line in the reader's language: only a file's label is ours to translate. */
+export function previewIn(line: string, t: Words['t']): string {
+  const [, icon, label] = /^(🎤|📎) (.+)$/u.exec(line) ?? []
+  return label && LABELS.has(label) ? `${icon} ${t(label)}` : line
 }
 
 interface PreviewReader {

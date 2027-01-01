@@ -15,6 +15,7 @@ import { replyNumberFor } from '@/lib/whatsapp'
 import { sendingArgs } from '@/lib/whatsapp-rules'
 import { toConversationPhone } from '@/lib/whatsapp-phone'
 import { languageFromPreferred } from '@/lib/customer-language/languages'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // Follow up a conversation whose 24-hour window has closed
@@ -35,11 +36,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { id } = await params
 
   const { data: conv } = await supabase.from('whatsapp_conversations').select('id, client_id, phone_number').eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-  if (!conv) return NextResponse.json({ success: false, error: 'Conversation not found' }, { status: 404 })
+  if (!conv) return NextResponse.json({ success: false, error: msg('Conversation not found') }, { status: 404 })
   const clientId = conv.client_id
 
   const from = await replyNumberFor(tenant_id).catch(() => null)
-  if (!from) return NextResponse.json({ success: false, error: 'Could not check which WhatsApp number this company sends from' }, { status: 500 })
+  if (!from) return NextResponse.json({ success: false, error: msg('Could not check which WhatsApp number this company sends from') }, { status: 500 })
   // The same question the send asks (lib/whatsapp-rules), so the notice and the refusal agree.
   const [state, saved, client] = await Promise.all([
     supabase.rpc('whatsapp_send_state', { p_tenant_id: tenant_id, p_phone: toConversationPhone(conv.phone_number), ...sendingArgs(from) }),

@@ -17,6 +17,8 @@
 //
 // Pure: the browser and the server both import it.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export type AttachmentKind = 'image' | 'video' | 'audio' | 'document'
 
 interface FileType {
@@ -38,25 +40,25 @@ export const MAX_BYTES: Record<AttachmentKind, number> = {
 
 /** Every type we know, by MIME. */
 export const FILE_TYPES: Record<string, FileType> = {
-  'image/jpeg': { ext: 'jpg', kind: 'image', label: 'Photo', sendable: true },
-  'image/png': { ext: 'png', kind: 'image', label: 'Photo', sendable: true },
-  'image/webp': { ext: 'webp', kind: 'image', label: 'Sticker', sendable: false },
-  'video/mp4': { ext: 'mp4', kind: 'video', label: 'Video', sendable: true },
-  'video/3gpp': { ext: '3gp', kind: 'video', label: 'Video', sendable: true },
-  'audio/ogg': { ext: 'ogg', kind: 'audio', label: 'Voice message', sendable: false },
-  'audio/mpeg': { ext: 'mp3', kind: 'audio', label: 'Audio', sendable: true },
-  'audio/aac': { ext: 'aac', kind: 'audio', label: 'Audio', sendable: true },
-  'audio/amr': { ext: 'amr', kind: 'audio', label: 'Audio', sendable: false },
-  'audio/mp4': { ext: 'm4a', kind: 'audio', label: 'Audio', sendable: true },
-  'application/pdf': { ext: 'pdf', kind: 'document', label: 'PDF', sendable: true },
-  'application/msword': { ext: 'doc', kind: 'document', label: 'Word document', sendable: true },
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': { ext: 'docx', kind: 'document', label: 'Word document', sendable: true },
-  'application/vnd.ms-excel': { ext: 'xls', kind: 'document', label: 'Excel sheet', sendable: true },
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { ext: 'xlsx', kind: 'document', label: 'Excel sheet', sendable: true },
-  'application/vnd.ms-powerpoint': { ext: 'ppt', kind: 'document', label: 'PowerPoint', sendable: true },
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation': { ext: 'pptx', kind: 'document', label: 'PowerPoint', sendable: true },
-  'text/plain': { ext: 'txt', kind: 'document', label: 'Text file', sendable: true },
-  'text/csv': { ext: 'csv', kind: 'document', label: 'CSV file', sendable: true },
+  'image/jpeg': { ext: 'jpg', kind: 'image', label: msg('Photo'), sendable: true },
+  'image/png': { ext: 'png', kind: 'image', label: msg('Photo'), sendable: true },
+  'image/webp': { ext: 'webp', kind: 'image', label: msg('Sticker'), sendable: false },
+  'video/mp4': { ext: 'mp4', kind: 'video', label: msg('Video'), sendable: true },
+  'video/3gpp': { ext: '3gp', kind: 'video', label: msg('Video'), sendable: true },
+  'audio/ogg': { ext: 'ogg', kind: 'audio', label: msg('Voice message'), sendable: false },
+  'audio/mpeg': { ext: 'mp3', kind: 'audio', label: msg('Audio'), sendable: true },
+  'audio/aac': { ext: 'aac', kind: 'audio', label: msg('Audio'), sendable: true },
+  'audio/amr': { ext: 'amr', kind: 'audio', label: msg('Audio'), sendable: false },
+  'audio/mp4': { ext: 'm4a', kind: 'audio', label: msg('Audio'), sendable: true },
+  'application/pdf': { ext: 'pdf', kind: 'document', label: msg('PDF'), sendable: true },
+  'application/msword': { ext: 'doc', kind: 'document', label: msg('Word document'), sendable: true },
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': { ext: 'docx', kind: 'document', label: msg('Word document'), sendable: true },
+  'application/vnd.ms-excel': { ext: 'xls', kind: 'document', label: msg('Excel sheet'), sendable: true },
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { ext: 'xlsx', kind: 'document', label: msg('Excel sheet'), sendable: true },
+  'application/vnd.ms-powerpoint': { ext: 'ppt', kind: 'document', label: msg('PowerPoint'), sendable: true },
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': { ext: 'pptx', kind: 'document', label: msg('PowerPoint'), sendable: true },
+  'text/plain': { ext: 'txt', kind: 'document', label: msg('Text file'), sendable: true },
+  'text/csv': { ext: 'csv', kind: 'document', label: msg('CSV file'), sendable: true },
 }
 
 const BY_EXT: Record<string, string> = Object.fromEntries(
@@ -90,7 +92,7 @@ export function resolveMime(declared: string | null | undefined, fileName: strin
 
 export const kindOf = (mime: string | null | undefined): AttachmentKind | null => FILE_TYPES[bareMime(mime)]?.kind ?? null
 export const extFor = (mime: string | null | undefined): string => FILE_TYPES[bareMime(mime)]?.ext ?? 'bin'
-export const labelFor = (mime: string | null | undefined): string => FILE_TYPES[bareMime(mime)]?.label ?? 'Attachment'
+export const labelFor = (mime: string | null | undefined): string => FILE_TYPES[bareMime(mime)]?.label ?? msg('Attachment')
 
 /** The accept= list for the inbox's file picker. */
 export const SENDABLE_ACCEPT = Object.entries(FILE_TYPES)
@@ -101,16 +103,19 @@ export const SENDABLE_ACCEPT = Object.entries(FILE_TYPES)
 export type SendCheck = { ok: true; mime: string; kind: AttachmentKind } | { ok: false; error: string }
 
 /** May this file be sent on WhatsApp? Type and size, said plainly. */
-export function checkSendable(file: { name: string; type: string; size: number }): SendCheck {
+export function checkSendable(file: { name: string; type: string; size: number }, t: Words['t'] = ENGLISH.t): SendCheck {
   const mime = resolveMime(file.type, file.name)
   const type = mime ? FILE_TYPES[mime] : undefined
   if (!mime || !type || !type.sendable) {
-    return { ok: false, error: `WhatsApp can't send "${file.name}". Send a photo (JPG, PNG), a video (MP4) or a document (PDF, Word, Excel, PowerPoint, text, CSV).` }
+    return { ok: false, error: t('WhatsApp can\'t send "{file}". Send a photo (JPG, PNG), a video (MP4) or a document (PDF, Word, Excel, PowerPoint, text, CSV).', { file: file.name }) }
   }
-  if (file.size === 0) return { ok: false, error: `"${file.name}" is empty.` }
+  if (file.size === 0) return { ok: false, error: t('"{file}" is empty.', { file: file.name }) }
   const max = MAX_BYTES[type.kind]
   if (file.size > max) {
-    return { ok: false, error: `"${file.name}" is ${(file.size / MB).toFixed(1)} MB; WhatsApp takes ${type.kind === 'image' ? 'photos' : 'files'} up to ${max / MB} MB.` }
+    const size = { file: file.name, size: (file.size / MB).toFixed(1), max: max / MB }
+    return { ok: false, error: type.kind === 'image'
+      ? t('"{file}" is {size} MB; WhatsApp takes photos up to {max} MB.', size)
+      : t('"{file}" is {size} MB; WhatsApp takes files up to {max} MB.', size) }
   }
   return { ok: true, mime, kind: type.kind }
 }

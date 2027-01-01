@@ -7,6 +7,7 @@
 // 264); this covers the rest: a person invited back, whose old record is
 // switched off, and a record typed in by hand with another email or none.
 
+import { msg } from '@/lib/i18n/core'
 import { teamMemberForUser } from '@/lib/inbox/who-replied'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the service-role client, or a test's stand-in
@@ -53,7 +54,7 @@ export async function linkLogin(
       .eq('id', o.memberId).eq('tenant_id', o.tenantId).eq('is_active', true).is('user_id', null).select('id, name')
     if (!error && linked?.length) return { person: { id: linked[0].id, name: linked[0].name } }
     if (old) await db.from('team_members').update({ user_id: o.userId }).eq('id', old.id).eq('tenant_id', o.tenantId)
-    return { error: error?.message ?? 'That person already has a login, or is no longer on the team. Choose again.' }
+    return { error: error?.message ?? msg('That person already has a login, or is no longer on the team. Choose again.') }
   }
 
   if (old) {
@@ -63,11 +64,11 @@ export async function linkLogin(
   const { data: profile } = await db.from('user_profiles').select('full_name, email').eq('id', o.userId).maybeSingle()
   const email = String(profile?.email ?? '').trim() || null
   const name = String(profile?.full_name ?? '').trim() || email?.split('@')[0]
-  if (!name) return { error: 'Your profile has no name yet. Add it in Settings first.' }
+  if (!name) return { error: msg('Your profile has no name yet. Add it in Settings first.') }
   const { data: added, error } = await db.from('team_members')
     .insert({ tenant_id: o.tenantId, user_id: o.userId, name, email, role: JOB_TITLE[o.role ?? ''] ?? 'staff', is_active: true })
     .select('id, name').single()
-  if (error?.code === '23505') return { error: 'A team member who is switched off has your email. Switch them on in Settings, Staff Directory.' }
+  if (error?.code === '23505') return { error: msg('A team member who is switched off has your email. Switch them on in Settings, Staff Directory.') }
   if (error) return { error: error.message }
   return { person: { id: added.id, name: added.name } }
 }

@@ -4,6 +4,7 @@ import { roleAllows, roleDenied } from '@/lib/api-role-gate'
 import { isUuid } from '@/lib/agents/queries'
 import { teamMemberForUser } from '@/lib/inbox/who-replied'
 import { linkLogin, peopleWithoutLogin } from '@/lib/team/login-link'
+import { msg } from '@/lib/i18n/core'
 
 // ============================================
 // /api/team-members/me: who on the team list the signed-in person is
@@ -26,7 +27,7 @@ export async function GET() {
     return NextResponse.json({ success: true, data: { person, canLink, people } })
   } catch (err) {
     console.error('Own team record not read:', err)
-    return NextResponse.json({ success: false, error: 'Could not read the team list' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not read the team list') }, { status: 500 })
   }
 }
 
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null) as { member?: unknown } | null
   const member = body?.member ?? null
   if (!body || !('member' in body) || (member !== null && !isUuid(member))) {
-    return NextResponse.json({ success: false, error: 'Choose who you are.' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Choose who you are.') }, { status: 400 })
   }
   const done = await linkLogin(adminDb() as never, { tenantId: auth.tenant_id, userId: auth.user.id, role: auth.role, memberId: member as string | null })
   if ('error' in done) return NextResponse.json({ success: false, error: done.error }, { status: 409 })
