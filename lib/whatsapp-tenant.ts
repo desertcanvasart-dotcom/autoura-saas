@@ -17,6 +17,7 @@
 // 549): it is being retired, so no new company is switched on for it.
 
 import { toConversationPhone } from './whatsapp-phone'
+import { msg } from '@/lib/i18n/core'
 
 const E164 = /^\+[1-9]\d{7,14}$/
 
@@ -98,10 +99,10 @@ export type WhatsAppSender =
 /** What to tell the person whose send had no number to go from. */
 export function noSenderMessage(reason: NoSenderReason): string {
   if (reason === 'no_number') {
-    return 'This company has no WhatsApp number yet. Ask the Autoura team to connect its own number.'
+    return msg('This company has no WhatsApp number yet. Ask the Autoura team to connect its own number.')
   }
   if (reason === 'lookup_failed') {
-    return 'Could not check which WhatsApp number this company sends from. Nothing was sent; please try again.'
+    return msg('Could not check which WhatsApp number this company sends from. Nothing was sent; please try again.')
   }
   return 'TWILIO_WHATSAPP_FROM not configured'
 }

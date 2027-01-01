@@ -167,7 +167,7 @@ describe('the API and the pages', () => {
   it('the inbox has Block/Unblock on a conversation and Settings lists the blocks', () => {
     const inbox = src('app/inbox/_views/WhatsAppView.tsx')
     expect(inbox).toContain('block={canBlock ?')
-    expect(src('components/whatsapp/ChatMenu.tsx')).toContain("block.on ? 'Unblock number' : 'Block number'")
+    expect(src('components/whatsapp/ChatMenu.tsx')).toContain("block.on ? t('Unblock number') : t('Block number')")
     expect(inbox).toContain("const canBlock = canAccess(['admin', 'manager'])")
     expect(src('app/settings/whatsapp/page.tsx')).toContain('<BlockedNumbersCard />')
   })

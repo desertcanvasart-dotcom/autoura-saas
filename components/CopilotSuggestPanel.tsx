@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import UnknownPrices from '@/components/copilot/UnknownPrices'
 import { Sparkles, Loader2, RefreshCw, X, Check } from 'lucide-react'
+import { CONFIDENCE } from '@/lib/copilot-words'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Draft {
   id: string
@@ -18,6 +20,7 @@ interface Props {
 }
 
 export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, disabled }: Props) {
+  const { t, tn } = useI18n()
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -61,7 +64,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to generate drafts')
+        setError(t(data.error || 'Failed to generate drafts'))
         setDrafts([])
       } else {
         setDrafts(data.drafts || [])
@@ -71,7 +74,7 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
         setFromPregenerate(false)
       }
     } catch (e: any) {
-      setError(e?.message || 'Network error')
+      setError(t(e?.message || 'Network error'))
     } finally {
       setLoading(false)
     }
@@ -125,10 +128,10 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
   return (
     <div className="contents">
       <button type="button" onClick={() => generate(drafts.length > 0)} disabled={loading || disabled}
-        title={drafts.length > 0 ? 'Two other drafts, with different angles' : 'Two drafted answers to their last message'}
+        title={drafts.length > 0 ? t('Two other drafts, with different angles') : t('Two drafted answers to their last message')}
         className="order-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50">
         {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : drafts.length > 0 ? <RefreshCw className="h-3.5 w-3.5" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
-        {loading ? 'Thinking…' : drafts.length > 0 ? 'Other drafts' : 'Suggest reply'}
+        {loading ? t('Thinking…') : drafts.length > 0 ? t('Other drafts') : t('Suggest reply')}
       </button>
 
       {error && (
@@ -138,10 +141,10 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
       {drafts.length > 0 && (
         <div className="order-1 max-h-[40vh] basis-full space-y-2 overflow-y-auto">
           <div className="flex items-center gap-2 px-1 text-xs text-gray-600">
-            <span className="font-medium text-gray-800">{fromPregenerate ? 'A reply is ready' : 'Suggested replies'}</span>
-            {tone && <span>{tone}</span>}
-            {retrievedCount > 0 && <span>{retrievedCount} match{retrievedCount === 1 ? '' : 'es'} from your past answers</span>}
-            <button type="button" onClick={dismissAll} className="ml-auto rounded p-1 text-gray-500 hover:text-gray-800" aria-label="Dismiss the suggestions" title="Dismiss all"><X className="h-4 w-4" aria-hidden /></button>
+            <span className="font-medium text-gray-800">{fromPregenerate ? t('A reply is ready') : t('Suggested replies')}</span>
+            {tone && <span>{t(tone)}</span>}
+            {retrievedCount > 0 && <span>{tn(retrievedCount, { one: '{count} match from your past answers', other: '{count} matches from your past answers' })}</span>}
+            <button type="button" onClick={dismissAll} className="ml-auto rounded p-1 text-gray-500 hover:text-gray-800" aria-label={t('Dismiss the suggestions')} title={t('Dismiss all')}><X className="h-4 w-4" aria-hidden /></button>
           </div>
           {drafts.map((d, idx) => (
             <div
@@ -151,11 +154,11 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                    Option {idx + 1}
+                    {t('Option {number}', { number: idx + 1 })}
                   </span>
                   {d.ai_confidence && (
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>
-                      {d.ai_confidence}
+                      {t(CONFIDENCE[d.ai_confidence] ?? d.ai_confidence)}
                     </span>
                   )}
                 </div>
@@ -164,16 +167,16 @@ export default function CopilotSuggestPanel({ whatsappConversationId, onAccept, 
                     type="button"
                     onClick={() => accept(d)}
                     className="flex items-center gap-1 text-xs bg-[#25D366] text-white px-2.5 py-1 rounded-full hover:bg-[#20bd5a]"
-                    title="Insert into compose"
+                    title={t('Insert into compose')}
                   >
                     <Check className="w-3 h-3" />
-                    Use
+                    {t('Use')}
                   </button>
                   <button
                     type="button"
                     onClick={() => dismiss(d.id)}
                     className="p-1 text-gray-400 hover:text-red-500 rounded"
-                    title="Dismiss"
+                    title={t('Dismiss')}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

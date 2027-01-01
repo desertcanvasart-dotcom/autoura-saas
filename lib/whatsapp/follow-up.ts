@@ -17,6 +17,7 @@ import {
   type FollowUpLanguage, type StoredTemplate, type TemplateValues,
 } from '@/lib/whatsapp-templates'
 import { fpTime, type BuiltTarget } from '@/lib/agents/intents'
+import { msg } from '@/lib/i18n/core'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from: (table: string) => any }
@@ -109,7 +110,7 @@ type Sent = { ok: true; message: Record<string, unknown> } | { ok: false; status
 /** Send it as this person, and keep it in the conversation. */
 export async function sendFollowUp(db: Db, p: { tenantId: string; userId: string; conversationId: string; language: FollowUpLanguage }): Promise<Sent> {
   const { data: conv } = await db.from('whatsapp_conversations').select('id, phone_number, client_name').eq('id', p.conversationId).eq('tenant_id', p.tenantId).maybeSingle()
-  if (!conv) return { ok: false, status: 404, error: 'Conversation not found' }
+  if (!conv) return { ok: false, status: 404, error: msg('Conversation not found') }
   const [{ data: tenant }, stored, provider] = await Promise.all([
     db.from('tenants').select('company_name').eq('id', p.tenantId).maybeSingle(),
     db.from('whatsapp_templates').select(TEMPLATE_COLUMNS).eq('tenant_id', p.tenantId),
@@ -117,7 +118,7 @@ export async function sendFollowUp(db: Db, p: { tenantId: string; userId: string
   ])
   if (stored.error) return { ok: false, status: 500, error: stored.error.message }
   const template = sendable(stored.data, provider).get(p.language)
-  if (!template) return { ok: false, status: 400, error: 'No approved follow-up template for this language. Add one in Settings → WhatsApp.' }
+  if (!template) return { ok: false, status: 400, error: msg('No approved follow-up template for this language. Add one in Settings → WhatsApp.') }
   const ready = textFor(template, { first_name: firstNameOf(conv.client_name), company: tenant?.company_name })
   if (!ready) return { ok: false, status: 400, error: "This template needs the client's name. Add it to the conversation first." }
   const { variables, text } = ready
@@ -131,7 +132,7 @@ export async function sendFollowUp(db: Db, p: { tenantId: string; userId: string
     tenantId: p.tenantId,
     statusCallback: `${process.env.NEXT_PUBLIC_APP_URL || 'https://autoura.net'}/api/whatsapp/status-callback`,
   })
-  if (!sent.success || !sent.messageId) return { ok: false, status: sent.code ? 409 : 502, error: sent.error || 'WhatsApp did not accept the template' }
+  if (!sent.success || !sent.messageId) return { ok: false, status: sent.code ? 409 : 502, error: sent.error || msg('WhatsApp did not accept the template') }
 
   const now = new Date().toISOString()
   const { data: saved, error } = await db.from('whatsapp_messages').insert({
