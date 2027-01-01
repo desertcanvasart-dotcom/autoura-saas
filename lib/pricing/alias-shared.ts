@@ -8,6 +8,9 @@
 // bundle ("the chunking context does not support external modules"). Type
 // checks and unit tests do not notice; only `next build` does.
 
+// (A type is not loaded.)
+import type { Phrase } from '@/lib/i18n/core'
+
 export const COMBO_SEPARATOR = ' + '
 export const MAX_ALIAS_LENGTH = 120
 
@@ -15,7 +18,8 @@ export interface FeeName { attraction_name: string; city?: string | null }
 
 export type AliasHealth =
   | { ok: true; fees: string[] }
-  | { ok: false; problem: string }
+  /** `said` is the same sentence as a phrase, for the reader's language. */
+  | { ok: false; problem: string; said?: Phrase }
 
 export interface UnresolvedWording {
   wording: string

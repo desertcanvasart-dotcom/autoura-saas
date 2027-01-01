@@ -10,6 +10,7 @@
 // tenant is never taken from the request. Migration 469,
 // docs/transport-zones/PLAN.md step 1.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { ZONE_COLS, ZONE_WRITE_DENIED, ZONE_WRITE_ROLES, uniqueZoneKey, validateZone, zonesOfCity } from '@/lib/rates/city-zones'
@@ -21,14 +22,14 @@ export async function GET() {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { data, error } = await supabase.from('city_zones').select(ZONE_COLS).eq('tenant_id', tenant_id).order('city').order('rank')
     if (error) throw error
     return NextResponse.json({ success: true, data: { zones: data ?? [], canWrite: ZONE_WRITE_ROLES.includes(role || '') } })
   } catch (error) {
     console.error('GET zones error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load your zones' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load your zones') }, { status: 500 })
   }
 }
 
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!ZONE_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: ZONE_WRITE_DENIED }, { status: 403 })
 
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
@@ -70,12 +71,12 @@ export async function POST(request: NextRequest) {
       .select(ZONE_COLS)
       .single()
     if (error) {
-      if (error.code === '23505') return NextResponse.json({ success: false, error: 'Someone added the same zone at the same moment. Reload the page.' }, { status: 409 })
+      if (error.code === '23505') return NextResponse.json({ success: false, error: msg('Someone added the same zone at the same moment. Reload the page.') }, { status: 409 })
       throw error
     }
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('POST zones error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to save the zone' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to save the zone') }, { status: 500 })
   }
 }

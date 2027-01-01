@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -35,7 +36,7 @@ export async function GET() {
       .eq('tenant_id', tenant_id).eq('base_currency', BASE).eq('is_active', true),
   ])
   const error = tenant.error ?? shared.error ?? own.error
-  if (error || !tenant.data) return NextResponse.json({ success: false, error: error?.message ?? 'Company not found' }, { status: 500 })
+  if (error || !tenant.data) return NextResponse.json({ success: false, error: error?.message ?? msg('Company not found') }, { status: 500 })
   const company = tenant.data
 
   const setters = [...new Set((own.data ?? []).map(r => r.set_by).filter((v): v is string => !!v))]
@@ -95,14 +96,14 @@ export async function PATCH(request: NextRequest) {
   const userId = user?.id ?? null
 
   const body = (await request.json().catch(() => null)) as PatchBody | null
-  if (!body) return NextResponse.json({ success: false, error: 'Nothing to save' }, { status: 400 })
+  if (!body) return NextResponse.json({ success: false, error: msg('Nothing to save') }, { status: 400 })
   const bad = (msg: string) => NextResponse.json({ success: false, error: msg }, { status: 400 })
 
   // ---- validate everything before writing anything
   const tenantPatch: { default_quote_currency?: string | null; conversion_buffer_percent?: number; currencies_in_use?: string[] } = {}
   if ('default_quote_currency' in body) {
     const c = body.default_quote_currency
-    if (c !== null && !supported(c)) return bad('Unsupported quote currency')
+    if (c !== null && !supported(c)) return bad(msg('Unsupported quote currency'))
     tenantPatch.default_quote_currency = c as string | null
   }
   if ('conversion_buffer_percent' in body) {
@@ -113,13 +114,13 @@ export async function PATCH(request: NextRequest) {
   let inUse: string[] | undefined
   if ('currencies_in_use' in body) {
     const list = body.currencies_in_use
-    if (!Array.isArray(list) || !list.every(supported)) return bad('Unsupported currency in the list')
+    if (!Array.isArray(list) || !list.every(supported)) return bad(msg('Unsupported currency in the list'))
     inUse = [...new Set([BASE, ...(list as string[])])]
     tenantPatch.currencies_in_use = inUse
   }
   const overrides: Array<[string, number | null]> = []
   if (body.overrides !== undefined) {
-    if (typeof body.overrides !== 'object' || body.overrides === null) return bad('Invalid rates')
+    if (typeof body.overrides !== 'object' || body.overrides === null) return bad(msg('Invalid rates'))
     for (const [code, v] of Object.entries(body.overrides as Record<string, unknown>)) {
       if (!supported(code) || code === BASE) return bad(`Unsupported currency ${code}`)
       if (v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)) return bad(`The rate for ${code} must be a number above 0`)
@@ -132,7 +133,7 @@ export async function PATCH(request: NextRequest) {
     .from('tenants').select('currencies_in_use, default_currency').eq('id', tenant_id).single()
   if (readError) return NextResponse.json({ success: false, error: readError.message }, { status: 500 })
   if (tenantPatch.default_quote_currency && inUse && !inUse.includes(tenantPatch.default_quote_currency)) {
-    return bad('The default quote currency must be one in use')
+    return bad(msg('The default quote currency must be one in use'))
   }
   if (Object.keys(tenantPatch).length > 0) {
     const { error } = await supabase.from('tenants').update(tenantPatch).eq('id', tenant_id)

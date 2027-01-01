@@ -1,3 +1,5 @@
+import { msg } from '@/lib/i18n/core'
+
 /**
  * Sends a filled message template. When the client asked not to be written to,
  * the route asks whether this is about a trip they booked: only the sender
@@ -15,5 +17,5 @@ export async function postTemplate(body: Record<string, unknown>, ask: (question
     if (!(await ask(r.data.error))) return { ok: false, cancelled: true }
     r = await post({ about_their_trip: true })
   }
-  return r.ok ? { ok: true } : { ok: false, error: r.data?.error || 'Failed to send message' }
+  return r.ok ? { ok: true } : { ok: false, error: r.data?.error || msg('Failed to send message') }
 }

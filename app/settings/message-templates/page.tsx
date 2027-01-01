@@ -37,6 +37,9 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { postTemplate } from '@/lib/templates/post-template'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { msg } from '@/lib/i18n/core'
 
 /** No job sends scheduled_sends yet; the Schedule option stays hidden until one does. */
 const SCHEDULED_SENDS_PROCESSED = false
@@ -66,16 +69,16 @@ interface Template {
 }
 
 const LANGUAGES = [
-  { code: 'en', name: 'English' },
-  { code: 'ar', name: 'Arabic' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'fr', name: 'French' },
-  { code: 'de', name: 'German' },
-  { code: 'it', name: 'Italian' },
-  { code: 'pt', name: 'Portuguese' },
-  { code: 'ru', name: 'Russian' },
-  { code: 'zh', name: 'Chinese' },
-  { code: 'ja', name: 'Japanese' },
+  { code: 'en', name: msg('English') },
+  { code: 'ar', name: msg('Arabic') },
+  { code: 'es', name: msg('Spanish') },
+  { code: 'fr', name: msg('French') },
+  { code: 'de', name: msg('German') },
+  { code: 'it', name: msg('Italian') },
+  { code: 'pt', name: msg('Portuguese') },
+  { code: 'ru', name: msg('Russian') },
+  { code: 'zh', name: msg('Chinese') },
+  { code: 'ja', name: msg('Japanese') },
 ]
 
 interface Placeholder {
@@ -102,52 +105,63 @@ interface Recipient {
 
 // All available categories
 const ALL_CATEGORIES = [
-  { id: 'all', label: 'All Templates', icon: FileText },
-  { id: 'customer', label: 'Customer', icon: Users },
-  { id: 'supplier', label: 'Supplier', icon: Package },
-  { id: 'partner', label: 'B2B Partner', icon: Handshake },
-  { id: 'internal', label: 'Internal', icon: Briefcase },
+  { id: 'all', label: msg('All Templates'), icon: FileText },
+  { id: 'customer', label: msg('Customer'), icon: Users },
+  { id: 'supplier', label: msg('Supplier'), icon: Package },
+  { id: 'partner', label: msg('B2B Partner'), icon: Handshake },
+  { id: 'internal', label: msg('Internal'), icon: Briefcase },
 ]
 
 const CHANNELS = [
-  { id: 'all', label: 'All Channels' },
-  { id: 'email', label: 'Email', icon: Mail },
+  { id: 'all', label: msg('All Channels') },
+  { id: 'email', label: msg('Email'), icon: Mail },
   { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
-  { id: 'sms', label: 'SMS', icon: MessageSquare },
-  { id: 'both', label: 'Both', icon: Sparkles },
+  { id: 'sms', label: msg('SMS'), icon: MessageSquare },
+  { id: 'both', label: msg('Both'), icon: Sparkles },
 ]
 
 const SUBCATEGORY_LABELS: Record<string, string> = {
   // Customer subcategories
-  lead_response: 'Lead Response',
-  quotation: 'Quotation',
-  booking_confirmation: 'Booking Confirmation',
-  deposit_request: 'Deposit Request',
-  day_before: 'Day Before',
-  check_in: 'Check-in',
-  post_trip: 'Post Trip',
+  lead_response: msg('Lead Response'),
+  quotation: msg('Quotation'),
+  booking_confirmation: msg('Booking Confirmation'),
+  deposit_request: msg('Deposit Request'),
+  day_before: msg('Day Before'),
+  check_in: msg('Check-in'),
+  post_trip: msg('Post Trip'),
   // Supplier subcategories (Hotels, Cruises, Guides, Transport)
-  hotel_voucher: 'Hotel Voucher',
-  cruise_voucher: 'Cruise Voucher',
-  guide_voucher: 'Guide Voucher',
-  transport_voucher: 'Transport Voucher',
-  rate_request: 'Rate Request',
-  cruise_rate_request: 'Cruise Rate Request',
-  transport_rate_request: 'Transport Rate Request',
-  guide_rate_request: 'Guide Rate Request',
-  booking_request: 'Booking Request',
-  cruise_hold: 'Cruise Hold',
-  transport_booking: 'Transport Booking',
-  guide_booking: 'Guide Booking',
+  hotel_voucher: msg('Hotel Voucher'),
+  cruise_voucher: msg('Cruise Voucher'),
+  guide_voucher: msg('Guide Voucher'),
+  transport_voucher: msg('Transport Voucher'),
+  rate_request: msg('Rate Request'),
+  cruise_rate_request: msg('Cruise Rate Request'),
+  transport_rate_request: msg('Transport Rate Request'),
+  guide_rate_request: msg('Guide Rate Request'),
+  booking_request: msg('Booking Request'),
+  cruise_hold: msg('Cruise Hold'),
+  transport_booking: msg('Transport Booking'),
+  guide_booking: msg('Guide Booking'),
   // B2B Partner subcategories
-  rate_sheet: 'Rate Sheet',
-  partner_quote: 'Partner Quote',
-  commission_statement: 'Commission Statement',
-  partnership: 'Partnership',
+  rate_sheet: msg('Rate Sheet'),
+  partner_quote: msg('Partner Quote'),
+  commission_statement: msg('Commission Statement'),
+  partnership: msg('Partnership'),
   // Internal subcategories
-  handover: 'Handover',
-  incident: 'Incident',
-  debrief: 'Debrief',
+  handover: msg('Handover'),
+  incident: msg('Incident'),
+  debrief: msg('Debrief'),
+}
+
+// Nobody of that kind to send to.
+const NONE_FOUND: Record<string, string> = {
+  partner: msg('No B2B partners found. Add some first.'),
+  team: msg('No team members found. Add some first.'),
+  client: msg('No clients found. Add some first.'),
+  hotel: msg('No hotels found. Add some first.'),
+  cruise: msg('No cruises found. Add some first.'),
+  transport: msg('No transports found. Add some first.'),
+  guide: msg('No guides found. Add some first.'),
 }
 
 // Map supplier subcategories to supplier types
@@ -171,6 +185,7 @@ const SUBCATEGORY_TO_SUPPLIER_TYPE: Record<string, string> = {
 // ============================================
 
 export default function TemplatesPage() {
+  const { t, tn } = useI18n()
   const dialog = useConfirmDialog()
   const [templates, setTemplates] = useState<Template[]>([])
   const [placeholders, setPlaceholders] = useState<Placeholder[]>([])
@@ -231,14 +246,16 @@ export default function TemplatesPage() {
       const res = await fetch('/api/templates/starter', { method: 'POST' })
       const data = await res.json().catch(() => ({ success: false }))
       if (!res.ok || !data.success) {
-        showToast('error', data.error || 'Could not add the starter templates')
+        showToast('error', t(data.error || 'Could not add the starter templates'))
         return
       }
       showToast(
         data.created > 0 ? 'success' : 'info',
         data.created > 0
-          ? `Added ${data.created} starter template${data.created === 1 ? '' : 's'}${data.skipped ? ` (${data.skipped} you already had were kept as they are)` : ''}.`
-          : 'You already have all the starter templates.'
+          ? data.skipped
+            ? tn(data.created, { one: 'Added {count} starter template ({kept} you already had were kept as they are).', other: 'Added {count} starter templates ({kept} you already had were kept as they are).' }, { kept: data.skipped })
+            : tn(data.created, { one: 'Added {count} starter template.', other: 'Added {count} starter templates.' })
+          : t('You already have all the starter templates.')
       )
       await fetchTemplates()
     } finally {
@@ -386,7 +403,7 @@ export default function TemplatesPage() {
   }
 
   const handleDelete = async (template: Template) => {
-    if (!(await dialog.confirm({ message: `Delete template "${template.name}"?`, variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Delete template "{name}"?', { name: template.name }), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/templates/${template.id}`, {
@@ -394,7 +411,7 @@ export default function TemplatesPage() {
       })
 
       if (response.ok) {
-        setTemplates(templates.filter(t => t.id !== template.id))
+        setTemplates(templates.filter(x => x.id !== template.id))
       }
     } catch (error) {
       console.error('Error deleting template:', error)
@@ -514,7 +531,7 @@ export default function TemplatesPage() {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <p className="text-sm text-gray-500">
-          {filteredTemplates.length} of {templates.length} templates
+          {t('{count} of {total} templates', { count: filteredTemplates.length, total: templates.length })}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -527,17 +544,17 @@ export default function TemplatesPage() {
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            Analytics
+            {t('Analytics')}
           </button>
           <button
             type="button"
             onClick={loadStarterTemplates}
             disabled={loadingStarter}
-            title="Add ready-made customer templates (enquiry reply to thank you), supplier templates (hotels, Nile cruises, transport, guides), B2B partner templates (introduction, rate sheet, quotations, payments) and team templates (handover, incident, debrief). Templates you already have are kept."
+            title={t('Add ready-made customer templates (enquiry reply to thank you), supplier templates (hotels, Nile cruises, transport, guides), B2B partner templates (introduction, rate sheet, quotations, payments) and team templates (handover, incident, debrief). Templates you already have are kept.')}
             className="flex items-center gap-2 px-3 py-2 rounded-lg border bg-white border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
             {loadingStarter ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            Load starter templates
+            {t('Load starter templates')}
           </button>
           <button
             type="button"
@@ -559,7 +576,7 @@ export default function TemplatesPage() {
             className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors"
           >
             <Plus className="w-4 h-4" />
-            New Template
+            {t('New Template')}
           </button>
         </div>
       </div>
@@ -570,9 +587,9 @@ export default function TemplatesPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-primary-600" />
-              Template Analytics
+              {t('Template Analytics')}
             </h2>
-            <span className="text-xs text-gray-500">Last 30 days</span>
+            <span className="text-xs text-gray-500">{t('Last 30 days')}</span>
           </div>
 
           {/* Stats Cards */}
@@ -580,28 +597,28 @@ export default function TemplatesPage() {
             <div className="bg-gray-50 rounded-lg p-3">
               <div className="flex items-center gap-2 text-gray-500 text-xs mb-1">
                 <FileText className="w-4 h-4" />
-                Total Templates
+                {t('Total Templates')}
               </div>
               <div className="text-2xl font-bold text-gray-900">{analytics.overview.totalTemplates}</div>
             </div>
             <div className="bg-blue-50 rounded-lg p-3">
               <div className="flex items-center gap-2 text-blue-600 text-xs mb-1">
                 <Send className="w-4 h-4" />
-                Messages Sent
+                {t('Messages Sent')}
               </div>
               <div className="text-2xl font-bold text-blue-700">{analytics.overview.totalSentLast30Days}</div>
             </div>
             <div className="bg-green-50 rounded-lg p-3">
               <div className="flex items-center gap-2 text-green-600 text-xs mb-1">
                 <CheckCircle2 className="w-4 h-4" />
-                Success Rate
+                {t('Success Rate')}
               </div>
               <div className="text-2xl font-bold text-green-700">{analytics.overview.successRate}%</div>
             </div>
             <div className="bg-amber-50 rounded-lg p-3">
               <div className="flex items-center gap-2 text-amber-600 text-xs mb-1">
                 <Clock className="w-4 h-4" />
-                Scheduled
+                {t('Scheduled', undefined, 'messages')}
               </div>
               <div className="text-2xl font-bold text-amber-700">{analytics.overview.pendingScheduled}</div>
             </div>
@@ -612,33 +629,33 @@ export default function TemplatesPage() {
             <div>
               <h3 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" />
-                Most Used Templates
+                {t('Most Used Templates')}
               </h3>
               <div className="space-y-2">
                 {analytics.topTemplates.length > 0 ? (
-                  analytics.topTemplates.map((t, i) => (
-                    <div key={t.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  analytics.topTemplates.map((top, i) => (
+                    <div key={top.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-gray-400">#{i + 1}</span>
-                        <span className="text-sm font-medium text-gray-900">{t.name}</span>
+                        <span className="text-sm font-medium text-gray-900">{top.name}</span>
                       </div>
-                      <span className="text-xs text-gray-500">{t.usage_count} uses</span>
+                      <span className="text-xs text-gray-500">{t('{count} uses', { count: top.usage_count })}</span>
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-gray-400 italic">No usage data yet</p>
+                  <p className="text-sm text-gray-400 italic">{t('No usage data yet')}</p>
                 )}
               </div>
             </div>
 
             {/* Channel Distribution */}
             <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-3">Templates by Channel</h3>
+              <h3 className="text-sm font-medium text-gray-700 mb-3">{t('Templates by Channel')}</h3>
               <div className="space-y-2">
                 <div className="flex items-center justify-between p-2 bg-blue-50 rounded-lg">
                   <div className="flex items-center gap-2">
                     <Mail className="w-4 h-4 text-blue-600" />
-                    <span className="text-sm text-gray-700">Email</span>
+                    <span className="text-sm text-gray-700">{t('Email')}</span>
                   </div>
                   <span className="text-sm font-medium text-blue-700">{analytics.channelDistribution.email}</span>
                 </div>
@@ -652,14 +669,14 @@ export default function TemplatesPage() {
                 <div className="flex items-center justify-between p-2 bg-amber-50 rounded-lg">
                   <div className="flex items-center gap-2">
                     <MessageSquare className="w-4 h-4 text-amber-600" />
-                    <span className="text-sm text-gray-700">SMS</span>
+                    <span className="text-sm text-gray-700">{t('SMS')}</span>
                   </div>
                   <span className="text-sm font-medium text-amber-700">{analytics.channelDistribution.sms}</span>
                 </div>
                 <div className="flex items-center justify-between p-2 bg-primary-50 rounded-lg">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-primary-600" />
-                    <span className="text-sm text-gray-700">All Channels</span>
+                    <span className="text-sm text-gray-700">{t('All Channels')}</span>
                   </div>
                   <span className="text-sm font-medium text-primary-700">{analytics.channelDistribution.both}</span>
                 </div>
@@ -678,13 +695,13 @@ export default function TemplatesPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search templates..."
+              placeholder={t('Search templates...')}
               className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
 
           {/* Category Filter */}
-          <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+          <div className="flex flex-wrap items-center gap-1 bg-gray-100 rounded-lg p-1">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
@@ -696,13 +713,13 @@ export default function TemplatesPage() {
                 }`}
               >
                 <cat.icon className="w-4 h-4" />
-                {cat.label}
+                {t(cat.label)}
               </button>
             ))}
           </div>
 
           {/* Channel Filter */}
-          <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+          <div className="flex flex-wrap items-center gap-1 bg-gray-100 rounded-lg p-1">
             {CHANNELS.map((ch) => (
               <button
                 key={ch.id}
@@ -714,7 +731,7 @@ export default function TemplatesPage() {
                 }`}
               >
                 {ch.icon && <ch.icon className="w-4 h-4" />}
-                {ch.label}
+                {t(ch.label)}
               </button>
             ))}
           </div>
@@ -727,13 +744,9 @@ export default function TemplatesPage() {
           <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
           {templates.length === 0 ? (
             <>
-              <p className="text-gray-700 font-medium">No templates yet</p>
+              <p className="text-gray-700 font-medium">{t('No templates yet')}</p>
               <p className="text-sm text-gray-500 mt-1 max-w-md mx-auto">
-                Start with ready-made templates: customer messages for every step of a booking — enquiry reply,
-                quotation, deposit, confirmation, the day before, welcome and thank you — supplier messages
-                for hotels, Nile cruises, transport and guides, B2B partner messages for the agencies that sell
-                your trips, and team notes for handovers, incidents and debriefs. Email and WhatsApp versions; edit
-                or delete any of them.
+                {t('Start with ready-made templates: customer messages for every step of a booking — enquiry reply, quotation, deposit, confirmation, the day before, welcome and thank you — supplier messages for hotels, Nile cruises, transport and guides, B2B partner messages for the agencies that sell your trips, and team notes for handovers, incidents and debriefs. Email and WhatsApp versions; edit or delete any of them.')}
               </p>
               <button
                 type="button"
@@ -742,13 +755,13 @@ export default function TemplatesPage() {
                 className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors disabled:opacity-50"
               >
                 {loadingStarter ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                Load starter templates
+                {t('Load starter templates')}
               </button>
             </>
           ) : (
             <>
-              <p className="text-gray-500">No templates found</p>
-              <p className="text-sm text-gray-400 mt-1">Try adjusting your filters or create a new template</p>
+              <p className="text-gray-500">{t('No templates found')}</p>
+              <p className="text-sm text-gray-400 mt-1">{t('Try adjusting your filters or create a new template')}</p>
             </>
           )}
         </div>
@@ -766,7 +779,7 @@ export default function TemplatesPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   {template.language && (
-                    <span className="text-xs font-medium text-gray-500 uppercase" title={LANGUAGES.find(l => l.code === template.language)?.name || template.language}>
+                    <span className="text-xs font-medium text-gray-500 uppercase" title={t(LANGUAGES.find(l => l.code === template.language)?.name ?? template.language ?? 'English')}>
                       {template.language}
                     </span>
                   )}
@@ -784,13 +797,13 @@ export default function TemplatesPage() {
               {/* Tags */}
               <div className="flex items-center gap-1.5 mb-2">
                 <span className={`px-1.5 py-0.5 rounded text-xs ${getCategoryColor(template.category)}`}>
-                  {template.category}
+                  {t(ALL_CATEGORIES.find(c => c.id === template.category)?.label ?? template.category)}
                 </span>
                 <span className="text-xs text-gray-400 uppercase">
-                  {SUBCATEGORY_LABELS[template.subcategory] || template.subcategory}
+                  {t(SUBCATEGORY_LABELS[template.subcategory] || template.subcategory)}
                 </span>
                 {template.version && template.version > 1 && (
-                  <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-600" title={`Version ${template.version}`}>
+                  <span className="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-600" title={t('Version {number}', { number: template.version })}>
                     v{template.version}
                   </span>
                 )}
@@ -801,7 +814,7 @@ export default function TemplatesPage() {
                 <button
                   onClick={() => handleCopy(template)}
                   className="flex items-center gap-1 px-2 py-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
-                  title="Copy to clipboard"
+                  title={t('Copy to clipboard')}
                 >
                   {copied === template.id ? (
                     <Check className="w-3 h-3 text-green-600" />
@@ -812,7 +825,7 @@ export default function TemplatesPage() {
                 <button
                   onClick={() => handlePreview(template)}
                   className="flex items-center gap-1 px-2 py-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
-                  title="Preview"
+                  title={t('Preview')}
                 >
                   <Eye className="w-3 h-3" />
                 </button>
@@ -821,7 +834,7 @@ export default function TemplatesPage() {
                   className="flex items-center gap-1 px-2 py-1 text-xs text-white bg-primary-500 hover:bg-[#4f6339] rounded transition-colors ml-auto"
                 >
                   <Send className="w-3 h-3" />
-                  Send
+                  {t('Send')}
                 </button>
                 <div className="relative">
                   <button 
@@ -838,7 +851,7 @@ export default function TemplatesPage() {
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
                       >
                         <Edit2 className="w-3 h-3" />
-                        Edit
+                        {t('Edit')}
                       </button>
                       <button
                         type="button"
@@ -846,7 +859,7 @@ export default function TemplatesPage() {
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
                       >
                         <Copy className="w-3 h-3" />
-                        Duplicate
+                        {t('Duplicate')}
                       </button>
                       <button
                         type="button"
@@ -854,7 +867,7 @@ export default function TemplatesPage() {
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-blue-600 hover:bg-blue-50"
                       >
                         <FileText className="w-3 h-3" />
-                        Add Translation
+                        {t('Add Translation')}
                       </button>
                       <button
                         type="button"
@@ -862,7 +875,7 @@ export default function TemplatesPage() {
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50"
                       >
                         <Trash2 className="w-3 h-3" />
-                        Delete
+                        {t('Delete')}
                       </button>
                     </div>
                   )}
@@ -879,7 +892,7 @@ export default function TemplatesPage() {
           <div className="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">
-                {selectedTemplate ? 'Edit Template' : 'New Template'}
+                {selectedTemplate ? t('Edit Template') : t('New Template')}
               </h2>
               <button onClick={() => setShowCreateModal(false)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
@@ -889,7 +902,7 @@ export default function TemplatesPage() {
             <form onSubmit={handleSaveTemplate} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Name')}</label>
                   <input
                     type="text"
                     value={formData.name}
@@ -899,93 +912,93 @@ export default function TemplatesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Category')}</label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   >
-                    <option value="customer">Customer (B2C Travelers)</option>
-                    <option value="supplier">Supplier (Hotels, Cruises, Guides)</option>
-                    <option value="partner">B2B Partner (Tour Operators)</option>
-                    <option value="internal">Internal (Team)</option>
+                    <option value="customer">{t('Customer (B2C Travelers)')}</option>
+                    <option value="supplier">{t('Supplier (Hotels, Cruises, Guides)')}</option>
+                    <option value="partner">{t('B2B Partner (Tour Operators)')}</option>
+                    <option value="internal">{t('Internal (Team)')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Channel</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Channel')}</label>
                   <select
                     value={formData.channel}
                     onChange={(e) => setFormData({ ...formData, channel: e.target.value as any })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   >
-                    <option value="email">Email</option>
+                    <option value="email">{t('Email')}</option>
                     <option value="whatsapp">WhatsApp</option>
-                    <option value="sms">SMS</option>
-                    <option value="both">All Channels</option>
+                    <option value="sms">{t('SMS')}</option>
+                    <option value="both">{t('All Channels')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Subcategory')}</label>
                   <input
                     type="text"
                     value={formData.subcategory}
                     onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="e.g., quotation, voucher"
+                    placeholder={t('e.g., quotation, voucher')}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Description')}</label>
                   <input
                     type="text"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="Brief description of when to use this template"
+                    placeholder={t('Brief description of when to use this template')}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Language</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Language')}</label>
                   <select
                     value={formData.language}
                     onChange={(e) => setFormData({ ...formData, language: e.target.value })}
-                    title="Template language"
+                    title={t('Template language')}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   >
                     {LANGUAGES.map((lang) => (
                       <option key={lang.code} value={lang.code}>
-                        {lang.name}
+                        {t(lang.name)}
                       </option>
                     ))}
                   </select>
                   {formData.parent_template_id && (
-                    <p className="text-xs text-blue-600 mt-1">This is a translation variant</p>
+                    <p className="text-xs text-blue-600 mt-1">{t('This is a translation variant')}</p>
                   )}
                 </div>
               </div>
 
               {(formData.channel === 'email' || formData.channel === 'both') && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Subject (Email)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Subject (Email)')}</label>
                   <input
                     type="text"
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="Email subject line with {{placeholders}}"
+                    placeholder={t('Email subject line with {example}', { example: '{{placeholders}}' })}
                   />
                 </div>
               )}
 
               {/* Quick Placeholder Insert */}
               <div className="bg-gray-50 rounded-lg p-3">
-                <label className="block text-xs font-medium text-gray-500 mb-2">Quick Insert Placeholders (click to copy)</label>
+                <label className="block text-xs font-medium text-gray-500 mb-2">{t('Quick Insert Placeholders (click to copy)')}</label>
                 <div className="flex flex-wrap gap-1">
                   {['{{GuestName}}', '{{ClientEmail}}', '{{ClientPhone}}', '{{TourName}}', '{{StartDate}}', '{{EndDate}}', '{{TotalPrice}}', '{{DepositAmount}}', '{{HotelName}}', '{{FlightDetails}}', '{{AgentName}}', '{{CompanyName}}'].map((ph) => (
                     <button
@@ -1006,7 +1019,7 @@ export default function TemplatesPage() {
 
               {/* Body with Live Preview */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Body</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Body')}</label>
                 <div className="grid grid-cols-2 gap-4">
                   {/* Editor */}
                   <div>
@@ -1015,18 +1028,18 @@ export default function TemplatesPage() {
                       onChange={(e) => setFormData({ ...formData, body: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono text-sm"
                       rows={12}
-                      placeholder="Template content with {{placeholders}}"
+                      placeholder={t('Template content with {example}', { example: '{{placeholders}}' })}
                       required
                     />
                     <p className="text-xs text-gray-500 mt-1">
-                      Use {"{{PlaceholderName}}"} for dynamic content
+                      {t('Use {example} for dynamic content', { example: '{{PlaceholderName}}' })}
                     </p>
                   </div>
                   {/* Live Preview */}
                   <div>
                     <div className="h-[288px] p-3 bg-gray-50 border border-gray-200 rounded-lg overflow-y-auto">
                       <div className="text-xs text-gray-400 mb-2 flex items-center gap-1">
-                        <Eye className="w-3 h-3" /> Live Preview
+                        <Eye className="w-3 h-3" /> {t('Live Preview')}
                       </div>
                       {formData.body ? (
                         <div className="text-sm whitespace-pre-wrap">
@@ -1042,20 +1055,20 @@ export default function TemplatesPage() {
                           })}
                         </div>
                       ) : (
-                        <p className="text-gray-400 text-sm italic">Start typing to see preview...</p>
+                        <p className="text-gray-400 text-sm italic">{t('Start typing to see preview...')}</p>
                       )}
                     </div>
                     {/* Detected Placeholders */}
                     {formData.body && (
                       <div className="mt-2">
-                        <span className="text-xs text-gray-500">Placeholders: </span>
+                        <span className="text-xs text-gray-500">{t('Placeholders:')} </span>
                         {[...new Set(formData.body.match(/\{\{[^}]+\}\}/g) || [])].map((ph, i) => (
                           <span key={i} className="inline-block px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded text-xs font-mono mr-1 mb-1">
                             {ph}
                           </span>
                         ))}
                         {!(formData.body.match(/\{\{[^}]+\}\}/g)) && (
-                          <span className="text-xs text-gray-400">None detected</span>
+                          <span className="text-xs text-gray-400">{t('None detected')}</span>
                         )}
                       </div>
                     )}
@@ -1069,7 +1082,7 @@ export default function TemplatesPage() {
                   onClick={() => setShowCreateModal(false)}
                   className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1077,7 +1090,7 @@ export default function TemplatesPage() {
                   className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors disabled:opacity-50"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {selectedTemplate ? 'Update Template' : 'Create Template'}
+                  {selectedTemplate ? t('Update Template') : t('Create Template')}
                 </button>
               </div>
             </form>
@@ -1110,13 +1123,13 @@ export default function TemplatesPage() {
             <div className="p-6">
               {selectedTemplate.subject && (
                 <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-500 mb-1">Subject</label>
+                  <label className="block text-sm font-medium text-gray-500 mb-1">{t('Subject')}</label>
                   <div className="p-3 bg-gray-50 rounded-lg text-gray-900">{selectedTemplate.subject}</div>
                 </div>
               )}
 
               <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-500 mb-1">Body</label>
+                <label className="block text-sm font-medium text-gray-500 mb-1">{t('Body')}</label>
                 <div className="p-4 bg-gray-50 rounded-lg whitespace-pre-wrap font-mono text-sm text-gray-800">
                   {selectedTemplate.body}
                 </div>
@@ -1124,7 +1137,7 @@ export default function TemplatesPage() {
 
               {selectedTemplate.placeholders && selectedTemplate.placeholders.length > 0 && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-500 mb-2">Placeholders Used</label>
+                  <label className="block text-sm font-medium text-gray-500 mb-2">{t('Placeholders Used')}</label>
                   <div className="flex flex-wrap gap-2">
                     {selectedTemplate.placeholders.map((ph) => (
                       <span key={ph} className="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-mono">
@@ -1142,7 +1155,7 @@ export default function TemplatesPage() {
                 className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-200 rounded-lg transition-colors"
               >
                 <Copy className="w-4 h-4" />
-                Copy
+                {t('Copy')}
               </button>
               <button
                 onClick={() => {
@@ -1152,7 +1165,7 @@ export default function TemplatesPage() {
                 className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors"
               >
                 <Send className="w-4 h-4" />
-                Send This Template
+                {t('Send This Template')}
               </button>
             </div>
           </div>
@@ -1182,6 +1195,10 @@ interface SendTemplateModalProps {
 }
 
 function SendTemplateModal({ template: initialTemplate, onClose, placeholders }: SendTemplateModalProps) {
+  const { t, tn, language, locale } = useI18n()
+  // The reader of the recipients must not run again when the language changes.
+  const latestT = useRef(t)
+  useEffect(() => { latestT.current = t })
   const dialog = useConfirmDialog()
   // The sender's own details, for {{company_name}} / {{agent_name}} etc.
   const { tenant } = useTenant()
@@ -1241,10 +1258,10 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
         }
 
         // Find all variants: templates with same parent_template_id, OR the parent template itself
-        const variants = allTemplates.filter(t =>
-          t.id === parentId || // The parent template
-          t.parent_template_id === parentId || // Children of the parent
-          (initialTemplate.parent_template_id && t.id === initialTemplate.parent_template_id) // If current is a child, include parent
+        const variants = allTemplates.filter(x =>
+          x.id === parentId || // The parent template
+          x.parent_template_id === parentId || // Children of the parent
+          (initialTemplate.parent_template_id && x.id === initialTemplate.parent_template_id) // If current is a child, include parent
         )
 
         // Sort by language code for consistent ordering
@@ -1277,18 +1294,18 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
   }
 
   const getRecipientLabel = () => {
-    if (isPartnerTemplate) return 'Select B2B Partner'
-    if (isInternalTemplate) return 'Select Team Member'
+    if (isPartnerTemplate) return t('Select B2B Partner')
+    if (isInternalTemplate) return t('Select Team Member')
     if (isSupplierTemplate) {
       switch (supplierType) {
-        case 'hotel': return 'Select Hotel'
-        case 'cruise': return 'Select Cruise'
-        case 'transport': return 'Select Transport Supplier'
-        case 'guide': return 'Select Guide'
-        default: return 'Select Supplier'
+        case 'hotel': return t('Select Hotel')
+        case 'cruise': return t('Select Cruise')
+        case 'transport': return t('Select Transport Supplier')
+        case 'guide': return t('Select Guide')
+        default: return t('Select Supplier')
       }
     }
-    return 'Select Client'
+    return t('Select Client')
   }
 
   const getRecipientIcon = () => {
@@ -1467,7 +1484,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
         // Normalize to Recipient format based on type
         const normalized: Recipient[] = items.map(item => ({
           id: item.id,
-          name: item.name || item.company_name || item.hotel_name || item.cruise_name || item.full_name || 'Unknown',
+          name: item.name || item.company_name || item.hotel_name || item.cruise_name || item.full_name || latestT.current('Unknown'),
           email: item.email || item.contact_email || item.reservations_email,
           phone: item.phone || item.contact_phone || item.whatsapp_number,
           contactName: item.contact_name || item.contact_person || undefined,
@@ -1490,13 +1507,13 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
 
   const handleSend = async () => {
     if (!selectedRecipient) {
-      showToast('error', 'Please select a recipient')
+      showToast('error', t('Please select a recipient'))
       return
     }
 
     const recipientContact = channel === 'email' ? selectedRecipient.email : selectedRecipient.phone
     if (!recipientContact) {
-      showToast('error', `No ${channel === 'email' ? 'email' : 'phone number'} available for this recipient`)
+      showToast('error', channel === 'email' ? t('No email available for this recipient') : t('No phone number available for this recipient'))
       return
     }
 
@@ -1513,17 +1530,17 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
             activeTemplate.subject
           ) : undefined,
           body: preview,
-      }, question => dialog.confirm({ message: question, confirmText: 'It is about their trip' }))
+      }, question => dialog.confirm({ message: question, confirmText: t('It is about their trip') }))
 
       if (sent.ok) {
-        showToast('success', 'Message sent successfully!')
+        showToast('success', t('Message sent successfully!'))
         onClose()
       } else if (!sent.cancelled) {
-        showToast('error', sent.error || 'Failed to send message')
+        showToast('error', t(sent.error || 'Failed to send message'))
       }
     } catch (error) {
       console.error('Error sending:', error)
-      showToast('error', 'Failed to send message')
+      showToast('error', t('Failed to send message'))
     } finally {
       setSending(false)
     }
@@ -1532,18 +1549,18 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
   // Schedule send handler
   const handleScheduleSend = async () => {
     if (!selectedRecipient) {
-      showToast('error', 'Please select a recipient')
+      showToast('error', t('Please select a recipient'))
       return
     }
 
     if (!scheduledFor) {
-      showToast('error', 'Please select a date and time')
+      showToast('error', t('Please select a date and time'))
       return
     }
 
     const recipientContact = channel === 'email' ? selectedRecipient.email : selectedRecipient.phone
     if (!recipientContact) {
-      showToast('error', `No ${channel === 'email' ? 'email' : 'phone number'} available for this recipient`)
+      showToast('error', channel === 'email' ? t('No email available for this recipient') : t('No phone number available for this recipient'))
       return
     }
 
@@ -1568,15 +1585,15 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
       })
 
       if (response.ok) {
-        showToast('success', `Message scheduled for ${new Date(scheduledFor).toLocaleString()}`)
+        showToast('success', t('Message scheduled for {when}', { when: new Date(scheduledFor).toLocaleString(language === 'en' ? undefined : locale) }))
         onClose()
       } else {
         const data = await response.json()
-        showToast('error', data.error || 'Failed to schedule message')
+        showToast('error', t(data.error || 'Failed to schedule message'))
       }
     } catch (error) {
       console.error('Error scheduling:', error)
-      showToast('error', 'Failed to schedule message')
+      showToast('error', t('Failed to schedule message'))
     } finally {
       setSending(false)
     }
@@ -1585,7 +1602,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
   // Bulk send handler
   const handleBulkSend = async () => {
     if (selectedRecipients.length === 0) {
-      showToast('error', 'Please select at least one recipient')
+      showToast('error', t('Please select at least one recipient'))
       return
     }
 
@@ -1653,7 +1670,8 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
     }
 
     setSending(false)
-    showToast('success', `Bulk send complete!\n✓ Sent: ${sent}\n✗ Failed: ${failed}${stopped ? `\nNot sent, they asked us to stop writing: ${stopped}` : ''}`)
+    showToast('success', [t('Bulk send complete!'), `✓ ${t('Sent: {count}', { count: sent })}`, `✗ ${t('Failed: {count}', { count: failed })}`,
+      ...(stopped ? [t('Not sent, they asked us to stop writing: {count}', { count: stopped })] : [])].join('\n'))
 
     if (failed === 0 && stopped === 0) {
       onClose()
@@ -1686,9 +1704,9 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
       <div className="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Send: {activeTemplate.name}</h2>
+            <h2 className="text-lg font-semibold text-gray-900">{t('Send: {name}', { name: activeTemplate.name })}</h2>
             <p className="text-sm text-gray-500">
-              {isBulkMode ? `Bulk send to ${selectedRecipients.length} recipients` : 'Fill in the placeholders and send'}
+              {isBulkMode ? t('Bulk send to {count} recipients', { count: selectedRecipients.length }) : t('Fill in the placeholders and send')}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -1708,7 +1726,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                 }}
                 className="w-4 h-4 text-primary-500 rounded focus:ring-primary-500"
               />
-              <span className="text-sm text-gray-600">Schedule</span>
+              <span className="text-sm text-gray-600">{t('Schedule')}</span>
             </label>
             )}
             {/* Bulk Mode Toggle */}
@@ -1726,9 +1744,9 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                 }}
                 className="w-4 h-4 text-primary-500 rounded focus:ring-primary-500"
               />
-              <span className="text-sm text-gray-600">Bulk</span>
+              <span className="text-sm text-gray-600">{t('Bulk')}</span>
             </label>
-            <button type="button" onClick={onClose} title="Close" className="text-gray-400 hover:text-gray-600">
+            <button type="button" onClick={onClose} title={t('Close')} className="text-gray-400 hover:text-gray-600">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -1741,7 +1759,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
               {/* Language Selector - Show if multiple variants exist */}
               {languageVariants.length > 1 && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Language')}</label>
                   <div className="flex flex-wrap gap-2">
                     {languageVariants.map((variant) => {
                       const langInfo = getLanguageInfo(variant.language || 'en')
@@ -1758,14 +1776,14 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                           }`}
                         >
                           <Languages className="w-4 h-4" />
-                          <span className="text-sm">{langInfo.name}</span>
+                          <span className="text-sm">{t(langInfo.name)}</span>
                         </button>
                       )
                     })}
                   </div>
                   {loadingVariants && (
                     <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
-                      <Loader2 className="w-3 h-3 animate-spin" /> Loading translations...
+                      <Loader2 className="w-3 h-3 animate-spin" /> {t('Loading translations...')}
                     </p>
                   )}
                 </div>
@@ -1774,7 +1792,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
               {/* Channel Selector */}
               {activeTemplate.channel === 'both' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Send via</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('Send via')}</label>
                   <div className="flex gap-2 flex-wrap">
                     <button
                       type="button"
@@ -1798,7 +1816,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                       }`}
                     >
                       <MessageSquare className="w-4 h-4" />
-                      SMS
+                      {t('SMS')}
                     </button>
                     <button
                       type="button"
@@ -1810,7 +1828,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                       }`}
                     >
                       <Mail className="w-4 h-4" />
-                      Email
+                      {t('Email')}
                     </button>
                   </div>
                 </div>
@@ -1820,12 +1838,12 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
                   {getRecipientIcon()}
-                  {isBulkMode ? `Select Recipients (${selectedRecipients.length}/${recipients.length})` : `${getRecipientLabel()} (auto-fill)`}
+                  {isBulkMode ? `${t('Select Recipients')} (${selectedRecipients.length}/${recipients.length})` : `${getRecipientLabel()} ${t('(auto-fill)')}`}
                 </label>
                 {loading ? (
                   <div className="flex items-center gap-2 px-3 py-2 text-gray-500">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Loading...
+                    {t('Loading...')}
                   </div>
                 ) : isBulkMode ? (
                   /* Bulk Mode: Checkbox List */
@@ -1839,9 +1857,9 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                           onChange={toggleSelectAll}
                           className="w-4 h-4 text-primary-500 rounded focus:ring-primary-500"
                         />
-                        <span className="text-sm font-medium text-gray-700">Select All</span>
+                        <span className="text-sm font-medium text-gray-700">{t('Select All')}</span>
                       </label>
-                      <span className="text-xs text-gray-500">{selectedRecipients.length} selected</span>
+                      <span className="text-xs text-gray-500">{t('{count} selected', { count: selectedRecipients.length })}</span>
                     </div>
                     {/* Recipient List */}
                     {recipients.map((recipient) => {
@@ -1862,7 +1880,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-gray-900 truncate">{recipient.name}</p>
                             <p className="text-xs text-gray-500 truncate">
-                              {channel === 'email' ? recipient.email || 'No email' : recipient.phone || 'No phone'}
+                              {channel === 'email' ? recipient.email || t('No email') : recipient.phone || t('No phone')}
                             </p>
                           </div>
                         </label>
@@ -1890,7 +1908,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                 )}
                 {recipients.length === 0 && !loading && (
                   <p className="text-xs text-amber-600 mt-1">
-                    No {isPartnerTemplate ? 'B2B partners' : isSupplierTemplate ? `${supplierType}s` : isInternalTemplate ? 'team members' : 'clients'} found. Add some first.
+                    {t(isPartnerTemplate ? NONE_FOUND.partner : isSupplierTemplate ? NONE_FOUND[supplierType] ?? NONE_FOUND.hotel : isInternalTemplate ? NONE_FOUND.team : NONE_FOUND.client)}
                   </p>
                 )}
               </div>
@@ -1899,34 +1917,34 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
               {isScheduleMode && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                   <label className="block text-sm font-medium text-blue-800 mb-2">
-                    Schedule Send Time
+                    {t('Schedule Send Time')}
                   </label>
                   <input
                     type="datetime-local"
                     value={scheduledFor}
                     onChange={(e) => setScheduledFor(e.target.value)}
                     min={new Date().toISOString().slice(0, 16)}
-                    title="Schedule date and time"
-                    placeholder="Select date and time"
+                    title={t('Schedule date and time')}
+                    placeholder={t('Select date and time')}
                     className="w-full px-3 py-2 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                   />
                   <p className="text-xs text-blue-600 mt-1">
-                    Message will be sent at the scheduled time (your local timezone)
+                    {t('Message will be sent at the scheduled time (your local timezone)')}
                   </p>
                 </div>
               )}
 
               {/* Placeholder Fields */}
               <div className="space-y-3">
-                <label className="block text-sm font-medium text-gray-700">Fill Placeholders</label>
+                <label className="block text-sm font-medium text-gray-700">{t('Fill Placeholders')}</label>
                 {uniquePlaceholders.map((ph) => {
                   const info = placeholders.find(p => p.placeholder === ph)
                   return (
                     <div key={ph}>
                       <label className="block text-xs text-gray-500 mb-1">
-                        {info?.display_name || ph}
+                        {info?.display_name ? t(info.display_name) : ph}
                         {info?.example_value && (
-                          <span className="text-gray-400 ml-1">e.g., {info.example_value}</span>
+                          <span className="text-gray-400 ml-1">{t('e.g., {example}', { example: info.example_value })}</span>
                         )}
                       </label>
                       <input
@@ -1945,16 +1963,16 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
             {/* Right: Preview */}
             <div className="p-6 bg-gray-50">
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700">Preview</label>
+                <label className="block text-sm font-medium text-gray-700">{t('Preview')}</label>
                 {languageVariants.length > 1 && (
                   <span className="text-xs text-gray-500 flex items-center gap-1">
-                    <Languages className="w-3 h-3" />{getLanguageInfo(activeTemplate.language || 'en').name}
+                    <Languages className="w-3 h-3" />{t(getLanguageInfo(activeTemplate.language || 'en').name)}
                   </span>
                 )}
               </div>
               {activeTemplate.subject && (
                 <div className="mb-3">
-                  <span className="text-xs text-gray-500">Subject:</span>
+                  <span className="text-xs text-gray-500">{t('Subject:')}</span>
                   <div className="p-2 bg-white rounded border border-gray-200 text-sm">
                     {Object.entries(filledValues).reduce(
                       (s, [k, v]) => s.replace(new RegExp(k.replace(/[{}]/g, '\\$&'), 'g'), v || k),
@@ -1984,19 +2002,19 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                   </div>
                   <span>
                     {bulkProgress.sent + bulkProgress.failed}/{bulkProgress.total}
-                    {bulkProgress.failed > 0 && <span className="text-red-500 ml-1">({bulkProgress.failed} failed)</span>}
+                    {bulkProgress.failed > 0 && <span className="text-red-500 ml-1">({tn(bulkProgress.failed, { one: '{count} failed', other: '{count} failed' })})</span>}
                   </span>
                 </div>
               ) : (
                 selectedRecipients.length > 0 ? (
-                  <span>Ready to send to <strong>{selectedRecipients.length}</strong> recipients</span>
+                  <span><SentenceWith text={t('Ready to send to {count} recipients')} parts={{ count: <strong>{selectedRecipients.length}</strong> }} /></span>
                 ) : (
-                  <span className="text-amber-600">Select recipients to continue</span>
+                  <span className="text-amber-600">{t('Select recipients to continue')}</span>
                 )
               )
             ) : selectedRecipient ? (
               <>
-                Sending to: <strong>{selectedRecipient.name}</strong>
+                {t('Sending to:')} <strong>{selectedRecipient.name}</strong>
                 {channel === 'email' && selectedRecipient.email && ` (${selectedRecipient.email})`}
                 {(channel === 'whatsapp' || channel === 'sms') && selectedRecipient.phone && ` (${selectedRecipient.phone})`}
               </>
@@ -2008,7 +2026,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
               onClick={onClose}
               className="px-4 py-2 text-gray-700 hover:bg-gray-200 rounded-lg transition-colors"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             {isBulkMode ? (
               <button
@@ -2018,7 +2036,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                 className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors disabled:opacity-50"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Send to {selectedRecipients.length} Recipients
+                {t('Send to {count} Recipients', { count: selectedRecipients.length })}
               </button>
             ) : isScheduleMode ? (
               <button
@@ -2028,7 +2046,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                 className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Schedule Send
+                {t('Schedule Send')}
               </button>
             ) : (
               <button
@@ -2038,7 +2056,7 @@ function SendTemplateModal({ template: initialTemplate, onClose, placeholders }:
                 className="flex items-center gap-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors disabled:opacity-50"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Send {channel === 'whatsapp' ? 'WhatsApp' : channel === 'sms' ? 'SMS' : 'Email'}
+                {channel === 'whatsapp' ? t('Send WhatsApp') : channel === 'sms' ? t('Send SMS') : t('Send Email')}
               </button>
             )}
           </div>

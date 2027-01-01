@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { orIlikeContains } from '@/lib/postgrest-search'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -41,13 +42,13 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching templates:', error)
-      return NextResponse.json({ success: false, error: 'Failed to fetch templates' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to fetch templates') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Templates GET error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
     const { name, description, category, subcategory, channel, subject, body: templateBody, language, parent_template_id } = body
 
     if (!name || !templateBody) {
-      return NextResponse.json({ success: false, error: 'Name and body are required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Name and body are required') }, { status: 400 })
     }
 
     // Extract placeholders from body
@@ -107,12 +108,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Error creating template:', error)
-      return NextResponse.json({ success: false, error: 'Failed to create template' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to create template') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Templates POST error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

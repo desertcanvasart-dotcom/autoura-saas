@@ -3,6 +3,7 @@
 // PATCH /api/copilot/tenant-settings — update flags (admin only)
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { MAX_TENANT_SYSTEM_PROMPT_CHARS } from '@/lib/copilot-suggest'
@@ -59,7 +60,7 @@ export async function PATCH(request: NextRequest) {
   const { supabase, tenant_id, role } = auth
 
   if (!['owner', 'admin'].includes(role || '')) {
-    return NextResponse.json({ success: false, error: 'Only admins can change copilot settings' }, { status: 403 })
+    return NextResponse.json({ success: false, error: msg('Only admins can change copilot settings') }, { status: 403 })
   }
 
   const body = await request.json().catch(() => ({}))
@@ -78,7 +79,7 @@ export async function PATCH(request: NextRequest) {
   if (typeof body.group_tours_url === 'string') {
     const url = groupToursUrl(body.group_tours_url)
     if (body.group_tours_url.trim() && !url) {
-      return NextResponse.json({ success: false, error: 'Enter the group tours website as a web address, like https://example.com' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Enter the group tours website as a web address, like https://example.com') }, { status: 400 })
     }
     patch.group_tours_url = url
   }
@@ -91,7 +92,7 @@ export async function PATCH(request: NextRequest) {
   if (typeof body.group_tours_reply_enabled === 'boolean') patch.group_tours_reply_enabled = body.group_tours_reply_enabled
 
   if (Object.keys(patch).length === 0) {
-    return NextResponse.json({ success: false, error: 'Nothing to update' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Nothing to update') }, { status: 400 })
   }
   if (patch.group_tours_reply_enabled === true || patch.group_tours_url === null) {
     const { data: current } = await supabase
@@ -99,7 +100,7 @@ export async function PATCH(request: NextRequest) {
     const on = patch.group_tours_reply_enabled ?? current?.group_tours_reply_enabled
     const url = patch.group_tours_url === undefined ? current?.group_tours_url : patch.group_tours_url
     if (on && !url) {
-      return NextResponse.json({ success: false, error: 'Add the group tours website first: the answer sends customers there' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Add the group tours website first: the answer sends customers there') }, { status: 400 })
     }
   }
 

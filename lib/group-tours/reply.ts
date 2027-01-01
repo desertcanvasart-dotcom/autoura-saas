@@ -6,10 +6,10 @@
 // unread. This is sent to a customer with nobody reviewing it, so anything
 // doubtful is not sent: the message stays for a person, as before.
 
-export const DEFAULT_GROUP_TOURS_MESSAGE =
-  'For group day tours, the best place is our group departures website. ' +
-  'If your date is already open, you can book your place there. ' +
-  'If it is not, you can open a new date yourself, and we will promote it to our customers so others can join you.'
+import { msg } from '@/lib/i18n/core'
+
+export const DEFAULT_GROUP_TOURS_MESSAGE = msg(
+  'For group day tours, the best place is our group departures website. If your date is already open, you can book your place there. If it is not, you can open a new date yourself, and we will promote it to our customers so others can join you.')
 
 export const MAX_GROUP_TOURS_MESSAGE_CHARS = 1_000
 /** Longest answer accepted from the model. */

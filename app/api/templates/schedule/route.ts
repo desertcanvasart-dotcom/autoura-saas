@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -45,13 +46,13 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching scheduled sends:', error)
-      return NextResponse.json({ success: false, error: 'Failed to fetch scheduled sends' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to fetch scheduled sends') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Scheduled sends GET error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id, user } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
     if (!SCHEDULED_SENDS_PROCESSED) {
       return NextResponse.json({
         success: false,
-        error: 'Scheduled sending is not available yet. Send the message now instead.',
+        error: msg('Scheduled sending is not available yet. Send the message now instead.'),
       }, { status: 501 })
     }
 
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
     if (!templateId || !recipientContact || !messageBody || !scheduledFor) {
       return NextResponse.json({
         success: false,
-        error: 'Template, recipient, message body, and scheduled time are required'
+        error: msg('Template, recipient, message body, and scheduled time are required')
       }, { status: 400 })
     }
 
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (scheduledDate <= new Date()) {
       return NextResponse.json({
         success: false,
-        error: 'Scheduled time must be in the future'
+        error: msg('Scheduled time must be in the future')
       }, { status: 400 })
     }
 
@@ -136,13 +137,13 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Error scheduling send:', error)
-      return NextResponse.json({ success: false, error: 'Failed to schedule send' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to schedule send') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Schedule POST error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -163,7 +164,7 @@ export async function DELETE(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -171,7 +172,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id')
 
     if (!id) {
-      return NextResponse.json({ success: false, error: 'ID is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('ID is required') }, { status: 400 })
     }
 
     const { error } = await supabase
@@ -182,12 +183,12 @@ export async function DELETE(request: NextRequest) {
 
     if (error) {
       console.error('Error cancelling scheduled send:', error)
-      return NextResponse.json({ success: false, error: 'Failed to cancel scheduled send' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to cancel scheduled send') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, message: 'Scheduled send cancelled' })
   } catch (error) {
     console.error('Schedule DELETE error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

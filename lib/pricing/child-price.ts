@@ -130,7 +130,7 @@ export function childRulesError(raw: unknown): string | null {
   const r = raw as { groups?: ChildGroup[]; young?: ChildShares; child?: ChildShares }
   for (const shares of r.groups ? r.groups.map(g => g.shares) : [r.young, r.child]) {
     for (const [type, share] of Object.entries(shares ?? {})) {
-      if (!(CHILD_TYPES as readonly string[]).includes(type)) return 'Unknown type of service in the child prices'
+      if (!(CHILD_TYPES as readonly string[]).includes(type)) return msg('Unknown type of service in the child prices')
       if (typeof share !== 'number' || !(share >= 0 && share <= 100)) {
         return `${CHILD_TYPE_LABELS[type as ChildType]}: a child pays between 0 and 100% of the adult price`
       }

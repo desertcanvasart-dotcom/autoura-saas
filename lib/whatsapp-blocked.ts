@@ -11,6 +11,7 @@
 // Inside Autoura only: the sender's WhatsApp still delivers to the number.
 // A WhatsApp-level block exists on Meta's Cloud API alone, not on Twilio.
 
+import { msg } from '@/lib/i18n/core'
 import { isWhatsAppUserId } from './whatsapp-phone'
 import { toWhatsAppE164 } from './whatsapp-tenant'
 
@@ -33,7 +34,7 @@ export function checkBlockNumber(raw: unknown):
   | { ok: false; error: string } {
   const number = blockKey(raw)
   if (!number) {
-    return { ok: false, error: 'Enter the number in international form, with its country code (e.g. +20 100 123 4567).' }
+    return { ok: false, error: msg('Enter the number in international form, with its country code (e.g. +20 100 123 4567).') }
   }
   return { ok: true, number }
 }

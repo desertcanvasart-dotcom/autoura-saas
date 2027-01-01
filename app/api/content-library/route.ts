@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { orIlikeContains } from '@/lib/postgrest-search'
 // =====================================================
 // CONTENT LIBRARY API - FIXED VERSION
@@ -141,7 +142,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Content GET error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -209,7 +210,7 @@ export async function POST(request: NextRequest) {
     if (contentError) {
       if (contentError.code === '23505') {
         return NextResponse.json(
-          { error: 'Content with this slug already exists in this category' },
+          { error: msg('Content with this slug already exists in this category') },
           { status: 409 }
         )
       }
@@ -262,7 +263,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Content POST error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -286,7 +287,7 @@ export async function PATCH(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Content ID is required' },
+        { error: msg('Content ID is required') },
         { status: 400 }
       )
     }
@@ -310,7 +311,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error('Content PATCH error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -334,7 +335,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Content ID is required' },
+        { error: msg('Content ID is required') },
         { status: 400 }
       )
     }
@@ -354,7 +355,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('Content DELETE error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }

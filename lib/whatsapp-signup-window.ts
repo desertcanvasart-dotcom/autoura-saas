@@ -3,6 +3,8 @@
 // the tests import it. Nothing here is trusted: the server asks Meta again.
 
 /** FB.login's options. Version is fixed, so Meta's next one changes nothing by itself. */
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export function signupOptions(configId: string) {
   return {
     config_id: configId,
@@ -54,19 +56,21 @@ export function readWindowMessage(origin: string, raw: unknown): WindowMessage |
 }
 
 const STEPS: Record<string, string> = {
-  ASSET_SELECTION: 'choosing the business account',
-  ASSET_CREATION: 'choosing the business account',
-  PHONE_NUMBER_SETUP: 'adding the phone number',
-  PHONE_NUMBER_VERIFICATION: 'entering the code Meta sent',
-  SAVE: 'the last page',
+  ASSET_SELECTION: msg('choosing the business account'),
+  ASSET_CREATION: msg('choosing the business account'),
+  PHONE_NUMBER_SETUP: msg('adding the phone number'),
+  PHONE_NUMBER_VERIFICATION: msg('entering the code Meta sent'),
+  SAVE: msg('the last page'),
 }
 
 /** What to say when the window closed without connecting. */
-export function stoppedMessage(message: WindowMessage | null): string {
-  if (message?.outcome === 'error') return 'Meta could not finish the sign-up. Nothing was saved. Please try again in a few minutes.'
+export function stoppedMessage(message: WindowMessage | null, t: Words['t'] = ENGLISH.t): string {
+  if (message?.outcome === 'error') return t('Meta could not finish the sign-up. Nothing was saved. Please try again in a few minutes.')
   const step = message?.outcome === 'cancel' && message.step ? STEPS[message.step] : undefined
-  return `Meta’s window was closed ${step ? `at this step: ${step}` : 'before the end'}. Nothing was saved. You can start again when you are ready.`
+  return step
+    ? t('Meta’s window was closed at this step: {step}. Nothing was saved. You can start again when you are ready.', { step: t(step) })
+    : t('Meta’s window was closed before the end. Nothing was saved. You can start again when you are ready.')
 }
 
-export const BUSINESS_APP_MESSAGE =
-  'This number is used in the WhatsApp Business app on a phone. Autoura cannot connect those yet: please use a new number.'
+export const BUSINESS_APP_MESSAGE = msg(
+  'This number is used in the WhatsApp Business app on a phone. Autoura cannot connect those yet: please use a new number.')

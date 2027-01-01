@@ -11,6 +11,7 @@
 // The number travels in the body, never the URL (it would sit in logs).
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -115,7 +116,7 @@ export async function DELETE(request: NextRequest) {
     .select('id')
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   if (!data || data.length === 0) {
-    return NextResponse.json({ success: false, error: 'That number is not blocked.' }, { status: 404 })
+    return NextResponse.json({ success: false, error: msg('That number is not blocked.') }, { status: 404 })
   }
   return NextResponse.json({ success: true })
 }

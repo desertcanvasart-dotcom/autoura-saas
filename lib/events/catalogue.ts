@@ -17,6 +17,7 @@
 // its own permissions.
 
 import { z } from 'zod'
+import { msg } from '@/lib/i18n/core'
 
 export const EVENT_TYPES = [
   'lead.created',
@@ -390,112 +391,112 @@ const QUOTE_TABLES = ['b2c_quotes', 'b2b_quotes'] as const
 
 export const EVENT_CATALOGUE = {
   'lead.created': {
-    source: 'trigger', tables: ['clients'], schemaVersion: 1, group: 'Leads', label: 'New lead',
-    description: 'Someone asked: a client was filed as a lead (website form, WhatsApp, email, concierge or by hand).',
+    source: 'trigger', tables: ['clients'], schemaVersion: 1, group: 'Leads', label: msg('New lead'),
+    description: msg('Someone asked: a client was filed as a lead (website form, WhatsApp, email, concierge or by hand).'),
     data: leadData, build: buildLead,
   },
   'lead.converted': {
-    source: 'trigger', tables: ['clients'], schemaVersion: 1, group: 'Leads', label: 'Lead became a customer',
-    description: 'A lead booked for the first time and is now a customer.',
+    source: 'trigger', tables: ['clients'], schemaVersion: 1, group: 'Leads', label: msg('Lead became a customer'),
+    description: msg('A lead booked for the first time and is now a customer.'),
     data: leadData, build: buildLead,
   },
   'quote.created': {
-    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote created',
-    description: 'A quote was made, in either quote book (by your team, the calculator or an AI agent).', data: quoteData, build: buildQuote,
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: msg('Quote created'),
+    description: msg('A quote was made, in either quote book (by your team, the calculator or an AI agent).'), data: quoteData, build: buildQuote,
   },
   'quote.sent': {
-    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote sent',
-    description: 'A quote was sent to the customer or agent.', data: quoteData, build: buildQuote,
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: msg('Quote sent'),
+    description: msg('A quote was sent to the customer or agent.'), data: quoteData, build: buildQuote,
   },
   'quote.viewed': {
-    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote viewed',
-    description: 'A quote was marked as viewed by the customer.', data: quoteData, build: buildQuote,
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: msg('Quote viewed'),
+    description: msg('A quote was marked as viewed by the customer.'), data: quoteData, build: buildQuote,
   },
   'quote.accepted': {
-    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote accepted',
-    description: 'A quote was accepted.', data: quoteData, build: buildQuote,
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: msg('Quote accepted'),
+    description: msg('A quote was accepted.'), data: quoteData, build: buildQuote,
   },
   'quote.rejected': {
-    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote rejected',
-    description: 'A quote was rejected.', data: quoteData, build: buildQuote,
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: msg('Quote rejected'),
+    description: msg('A quote was rejected.'), data: quoteData, build: buildQuote,
   },
   'quote.expired': {
-    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: 'Quote expired',
-    description: 'A quote passed its validity date.', data: quoteData, build: buildQuote,
+    source: 'trigger', tables: QUOTE_TABLES, schemaVersion: 1, group: 'Quotes', label: msg('Quote expired'),
+    description: msg('A quote passed its validity date.'), data: quoteData, build: buildQuote,
   },
   'booking.created': {
-    source: 'trigger', tables: ['bookings'], schemaVersion: 1, group: 'Bookings', label: 'Booking created',
-    description: 'A booking was made (from a quote or by hand).', data: bookingData, build: buildBooking,
+    source: 'trigger', tables: ['bookings'], schemaVersion: 1, group: 'Bookings', label: msg('Booking created'),
+    description: msg('A booking was made (from a quote or by hand).'), data: bookingData, build: buildBooking,
   },
   'booking.confirmed': {
-    source: 'trigger', tables: ['bookings'], schemaVersion: 1, group: 'Bookings', label: 'Booking confirmed',
-    description: 'A booking is confirmed: the deposit was reached, or it was made confirmed.', data: bookingData, build: buildBooking,
+    source: 'trigger', tables: ['bookings'], schemaVersion: 1, group: 'Bookings', label: msg('Booking confirmed'),
+    description: msg('A booking is confirmed: the deposit was reached, or it was made confirmed.'), data: bookingData, build: buildBooking,
   },
   'booking.cancelled': {
-    source: 'trigger', tables: ['bookings'], schemaVersion: 1, group: 'Bookings', label: 'Booking cancelled',
-    description: 'A booking was cancelled.', data: bookingData, build: buildBooking,
+    source: 'trigger', tables: ['bookings'], schemaVersion: 1, group: 'Bookings', label: msg('Booking cancelled'),
+    description: msg('A booking was cancelled.'), data: bookingData, build: buildBooking,
   },
   'payment.recorded': {
     source: 'trigger', tables: ['payments', 'booking_payments', 'invoice_payments'], schemaVersion: 1, group: 'Payments',
-    label: 'Payment recorded',
-    description: 'A payment was recorded in Autoura (typed in by your team — not a card payment reported by a provider).',
+    label: msg('Payment recorded'),
+    description: msg('A payment was recorded in Autoura (typed in by your team — not a card payment reported by a provider).'),
     data: paymentData, build: buildPayment,
   },
   'invoice.paid': {
-    source: 'trigger', tables: ['invoices'], schemaVersion: 1, group: 'Payments', label: 'Invoice paid',
-    description: 'An invoice is paid in full.', data: invoiceData, build: buildInvoice,
+    source: 'trigger', tables: ['invoices'], schemaVersion: 1, group: 'Payments', label: msg('Invoice paid'),
+    description: msg('An invoice is paid in full.'), data: invoiceData, build: buildInvoice,
   },
   'itinerary.viewed': {
-    source: 'code', tables: ['itinerary_shares'], schemaVersion: 1, group: 'Trips', label: 'Shared trip opened',
-    description: 'The customer opened a shared trip link (at most once an hour per link).',
+    source: 'code', tables: ['itinerary_shares'], schemaVersion: 1, group: 'Trips', label: msg('Shared trip opened'),
+    description: msg('The customer opened a shared trip link (at most once an hour per link).'),
     data: itineraryViewData, build: buildItineraryView,
   },
   'message.received': {
-    source: 'trigger', tables: ['whatsapp_messages', 'email_messages'], schemaVersion: 1, group: 'Messages', label: 'Message received',
-    description: 'A WhatsApp or email message came in. Ids only: read the text through the API. Old mail filed by a mailbox sync is not an event.',
+    source: 'trigger', tables: ['whatsapp_messages', 'email_messages'], schemaVersion: 1, group: 'Messages', label: msg('Message received'),
+    description: msg('A WhatsApp or email message came in. Ids only: read the text through the API. Old mail filed by a mailbox sync is not an event.'),
     data: messageData, build: buildMessage,
   },
   'message.sent': {
-    source: 'trigger', tables: ['whatsapp_messages', 'email_messages'], schemaVersion: 1, group: 'Messages', label: 'Message sent',
-    description: 'A WhatsApp or email message went out.', data: messageData, build: buildMessage,
+    source: 'trigger', tables: ['whatsapp_messages', 'email_messages'], schemaVersion: 1, group: 'Messages', label: msg('Message sent'),
+    description: msg('A WhatsApp or email message went out.'), data: messageData, build: buildMessage,
   },
   'service_line.transitioned': {
-    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Service line changed',
-    description: 'A booking\'s service line changed status (requested, accepted, assigned, done, declined, expired, cancelled). A new line is null → pending.',
+    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: msg('Service line changed'),
+    description: msg('A booking\'s service line changed status (requested, accepted, assigned, done, declined, expired, cancelled). A new line is null → pending.'),
     data: serviceLineData, build: buildServiceLine,
   },
   'supplier.replied': {
-    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Supplier replied',
-    description: 'A supplier answered a request itself, through its link or its Autoura sign-in.', data: serviceLineData, build: buildServiceLine,
+    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: msg('Supplier replied'),
+    description: msg('A supplier answered a request itself, through its link or its Autoura sign-in.'), data: serviceLineData, build: buildServiceLine,
   },
   'supplier.deadline_missed': {
-    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: 'Supplier missed its deadline',
-    description: 'A requested service line passed its reply deadline with no answer and went back to your team.',
+    source: 'trigger', tables: ['service_booking_events'], schemaVersion: 1, group: 'Operations', label: msg('Supplier missed its deadline'),
+    description: msg('A requested service line passed its reply deadline with no answer and went back to your team.'),
     data: serviceLineData, build: buildServiceLine,
   },
   'expense.created': {
-    source: 'trigger', tables: ['expenses'], schemaVersion: 1, group: 'Finance', label: 'Expense recorded',
-    description: 'A supplier expense was recorded (no amounts in the event).', data: expenseData, build: buildExpense,
+    source: 'trigger', tables: ['expenses'], schemaVersion: 1, group: 'Finance', label: msg('Expense recorded'),
+    description: msg('A supplier expense was recorded (no amounts in the event).'), data: expenseData, build: buildExpense,
   },
   'document.generated': {
-    source: 'trigger', tables: ['supplier_documents'], schemaVersion: 1, group: 'Operations', label: 'Supplier document made',
-    description: 'A voucher, service order or guide assignment was made for a supplier.', data: documentData, build: buildDocument,
+    source: 'trigger', tables: ['supplier_documents'], schemaVersion: 1, group: 'Operations', label: msg('Supplier document made'),
+    description: msg('A voucher, service order or guide assignment was made for a supplier.'), data: documentData, build: buildDocument,
   },
   'intent.proposed': {
-    source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: 'Agent proposed an action',
-    description: 'An AI agent proposed sending a quote or asking a supplier; it waits in Approvals.', data: intentData, build: buildIntent,
+    source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: msg('Agent proposed an action'),
+    description: msg('An AI agent proposed sending a quote or asking a supplier; it waits in Approvals.'), data: intentData, build: buildIntent,
   },
   'intent.decided': {
-    source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: 'Proposal decided',
-    description: 'A proposal was approved, sent, failed, rejected, expired or withdrawn (`to` says which).', data: intentData, build: buildIntent,
+    source: 'trigger', tables: ['action_intents'], schemaVersion: 1, group: 'Approvals', label: msg('Proposal decided'),
+    description: msg('A proposal was approved, sent, failed, rejected, expired or withdrawn (`to` says which).'), data: intentData, build: buildIntent,
   },
   'task.assigned': {
-    source: 'trigger', tables: ['tasks'], schemaVersion: 1, group: 'Tasks', label: 'Task assigned',
-    description: 'A task was given to a person, an AI agent or a seat (`to` says which), new or moved. How an agent hears it has work.', data: taskData, build: buildTask,
+    source: 'trigger', tables: ['tasks'], schemaVersion: 1, group: 'Tasks', label: msg('Task assigned'),
+    description: msg('A task was given to a person, an AI agent or a seat (`to` says which), new or moved. How an agent hears it has work.'), data: taskData, build: buildTask,
   },
   'task.completed': {
-    source: 'trigger', tables: ['tasks'], schemaVersion: 1, group: 'Tasks', label: 'Task completed',
-    description: 'A task was marked done, by a person or an AI agent (`completed_by_agent_id`).', data: taskData, build: buildTask,
+    source: 'trigger', tables: ['tasks'], schemaVersion: 1, group: 'Tasks', label: msg('Task completed'),
+    description: msg('A task was marked done, by a person or an AI agent (`completed_by_agent_id`).'), data: taskData, build: buildTask,
   },
 } as const satisfies Record<EventType, EventDefinition>
 

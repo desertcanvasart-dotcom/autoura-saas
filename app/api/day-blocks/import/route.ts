@@ -7,6 +7,7 @@
 //   apply true            — the same plan, written. Rows with problems are
 //                           never written; blocks the sheet omits are kept.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import Papa from 'papaparse'
 import { requireAuth } from '@/lib/supabase-server'
@@ -24,13 +25,13 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!BLOCK_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: BLOCK_WRITE_DENIED }, { status: 403 })
 
     const body = await request.json().catch(() => ({})) as { csv?: unknown; apply?: unknown }
     const csv = typeof body.csv === 'string' ? body.csv : ''
-    if (!csv.trim()) return NextResponse.json({ success: false, error: 'The file is empty.' }, { status: 400 })
-    if (csv.length > MAX_CSV) return NextResponse.json({ success: false, error: 'The file is too large.' }, { status: 400 })
+    if (!csv.trim()) return NextResponse.json({ success: false, error: msg('The file is empty.') }, { status: 400 })
+    if (csv.length > MAX_CSV) return NextResponse.json({ success: false, error: msg('The file is too large.') }, { status: 400 })
 
     const parsed = Papa.parse<Record<string, string>>(csv.replace(/^﻿/, ''), { header: true, skipEmptyLines: 'greedy' })
     const sheet = blocksFromSheet(parsed.data)
@@ -62,6 +63,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { ...summary, applied: true } })
   } catch (error) {
     console.error('POST day-blocks/import error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to import the day blocks' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to import the day blocks') }, { status: 500 })
   }
 }

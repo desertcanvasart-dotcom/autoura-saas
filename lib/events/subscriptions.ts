@@ -6,6 +6,7 @@
 // own tenant — the tenant never comes from the request. Secrets leave the
 // server exactly once: in the answer to "create" and to "rotate".
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -41,7 +42,7 @@ export async function webhookAdmin(): Promise<AdminContext | NextResponse> {
 export function notConfigured(): NextResponse | null {
   if (eventsKeyConfigured()) return null
   return NextResponse.json(
-    { success: false, error: 'Webhooks are not set up on this server yet (EVENTS_SECRET_KEY is missing). Ask your Autoura administrator.' },
+    { success: false, error: msg('Webhooks are not set up on this server yet (EVENTS_SECRET_KEY is missing). Ask your Autoura administrator.') },
     { status: 503 },
   )
 }
@@ -51,7 +52,7 @@ export type SubscriptionInput = { url?: string; description?: string | null; eve
 /** Validates a create (all required) or an update (any subset). */
 export function validateSubscriptionInput(body: unknown, mode: 'create' | 'update'):
   { ok: true; value: SubscriptionInput } | { ok: false; error: string } {
-  if (typeof body !== 'object' || body === null) return { ok: false, error: 'Send a JSON object.' }
+  if (typeof body !== 'object' || body === null) return { ok: false, error: msg('Send a JSON object.') }
   const b = body as Record<string, unknown>
   const out: SubscriptionInput = {}
 
@@ -61,13 +62,13 @@ export function validateSubscriptionInput(body: unknown, mode: 'create' | 'updat
     out.url = u.url.toString()
   }
   if (b.description !== undefined) {
-    if (b.description !== null && typeof b.description !== 'string') return { ok: false, error: 'The description must be text.' }
+    if (b.description !== null && typeof b.description !== 'string') return { ok: false, error: msg('The description must be text.') }
     const d = typeof b.description === 'string' ? b.description.trim() : ''
-    if (d.length > 200) return { ok: false, error: 'Keep the description under 200 characters.' }
+    if (d.length > 200) return { ok: false, error: msg('Keep the description under 200 characters.') }
     out.description = d || null
   }
   if (mode === 'create' || b.event_types !== undefined) {
-    if (!Array.isArray(b.event_types) || b.event_types.length === 0) return { ok: false, error: 'Choose at least one event.' }
+    if (!Array.isArray(b.event_types) || b.event_types.length === 0) return { ok: false, error: msg('Choose at least one event.') }
     const unknown = b.event_types.filter(t => !isEventType(t))
     if (unknown.length) return { ok: false, error: `Unknown event: ${unknown.map(String).join(', ')}` }
     out.event_types = [...new Set(b.event_types as EventType[])]

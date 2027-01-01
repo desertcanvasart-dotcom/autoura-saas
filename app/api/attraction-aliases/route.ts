@@ -10,6 +10,7 @@
 // vocabulary. RLS scopes every table here to the caller's tenant, and the
 // tenant is never taken from the request.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { aliasHealth, unresolvedWordings, validateAlias, type FeeName, type StoredAlias, type TourForScan } from '@/lib/pricing/alias-admin'
@@ -22,7 +23,7 @@ export async function GET() {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const [aliasRes, feeRes, tourRes] = await Promise.all([
       supabase.from('attraction_aliases').select(ALIAS_COLS).eq('tenant_id', tenant_id).order('alias'),
@@ -45,7 +46,7 @@ export async function GET() {
     })
   } catch (error) {
     console.error('GET attraction-aliases error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load your attraction names' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load your attraction names') }, { status: 500 })
   }
 }
 
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!ALIAS_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: ALIAS_WRITE_DENIED }, { status: 403 })
 
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
@@ -79,6 +80,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data, ...(verdict.note ? { note: verdict.note } : {}) }, { status: 201 })
   } catch (error) {
     console.error('POST attraction-aliases error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to save the alias' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to save the alias') }, { status: 500 })
   }
 }

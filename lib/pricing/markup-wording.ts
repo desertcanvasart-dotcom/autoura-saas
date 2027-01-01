@@ -7,6 +7,8 @@
 // on the selling price. Settings › Pricing defaults labels it so and shows
 // what it comes to. Display only: nothing here prices anything.
 
+import { msg } from '@/lib/i18n/core'
+
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places
 
 /** Selling price for a cost at a markup (percent). */
@@ -36,7 +38,7 @@ export function pct(n: number): string {
  * (lib/pricing/season-uplift.ts); where date windows overlap, the highest
  * premium applies — they do not add up.
  */
-export const SEASON_FORMULA = 'peak-date price = selling price × (1 + premium)'
+export const SEASON_FORMULA = msg('peak-date price = selling price × (1 + premium)')
 
 /** A price shown in another currency, with the conversion buffer (display only). */
 export function displayWithBuffer(amount: number, rate: number, bufferPercent: number): number {

@@ -12,6 +12,7 @@
 // gives back exactly the price there was. Pure: lib/promotions/server.ts reads
 // the sales.
 
+import { msg } from '@/lib/i18n/core'
 import { roundToCurrency } from '@/lib/currency-totals'
 import { withChildPrices, withSeasonPremium, type QuoteChildPrice } from '@/lib/quotes/b2c-quote-price'
 
@@ -114,7 +115,7 @@ export function quoteSaleEnded(quote: { sale?: unknown; status?: unknown }, toda
   const sale = readQuoteSale(quote.sale)
   return !!sale && quote.status !== 'accepted' && today > sale.ends_on
 }
-export const SALE_ENDED_ERROR = 'The sale on this quote has ended, so its price no longer holds. Open the quote and update its price first.'
+export const SALE_ENDED_ERROR = msg('The sale on this quote has ended, so its price no longer holds. Open the quote and update its price first.')
 
 export interface SaleInput extends QuotePrice {
   num_travelers: number
@@ -202,24 +203,24 @@ const isDay = (s: unknown): s is string => {
 /** A sale as typed, checked; the first thing wrong with it, in words. */
 export function readPromotionInput(body: Record<string, unknown>): { input: PromotionInput } | { error: string } {
   const name = String(body.name ?? '').trim().slice(0, 80)
-  if (!name) return { error: 'Give the sale a name. Customers see it.' }
+  if (!name) return { error: msg('Give the sale a name. Customers see it.') }
   const kind = body.kind === 'fixed' ? 'fixed' : 'percent'
   const value = Math.round((num(body.value) ?? 0) * 100) / 100
-  if (!(value > 0) || value > 9_999_999) return { error: 'Enter how much to take off.' }
-  if (kind === 'percent' && value >= 100) return { error: 'The percentage must be less than 100.' }
+  if (!(value > 0) || value > 9_999_999) return { error: msg('Enter how much to take off.') }
+  if (kind === 'percent' && value >= 100) return { error: msg('The percentage must be less than 100.') }
   const currency = kind === 'fixed' ? String(body.currency ?? '').toUpperCase() : null
-  if (currency !== null && !/^[A-Z]{3}$/.test(currency)) return { error: 'Choose the currency of the amount.' }
+  if (currency !== null && !/^[A-Z]{3}$/.test(currency)) return { error: msg('Choose the currency of the amount.') }
   const { starts_on, ends_on } = body
-  if (!isDay(starts_on) || !isDay(ends_on)) return { error: 'Choose the first and last day of the sale.' }
-  if (ends_on < starts_on) return { error: 'The sale ends before it starts.' }
+  if (!isDay(starts_on) || !isDay(ends_on)) return { error: msg('Choose the first and last day of the sale.') }
+  if (ends_on < starts_on) return { error: msg('The sale ends before it starts.') }
   const travel_from = body.travel_from || null, travel_to = body.travel_to || null
-  if ((travel_from !== null && !isDay(travel_from)) || (travel_to !== null && !isDay(travel_to))) return { error: 'Check the travel dates.' }
-  if (travel_from && travel_to && travel_to < travel_from) return { error: 'The last travel date is before the first.' }
+  if ((travel_from !== null && !isDay(travel_from)) || (travel_to !== null && !isDay(travel_to))) return { error: msg('Check the travel dates.') }
+  if (travel_from && travel_to && travel_to < travel_from) return { error: msg('The last travel date is before the first.') }
   const coupon = body.coupon === true
   const code = coupon ? normalizeCode(body.code) : null
-  if (coupon && !code) return { error: 'The code must be 3 to 30 letters, numbers or dashes, like WINTER10.' }
+  if (coupon && !code) return { error: msg('The code must be 3 to 30 letters, numbers or dashes, like WINTER10.') }
   const limit = coupon && body.max_uses !== null && body.max_uses !== undefined && body.max_uses !== '' ? num(body.max_uses) : null
-  if (limit !== null && !(Number.isInteger(limit) && limit > 0 && limit <= 100_000)) return { error: 'The number of uses must be a whole number, or empty for no limit.' }
+  if (limit !== null && !(Number.isInteger(limit) && limit > 0 && limit <= 100_000)) return { error: msg('The number of uses must be a whole number, or empty for no limit.') }
   return { input: { name, kind, value, currency, starts_on, ends_on, travel_from, travel_to, code, all_tours: coupon && body.all_tours === true, max_uses: limit } }
 }
 

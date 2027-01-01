@@ -8,9 +8,11 @@ import { useRole } from '@/hooks/useRole'
 import { showToast } from '@/app/contexts/ToastContext'
 import BlankFields from '@/components/whatsapp/BlankFields'
 import {
-  FOLLOW_UP_LANGUAGES, FOLLOW_UP_LANGUAGE_NAMES, PURPOSES, blanksIn, purposeInfo,
+  FOLLOW_UP_LANGUAGES, FOLLOW_UP_LANGUAGE_NAMES, PURPOSES, blanksIn, purposeInfo, templateProblem,
   type FollowUpLanguage, type StoredTemplate, type TemplateField, type TemplatePurpose,
 } from '@/lib/whatsapp-templates'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 type Row = StoredTemplate & { problem: string | null }
 type Kind = 'twilio' | 'meta'
@@ -20,6 +22,7 @@ const KIND: Record<Kind, { label: string; field: 'contentSid' | 'metaName'; plac
 }
 
 export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number }) {
+  const { t } = useI18n()
   const { canAccess } = useRole()
   const canEdit = canAccess(['admin'])
   const [purpose, setPurpose] = useState<TemplatePurpose>('follow_up')
@@ -33,9 +36,9 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
 
   const load = useCallback(() => {
     fetch('/api/settings/whatsapp-templates').then(r => r.json()).then(j => {
-      if (!j?.success) { setError(j?.error || 'Could not load the templates'); return }
+      if (!j?.success) { setError(j?.error || msg('Could not load the templates')); return }
       setError(null); setRows(j.data.templates); setProvider(j.data.provider === 'meta' ? 'meta' : 'twilio')
-    }).catch(() => setError('Could not load the templates'))
+    }).catch(() => setError(msg('Could not load the templates')))
   }, [])
   useEffect(() => { load() }, [load, refreshKey])
 
@@ -46,7 +49,7 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
     }).catch(() => null)
     const j = await r?.json().catch(() => null)
     setBusy(false)
-    if (!r?.ok || !j?.success) { showToast('error', j?.error || 'Could not save'); return }
+    if (!r?.ok || !j?.success) { showToast('error', t(j?.error || 'Could not save')); return }
     showToast('success', done)
     setIds({}); setBlanks({}); setAdding('')
     load()
@@ -63,8 +66,8 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
           <>
             <code className="min-w-0 break-all text-xs text-gray-600">{id}</code>
             {canEdit && (
-              <button type="button" disabled={busy} onClick={() => save(language, { [KIND[kind].field]: '' }, `${KIND[kind].label} template removed`)} className="ml-auto text-xs text-red-600 hover:underline disabled:opacity-50">
-                Remove
+              <button type="button" disabled={busy} onClick={() => save(language, { [KIND[kind].field]: '' }, t('{name} template removed', { name: KIND[kind].label }))} className="ml-auto text-xs text-red-600 hover:underline disabled:opacity-50">
+                {t('Remove')}
               </button>
             )}
           </>
@@ -74,19 +77,19 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
               value={ids[key] ?? ''}
               onChange={e => setIds(d => ({ ...d, [key]: e.target.value }))}
               placeholder={KIND[kind].placeholder}
-              aria-label={`${FOLLOW_UP_LANGUAGE_NAMES[language]}, ${KIND[kind].label}`}
+              aria-label={`${t(FOLLOW_UP_LANGUAGE_NAMES[language])}, ${KIND[kind].label}`}
               className="min-w-[10rem] flex-1 px-3 py-1.5 text-sm border border-gray-200 rounded-lg font-mono"
             />
             <button
               type="button"
               disabled={busy || !typed}
-              onClick={() => save(language, { [KIND[kind].field]: typed }, `${FOLLOW_UP_LANGUAGE_NAMES[language]} template saved`)}
+              onClick={() => save(language, { [KIND[kind].field]: typed }, t('{name} template saved', { name: t(FOLLOW_UP_LANGUAGE_NAMES[language]) }))}
               className="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
             >
-              Save
+              {t('Save')}
             </button>
           </>
-        ) : <span className="text-xs text-gray-500">Not set up</span>}
+        ) : <span className="text-xs text-gray-500">{t('Not set up')}</span>}
       </div>
     )
   }
@@ -99,14 +102,13 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
       <div className="flex items-center gap-2 mb-2">
         <Clock className="w-4 h-4 text-gray-500" />
-        <h2 className="text-sm font-semibold text-gray-900">When they have been quiet for 24 hours</h2>
+        <h2 className="text-sm font-semibold text-gray-900">{t('When they have been quiet for 24 hours')}</h2>
       </div>
       <p className="text-xs text-gray-600 mb-4">
-        You can type freely only within 24 hours of somebody&rsquo;s last message. After that, WhatsApp delivers only a template
-        it approved. Autoura uses yours, in the client&rsquo;s language when you have it, else in English.
+        {t('You can type freely only within 24 hours of somebody’s last message. After that, WhatsApp delivers only a template it approved. Autoura uses yours, in the client’s language when you have it, else in English.')}
       </p>
 
-      <div role="tablist" aria-label="What the template is for" className="mb-3 flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label={t('What the template is for')} className="mb-3 flex flex-wrap gap-1.5">
         {PURPOSES.map(p => {
           const ready = rows?.some(r => r.purpose === p && !r.problem)
           return (
@@ -115,20 +117,20 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
               onClick={() => { setPurpose(p); setAdding(''); setIds({}); setBlanks({}) }}
               className={`rounded-full border px-3 py-1 text-xs font-medium ${p === purpose ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}
             >
-              {purposeInfo(p).label}{rows && !ready ? ' (none ready)' : ''}
+              {t(purposeInfo(p).label)}{rows && !ready ? ` ${t('(none ready)')}` : ''}
             </button>
           )
         })}
       </div>
-      <p className="mb-2 text-xs text-gray-600">Used when: {purposeInfo(purpose).when}</p>
+      <p className="mb-2 text-xs text-gray-600">{t('Used when: {when}', { when: t(purposeInfo(purpose).when) })}</p>
 
       {error ? (
-        <p className="text-sm text-red-700">{error} <button type="button" onClick={load} className="underline">Try again</button></p>
+        <p className="text-sm text-red-700">{t(error)} <button type="button" onClick={load} className="underline">{t('Try again')}</button></p>
       ) : !rows ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> {t('Loading…')}</div>
       ) : (
         <>
-          {shown.length === 0 && <p className="py-2 text-sm text-gray-500">None yet. Without one, Autoura tells you the message cannot go.</p>}
+          {shown.length === 0 && <p className="py-2 text-sm text-gray-500">{t('None yet. Without one, Autoura tells you the message cannot go.')}</p>}
           <div className="divide-y divide-gray-100">
             {shown.map(language => {
               const row = saved.find(r => r.language === language)
@@ -137,12 +139,12 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
               return (
                 <div key={language} className="space-y-1.5 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-medium text-gray-800">{FOLLOW_UP_LANGUAGE_NAMES[language]}</p>
+                    <p className="text-sm font-medium text-gray-800">{t(FOLLOW_UP_LANGUAGE_NAMES[language])}</p>
                     {row && (row.problem
-                      ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{row.problem}</span>
-                      : <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">Ready</span>)}
+                      ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{templateProblem(row, provider, t) ?? row.problem}</span>
+                      : <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">{t('Ready')}</span>)}
                   </div>
-                  {row?.rejectionReason && <p className="text-xs text-red-700">WhatsApp&rsquo;s reason: {row.rejectionReason}</p>}
+                  {row?.rejectionReason && <p className="text-xs text-red-700">{t('WhatsApp’s reason: {reason}', { reason: row.rejectionReason })}</p>}
                   {row?.body && <p className="whitespace-pre-line text-xs text-gray-600">{row.body}</p>}
                   {row && canEdit && (
                     <>
@@ -150,10 +152,10 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
                       {blanks[language] && (
                         <button
                           type="button" disabled={busy || fields.length < count || fields.some(f => !f)}
-                          onClick={() => save(language, { fields }, 'Blanks saved')}
+                          onClick={() => save(language, { fields }, t('Blanks saved'))}
                           className="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                         >
-                          Save blanks
+                          {t('Save blanks')}
                         </button>
                       )}
                     </>
@@ -167,11 +169,11 @@ export default function TemplatesCard({ refreshKey = 0 }: { refreshKey?: number 
           </div>
           {canEdit && !adding && (
             <select
-              value="" aria-label="Add a language" onChange={e => setAdding(e.target.value as FollowUpLanguage)}
+              value="" aria-label={t('Add a language')} onChange={e => setAdding(e.target.value as FollowUpLanguage)}
               className="mt-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-white"
             >
-              <option value="">Add a template that is approved already…</option>
-              {free.map(l => <option key={l} value={l}>{FOLLOW_UP_LANGUAGE_NAMES[l]}</option>)}
+              <option value="">{t('Add a template that is approved already…')}</option>
+              {free.map(l => <option key={l} value={l}>{t(FOLLOW_UP_LANGUAGE_NAMES[l])}</option>)}
             </select>
           )}
         </>

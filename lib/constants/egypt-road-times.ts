@@ -6,7 +6,9 @@
 // Driving times are free-flow estimates: real ones are usually longer, so a
 // company's own figure (road_times, migration 497) always wins.
 
-export const ROAD_TIMES_CREDIT = 'Road distances © OpenStreetMap contributors (ODbL)'
+import { msg } from '@/lib/i18n/core'
+
+export const ROAD_TIMES_CREDIT = msg('Road distances © OpenStreetMap contributors (ODbL)')
 export const ROAD_TIMES_DATE = '2026-12-03'
 
 /** "aswan|luxor" → [km, minutes]; the pair is lower-case and in alphabetical order. */

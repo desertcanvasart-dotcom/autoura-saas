@@ -7,6 +7,7 @@
 // A name that lands on no fee would price as nothing, so the library shows it
 // before any trip is built from the block.
 
+import type { Phrase } from '@/lib/i18n/core'
 import { aliasHealth, type FeeName } from '@/lib/pricing/alias-admin'
 import { resolveAttractionAlias } from '@/lib/pricing/attraction-aliases'
 import { COMBO_SEPARATOR } from '@/lib/pricing/alias-shared'
@@ -17,6 +18,8 @@ export interface AttractionCheck {
   /** The fee(s) it prices as, when it lands. */
   fees?: string[]
   problem?: string
+  /** The same sentence as a phrase, for the reader's language. */
+  said?: Phrase
 }
 
 export function checkBlockAttractions(
@@ -29,6 +32,6 @@ export function checkBlockAttractions(
     const health = aliasHealth(canonical, fees)
     return health.ok
       ? { name, ok: true, fees: health.fees }
-      : { name, ok: false, problem: health.problem }
+      : { name, ok: false, problem: health.problem, said: health.said }
   })
 }

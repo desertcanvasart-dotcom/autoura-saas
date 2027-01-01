@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -31,7 +32,7 @@ export async function POST() {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     const { data: existing, error: readError } = await supabase
@@ -41,7 +42,7 @@ export async function POST() {
       .eq('is_active', true)
     if (readError) {
       console.error('Starter templates: could not read existing templates:', readError.message)
-      return NextResponse.json({ success: false, error: 'Could not read your templates' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Could not read your templates') }, { status: 500 })
     }
 
     const taken = new Set((existing ?? []).map(r => (r.name || '').trim().toLowerCase()))
@@ -71,7 +72,7 @@ export async function POST() {
     const { error: insertError } = await supabase.from('message_templates').insert(rows)
     if (insertError) {
       console.error('Starter templates: insert failed:', insertError.message)
-      return NextResponse.json({ success: false, error: 'Could not add the starter templates' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Could not add the starter templates') }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -81,6 +82,6 @@ export async function POST() {
     })
   } catch (error) {
     console.error('Starter templates POST error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

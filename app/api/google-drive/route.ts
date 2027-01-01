@@ -5,6 +5,7 @@
 // POST   → the Google address to send an admin to, to connect.
 // DELETE → forget the connection (admins). Files already saved stay in Drive.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleAllows, roleDenied } from '@/lib/api-role-gate'
@@ -33,7 +34,7 @@ export async function GET() {
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
     console.error('GET google-drive:', err)
-    return NextResponse.json({ success: false, error: 'Could not check the Google Drive connection.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not check the Google Drive connection.') }, { status: 500 })
   }
 }
 
@@ -45,7 +46,7 @@ export async function POST() {
   const check = checkGoogleRedirect(process.env.GOOGLE_REDIRECT_URI, process.env.NEXT_PUBLIC_APP_URL)
   if (!check.ok) {
     console.error('Google Drive connect blocked:', check.hint)
-    return NextResponse.json({ success: false, error: 'The Google connection is not set up correctly on this server.' }, { status: 503 })
+    return NextResponse.json({ success: false, error: msg('The Google connection is not set up correctly on this server.') }, { status: 503 })
   }
   return NextResponse.json({ success: true, data: { authUrl: driveAuthUrl(auth.user.id, auth.tenant_id) } })
 }
@@ -60,6 +61,6 @@ export async function DELETE() {
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error('DELETE google-drive:', err)
-    return NextResponse.json({ success: false, error: 'Could not disconnect Google Drive.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not disconnect Google Drive.') }, { status: 500 })
   }
 }

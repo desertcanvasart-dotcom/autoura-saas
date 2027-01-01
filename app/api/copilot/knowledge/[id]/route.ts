@@ -3,6 +3,7 @@
 // DELETE /api/copilot/knowledge/[id] — delete (cascades to chunks)
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -35,10 +36,10 @@ export async function PATCH(
     .single()
 
   if (existingErr || !existing || existing.tenant_id !== tenant_id) {
-    return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
   }
   if (existing.parent_id) {
-    return NextResponse.json({ success: false, error: 'Cannot edit a chunk directly — edit the parent entry' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Cannot edit a chunk directly — edit the parent entry') }, { status: 400 })
   }
 
   // Toggle-only update (no re-embed)
@@ -47,7 +48,7 @@ export async function PATCH(
     if (typeof is_active === 'boolean') patch.is_active = is_active
     if (metadata) patch.metadata = metadata
     if (Object.keys(patch).length === 0) {
-      return NextResponse.json({ success: false, error: 'Nothing to update' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Nothing to update') }, { status: 400 })
     }
     // Propagate is_active to chunks
     if (typeof is_active === 'boolean') {
@@ -65,12 +66,12 @@ export async function PATCH(
 
   // Full re-embed path
   if (!content || !content.trim()) {
-    return NextResponse.json({ success: false, error: 'content is required for re-embed' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('content is required for re-embed') }, { status: 400 })
   }
 
   const chunks = chunkText(content)
   if (chunks.length === 0) {
-    return NextResponse.json({ success: false, error: 'content empty after normalization' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('content empty after normalization') }, { status: 400 })
   }
 
   const buildQueryText = (chunk: string) => {
@@ -100,7 +101,7 @@ export async function PATCH(
   if (purgeErr) {
     console.error(`[copilot/knowledge PUT] purging old chunks failed for ${id}:`, purgeErr.message)
     return NextResponse.json(
-      { error: 'Could not replace the existing chunks — entry left unchanged' },
+      { error: msg('Could not replace the existing chunks — entry left unchanged') },
       { status: 500 }
     )
   }
@@ -124,7 +125,7 @@ export async function PATCH(
     .single()
 
   if (parentErr || !updatedParent) {
-    return NextResponse.json({ success: false, error: parentErr?.message || 'Update failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: parentErr?.message || msg('Update failed') }, { status: 500 })
   }
 
   if (chunks.length > 1) {
@@ -170,10 +171,10 @@ export async function DELETE(
     .single()
 
   if (!existing || existing.tenant_id !== tenant_id) {
-    return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
   }
   if (existing.parent_id) {
-    return NextResponse.json({ success: false, error: 'Cannot delete a chunk — delete the parent' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Cannot delete a chunk — delete the parent') }, { status: 400 })
   }
 
   const { error } = await supabase.from('copilot_knowledge').delete().eq('id', id)

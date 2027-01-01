@@ -9,6 +9,8 @@
 // redefined in 341) so the database can seed a brand-new tenant without the
 // app in the loop.
 
+import { msg } from '@/lib/i18n/core'
+
 export const VOCABULARY_KINDS = [
   'tier', 'supplier_type', 'board_basis', 'vehicle_type',
   'cruise_cabin', 'sleeper_cabin', 'meal_type', 'hotel_property_type',
@@ -37,20 +39,20 @@ export type VocabularyGroup = (typeof VOCABULARY_GROUPS)[number]
 /** The built-in supplier kinds the app knows how to treat. An agency's
  *  supplier type entry points at one of these; the label is theirs. */
 export const SUPPLIER_BEHAVIORS = [
-  { key: 'hotel', label: 'Hotel', effect: 'Properties tab (hotels); picked by hotel rates' },
-  { key: 'transport_company', label: 'Transport company', effect: 'Rates tab; picked by transport rates' },
-  { key: 'airline', label: 'Airline', effect: 'Picked by flight rates' },
-  { key: 'train_operator', label: 'Train operator', effect: 'Properties tab (trains); picked by train rates' },
-  { key: 'driver', label: 'Driver', effect: 'Rates tab; commissions' },
-  { key: 'guide', label: 'Guide', effect: 'Picked by guide rates; commissions' },
-  { key: 'cruise', label: 'Cruise line', effect: 'Properties tab (ships); picked by cruise rates' },
-  { key: 'activity_provider', label: 'Activity provider', effect: 'Picked by activity rates' },
-  { key: 'attraction', label: 'Attraction', effect: 'Picked by entrance fees' },
-  { key: 'tour_operator', label: 'Tour operator', effect: 'Partner agencies' },
-  { key: 'ground_handler', label: 'Ground handler', effect: 'Service orders; commissions' },
-  { key: 'restaurant', label: 'Restaurant', effect: 'Picked by meal rates' },
-  { key: 'shop', label: 'Shop', effect: 'Commissions' },
-  { key: 'other', label: 'Other', effect: 'No special behaviour' },
+  { key: 'hotel', label: msg('Hotel'), effect: msg('Properties tab (hotels); picked by hotel rates') },
+  { key: 'transport_company', label: msg('Transport company'), effect: msg('Rates tab; picked by transport rates') },
+  { key: 'airline', label: msg('Airline'), effect: msg('Picked by flight rates') },
+  { key: 'train_operator', label: msg('Train operator'), effect: msg('Properties tab (trains); picked by train rates') },
+  { key: 'driver', label: msg('Driver'), effect: msg('Rates tab; commissions') },
+  { key: 'guide', label: msg('Guide'), effect: msg('Picked by guide rates; commissions') },
+  { key: 'cruise', label: msg('Cruise line'), effect: msg('Properties tab (ships); picked by cruise rates') },
+  { key: 'activity_provider', label: msg('Activity provider'), effect: msg('Picked by activity rates') },
+  { key: 'attraction', label: msg('Attraction'), effect: msg('Picked by entrance fees') },
+  { key: 'tour_operator', label: msg('Tour operator'), effect: msg('Partner agencies') },
+  { key: 'ground_handler', label: msg('Ground handler'), effect: msg('Service orders; commissions') },
+  { key: 'restaurant', label: msg('Restaurant'), effect: msg('Picked by meal rates') },
+  { key: 'shop', label: msg('Shop'), effect: msg('Commissions') },
+  { key: 'other', label: msg('Other'), effect: msg('No special behaviour') },
 ] as const
 export type SupplierBehavior = (typeof SUPPLIER_BEHAVIORS)[number]['key']
 
@@ -127,20 +129,20 @@ export function validateVocabularyItem(input: {
   behavior?: string | null
   meta?: Record<string, unknown> | null
 }): VocabularyValidation {
-  if (!isVocabularyKind(input.kind)) return { ok: false, error: 'Unknown vocabulary kind' }
+  if (!isVocabularyKind(input.kind)) return { ok: false, error: msg('Unknown vocabulary kind') }
   const label = String(input.label ?? '').trim()
-  if (!label) return { ok: false, error: 'A label is required' }
+  if (!label) return { ok: false, error: msg('A label is required') }
   if (label.length > MAX_LABEL_LENGTH) return { ok: false, error: `Labels are at most ${MAX_LABEL_LENGTH} characters` }
-  if (!KEY_PATTERN.test(input.key)) return { ok: false, error: 'The key must be lowercase letters, digits and underscores' }
+  if (!KEY_PATTERN.test(input.key)) return { ok: false, error: msg('The key must be lowercase letters, digits and underscores') }
   if (input.kind === 'supplier_type') {
-    if (!isSupplierBehavior(input.behavior)) return { ok: false, error: 'A supplier type must behave like one of the built-in kinds' }
+    if (!isSupplierBehavior(input.behavior)) return { ok: false, error: msg('A supplier type must behave like one of the built-in kinds') }
   } else if (input.behavior) {
-    return { ok: false, error: 'Only supplier types carry a behaviour' }
+    return { ok: false, error: msg('Only supplier types carry a behaviour') }
   }
   if (input.kind === 'vehicle_type') {
     const min = Number(input.meta?.min_pax), max = Number(input.meta?.max_pax)
     if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min) {
-      return { ok: false, error: 'A vehicle type needs a passenger range (minimum 1, maximum at least the minimum)' }
+      return { ok: false, error: msg('A vehicle type needs a passenger range (minimum 1, maximum at least the minimum)') }
     }
   }
   return { ok: true }

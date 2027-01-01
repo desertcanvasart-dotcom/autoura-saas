@@ -8,6 +8,7 @@
 //
 // Owner/admin only. Migration 469, docs/transport-zones/PLAN.md step 1.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { ZONE_COLS, ZONE_WRITE_DENIED, ZONE_WRITE_ROLES, canDeleteZone, validateZone, zoneInUseError, zonesOfCity } from '@/lib/rates/city-zones'
@@ -21,14 +22,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!ZONE_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: ZONE_WRITE_DENIED }, { status: 403 })
 
     const { id } = await params
     const { data: all, error: readError } = await supabase.from('city_zones').select('id, city, key, label, is_default, rank').eq('tenant_id', tenant_id)
     if (readError) throw readError
     const current = (all ?? []).find(z => z.id === id)
-    if (!current) return NextResponse.json({ success: false, error: 'Zone not found' }, { status: 404 })
+    if (!current) return NextResponse.json({ success: false, error: msg('Zone not found') }, { status: 404 })
     const siblings = zonesOfCity(all ?? [], current.city)
     const now = new Date().toISOString()
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
@@ -75,7 +76,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('PATCH zones error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to update the zone' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to update the zone') }, { status: 500 })
   }
 }
 
@@ -84,14 +85,14 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!ZONE_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: ZONE_WRITE_DENIED }, { status: 403 })
 
     const { id } = await params
     const { data: all, error: readError } = await supabase.from('city_zones').select('id, city, key, label, is_default').eq('tenant_id', tenant_id)
     if (readError) throw readError
     const current = (all ?? []).find(z => z.id === id)
-    if (!current) return NextResponse.json({ success: false, error: 'Zone not found' }, { status: 404 })
+    if (!current) return NextResponse.json({ success: false, error: msg('Zone not found') }, { status: 404 })
     const verdict = canDeleteZone(current, all ?? [])
     if (!verdict.ok) return NextResponse.json({ success: false, error: verdict.error }, { status: 400 })
     // A zone hotels are in, or transport cards price, stays (migrations 470,
@@ -107,10 +108,10 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
     const { data, error } = await supabase.from('city_zones').delete().eq('id', id).eq('tenant_id', tenant_id).select('id')
     if (error) throw error
-    if (!data || data.length === 0) return NextResponse.json({ success: false, error: 'Zone not found' }, { status: 404 })
+    if (!data || data.length === 0) return NextResponse.json({ success: false, error: msg('Zone not found') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE zones error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to delete the zone' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to delete the zone') }, { status: 500 })
   }
 }

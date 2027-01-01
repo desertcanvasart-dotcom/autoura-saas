@@ -8,6 +8,7 @@
 //
 // Server only. The token never leaves this file's callers.
 
+import { msg } from '@/lib/i18n/core'
 import { createOAuthClient, getTokensFromCode, getUserEmail } from '@/lib/gmail'
 import { google } from '@/lib/google'
 import { isInvalidGrant } from '@/lib/gmail-revoke'
@@ -135,13 +136,13 @@ export interface DriveProblem { status: number; error: string; reconnect: boolea
 /** What went wrong at Google, in words for the operator. */
 export function driveProblem(err: unknown): DriveProblem {
   if (isInvalidGrant(err)) {
-    return { status: 409, reconnect: true, error: 'Google Drive needs to be connected again. An admin can do it in Settings → Google Drive.' }
+    return { status: 409, reconnect: true, error: msg('Google Drive needs to be connected again. An admin can do it in Settings → Google Drive.') }
   }
   const e = err as { message?: string; response?: { data?: unknown } } | null
   const text = `${e?.message ?? ''} ${JSON.stringify(e?.response?.data ?? '')}`
-  if (/storageQuotaExceeded/i.test(text)) return { status: 507, reconnect: false, error: 'The Google Drive is full. Free some space in it, then save again.' }
+  if (/storageQuotaExceeded/i.test(text)) return { status: 507, reconnect: false, error: msg('The Google Drive is full. Free some space in it, then save again.') }
   if (/accessNotConfigured|has not been used in project|SERVICE_DISABLED/i.test(text)) {
-    return { status: 503, reconnect: false, error: 'Google Drive is not switched on for Autoura yet: the Google Drive API has to be enabled in Google Cloud.' }
+    return { status: 503, reconnect: false, error: msg('Google Drive is not switched on for Autoura yet: the Google Drive API has to be enabled in Google Cloud.') }
   }
-  return { status: 502, reconnect: false, error: 'Google Drive did not accept the sheet. Please try again.' }
+  return { status: 502, reconnect: false, error: msg('Google Drive did not accept the sheet. Please try again.') }
 }

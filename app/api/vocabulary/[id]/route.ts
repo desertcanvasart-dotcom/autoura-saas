@@ -10,6 +10,7 @@
 // Admin-only; the row is fetched with the caller's RLS client first, so an
 // entry outside the caller's tenant is simply not found.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import {
@@ -30,11 +31,11 @@ export async function GET(_request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase } = auth
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { id } = await params
     const { data: current } = await supabase.from('tenant_vocabularies').select('id, tenant_id, kind, key, label').eq('id', id).maybeSingle()
-    if (!current || !isVocabularyKind(current.kind)) return NextResponse.json({ success: false, error: 'Entry not found' }, { status: 404 })
+    if (!current || !isVocabularyKind(current.kind)) return NextResponse.json({ success: false, error: msg('Entry not found') }, { status: 404 })
 
     const usage = current.kind === 'vehicle_type' && current.tenant_id
       ? await vehicleTypeUsage(supabase, current.tenant_id, current.key)
@@ -42,7 +43,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     return NextResponse.json({ success: true, data: { usage, warning: usage ? vehicleInUseWarning(current.label, usage) : null } })
   } catch (error) {
     console.error('GET vocabulary usage error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -51,12 +52,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, role } = auth
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: WRITE_DENIED }, { status: 403 })
 
     const { id } = await params
     const { data: current } = await supabase.from('tenant_vocabularies').select(COLS).eq('id', id).maybeSingle()
-    if (!current || !isVocabularyKind(current.kind)) return NextResponse.json({ success: false, error: 'Entry not found' }, { status: 404 })
+    if (!current || !isVocabularyKind(current.kind)) return NextResponse.json({ success: false, error: msg('Entry not found') }, { status: 404 })
 
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
@@ -94,11 +95,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     const { data, error } = await supabase.from('tenant_vocabularies').update(patch).eq('id', id).select(COLS).maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Entry not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Entry not found') }, { status: 404 })
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('PATCH vocabulary error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -107,12 +108,12 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, role } = auth
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: WRITE_DENIED }, { status: 403 })
 
     const { id } = await params
     const { data: current } = await supabase.from('tenant_vocabularies').select('id, tenant_id, kind, key, label').eq('id', id).maybeSingle()
-    if (!current || !isVocabularyKind(current.kind)) return NextResponse.json({ success: false, error: 'Entry not found' }, { status: 404 })
+    if (!current || !isVocabularyKind(current.kind)) return NextResponse.json({ success: false, error: msg('Entry not found') }, { status: 404 })
 
     // A vehicle rates still use: deleting it orphans them (they keep a key
     // the list no longer holds), so only on an explicit go-ahead.
@@ -145,6 +146,6 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE vocabulary error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }

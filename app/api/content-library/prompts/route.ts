@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     const authResult = await requireAuth()
     if (authResult.error !== null) return NextResponse.json({ error: authResult.error }, { status: authResult.status })
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ error: msg('Auth failed') }, { status: 401 })
 
     const { searchParams } = new URL(request.url)
     const purpose = searchParams.get('purpose')
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(data || [])
   } catch (error) {
     console.error('Prompts GET error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -53,13 +54,13 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id, user } = authResult
-    if (!supabase || !user) return NextResponse.json({ error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !user) return NextResponse.json({ error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { name, purpose, description, system_prompt, user_prompt_template, variables, model, temperature, max_tokens, is_default } = body
 
     if (!name || !purpose || !user_prompt_template) {
-      return NextResponse.json({ error: 'name, purpose, and user_prompt_template are required' }, { status: 400 })
+      return NextResponse.json({ error: msg('name, purpose, and user_prompt_template are required') }, { status: 400 })
     }
     if (!VALID_PURPOSES.includes(purpose)) {
       return NextResponse.json({ error: `Invalid purpose. Must be one of: ${VALID_PURPOSES.join(', ')}` }, { status: 400 })
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
 
     const finalTemperature = temperature ?? 0.7
     if (finalTemperature < 0 || finalTemperature > 2) {
-      return NextResponse.json({ error: 'Temperature must be between 0 and 2' }, { status: 400 })
+      return NextResponse.json({ error: msg('Temperature must be between 0 and 2') }, { status: 400 })
     }
 
     // If setting as default, unset other defaults for this purpose
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
     console.error('Prompts POST error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -120,17 +121,17 @@ export async function PATCH(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { id, ...updates } = body
 
-    if (!id) return NextResponse.json({ error: 'Template ID is required' }, { status: 400 })
+    if (!id) return NextResponse.json({ error: msg('Template ID is required') }, { status: 400 })
     if (updates.purpose && !VALID_PURPOSES.includes(updates.purpose)) {
       return NextResponse.json({ error: `Invalid purpose` }, { status: 400 })
     }
     if (updates.temperature !== undefined && (updates.temperature < 0 || updates.temperature > 2)) {
-      return NextResponse.json({ error: 'Temperature must be between 0 and 2' }, { status: 400 })
+      return NextResponse.json({ error: msg('Temperature must be between 0 and 2') }, { status: 400 })
     }
 
     if (updates.is_default === true) {
@@ -151,7 +152,7 @@ export async function PATCH(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data)
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -163,22 +164,22 @@ export async function DELETE(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ error: msg('Auth failed') }, { status: 401 })
 
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
-    if (!id) return NextResponse.json({ error: 'Template ID is required' }, { status: 400 })
+    if (!id) return NextResponse.json({ error: msg('Template ID is required') }, { status: 400 })
 
     const { data: template } = await supabase.from('prompt_templates').select('is_default').eq('id', id).single()
     if (template?.is_default) {
-      return NextResponse.json({ error: 'Cannot delete default template. Set another as default first.' }, { status: 400 })
+      return NextResponse.json({ error: msg('Cannot delete default template. Set another as default first.') }, { status: 400 })
     }
 
     const { error } = await supabase.from('prompt_templates').delete().eq('id', id)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ success: true })
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 

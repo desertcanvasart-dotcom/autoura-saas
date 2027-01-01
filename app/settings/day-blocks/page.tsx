@@ -20,6 +20,9 @@ import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { DAY_TYPES, nightLabel, sheetRowFromBlock, SHEET_COLUMNS, type DayBlock } from '@/lib/day-blocks/blocks'
 import { BLOCK_WRITE_DENIED } from '@/lib/day-blocks/access'
 import { packageLength } from '@/lib/pricing/land-package'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { msg, type Phrase, type Words } from '@/lib/i18n/core'
 
 interface AttractionCheck { name: string; ok: boolean; fees?: string[]; problem?: string }
 interface BlockRow extends DayBlock {
@@ -38,20 +41,23 @@ interface Notice { kind: 'success' | 'error'; text: string }
 interface PackageOption { id: string; package_name: string; duration_days: number }
 
 const TYPE_LABEL: Record<string, string> = {
-  arrival: 'Arrival', tour: 'Tour', transfer: 'Transfer', cruise: 'Cruise', free: 'Free', departure: 'Departure',
+  arrival: msg('Arrival'), tour: msg('Tour'), transfer: msg('Transfer'), cruise: msg('Cruise'), free: msg('Free'), departure: msg('Departure'),
 }
 const GUIDE_LABEL: Record<string, string> = {
-  egyptologist: 'Egyptologist', assistant: 'English-speaking assistant', spot: 'Spot guide', none: 'No guide',
+  egyptologist: msg('Egyptologist'), assistant: msg('English-speaking assistant'), spot: msg('Spot guide'), none: msg('No guide'),
 }
 
-function mealsLabel(b: DayBlock): string {
+const MEAL_LABEL = { breakfast: msg('Breakfast'), lunch: msg('Lunch'), dinner: msg('Dinner') }
+
+function mealsLabel(b: DayBlock, t: Words['t']): string {
   const parts = (['breakfast', 'lunch', 'dinner'] as const)
     .filter(m => b.meals?.[m]?.included)
-    .map(m => `${m[0].toUpperCase()}${m.slice(1)}${b.meals[m].venue ? ` (${b.meals[m].venue})` : ''}`)
-  return parts.length ? parts.join(', ') : 'No meals'
+    .map(m => `${t(MEAL_LABEL[m])}${b.meals[m].venue ? ` (${b.meals[m].venue})` : ''}`)
+  return parts.length ? parts.join(', ') : t('No meals')
 }
 
 export default function DayBlocksPage() {
+  const { t, tn } = useI18n()
   const dialog = useConfirmDialog()
   const [blocks, setBlocks] = useState<BlockRow[]>([])
   const [canWrite, setCanWrite] = useState(false)
@@ -94,6 +100,8 @@ export default function DayBlocksPage() {
       (!q || [b.code, b.name, b.city, b.to_city, ...b.shorthand, ...b.attractions].some(v => String(v ?? '').toLowerCase().includes(q))))
   }, [blocks, query, typeFilter])
 
+  // Why an attraction reaches no fee, in the reader's language.
+  const said = (c: { problem?: string; said?: Phrase }) => c.said ? t(c.said.text, c.said.vars) : c.problem
   const unpriced = blocks.filter(b => b.is_active && b.attraction_checks.some(c => !c.ok)).length
 
   const sendImport = async (csv: string, apply: boolean): Promise<ImportSummary | null> => {
@@ -104,7 +112,7 @@ export default function DayBlocksPage() {
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok || !json?.success) {
-      setNotice({ kind: 'error', text: json?.error || 'The import did not go through. Try again.' })
+      setNotice({ kind: 'error', text: t(json?.error || 'The import did not go through. Try again.') })
       return null
     }
     return json.data as ImportSummary
@@ -112,7 +120,7 @@ export default function DayBlocksPage() {
 
   const onFile = async (file: File) => {
     if (!/\.csv$/i.test(file.name)) {
-      setNotice({ kind: 'error', text: 'Save the sheet as CSV (File → Download → CSV in Google Sheets, or Save As → CSV in Excel), then import that file.' })
+      setNotice({ kind: 'error', text: t('Save the sheet as CSV (File → Download → CSV in Google Sheets, or Save As → CSV in Excel), then import that file.') })
       return
     }
     setBusy('import')
@@ -134,7 +142,7 @@ export default function DayBlocksPage() {
       const summary = await sendImport(pending.csv, true)
       if (!summary) return
       setPending(null)
-      setNotice({ kind: 'success', text: `Imported: ${summary.added.length} added, ${summary.updated.length} updated.` })
+      setNotice({ kind: 'success', text: t('Imported: {added} added, {updated} updated.', { added: summary.added.length, updated: summary.updated.length }) })
       await load()
     } finally {
       setBusy(null)
@@ -156,7 +164,7 @@ export default function DayBlocksPage() {
     try {
       const res = await fetch(`/api/day-blocks/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active: isActive }) })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json?.success) { setNotice({ kind: 'error', text: json?.error || 'That did not save.' }); return }
+      if (!res.ok || !json?.success) { setNotice({ kind: 'error', text: t(json?.error || 'That did not save.') }); return }
       await load()
     } finally {
       setBusy(null)
@@ -173,7 +181,7 @@ export default function DayBlocksPage() {
         body: JSON.stringify(id ? { land_package_id: id, land_package_day: Number(day) } : { land_package_id: null }),
       })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json?.success) { setNotice({ kind: 'error', text: json?.error || 'That did not save.' }); return }
+      if (!res.ok || !json?.success) { setNotice({ kind: 'error', text: t(json?.error || 'That did not save.') }); return }
       await load()
     } finally {
       setBusy(null)
@@ -181,13 +189,13 @@ export default function DayBlocksPage() {
   }
 
   const remove = async (b: BlockRow) => {
-    const ok = await dialog.confirm({ message: `Remove ${b.code} (${b.name}) from your day blocks?`, variant: 'danger', confirmText: 'Remove' })
+    const ok = await dialog.confirm({ message: t('Remove {code} ({name}) from your day blocks?', { code: b.code, name: b.name }), variant: 'danger', confirmText: t('Remove') })
     if (!ok) return
     setBusy(b.id)
     try {
       const res = await fetch(`/api/day-blocks/${b.id}`, { method: 'DELETE' })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json?.success) { setNotice({ kind: 'error', text: json?.error || 'That did not remove.' }); return }
+      if (!res.ok || !json?.success) { setNotice({ kind: 'error', text: t(json?.error || 'That did not remove.') }); return }
       await load()
     } finally {
       setBusy(null)
@@ -205,18 +213,18 @@ export default function DayBlocksPage() {
               disabled={busy !== null}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-[#4a5c35] disabled:opacity-50"
             >
-              {busy === 'import' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />} Import sheet (CSV)
+              {busy === 'import' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />} {t('Import sheet (CSV)')}
             </button>
           </>
         ) : (
-          <span className="text-xs text-gray-500">{BLOCK_WRITE_DENIED}</span>
+          <span className="text-xs text-gray-500">{t(BLOCK_WRITE_DENIED)}</span>
         )}
         <button
           onClick={exportSheet}
           disabled={state !== 'ready'}
           className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-primary-500 border border-primary-500/40 rounded-lg hover:bg-primary-500/5 disabled:opacity-50"
         >
-          <Download className="w-4 h-4" /> {blocks.length ? 'Export sheet' : 'Download an empty sheet'}
+          <Download className="w-4 h-4" /> {blocks.length ? t('Export sheet') : t('Download an empty sheet')}
         </button>
       </div>
 
@@ -229,43 +237,43 @@ export default function DayBlocksPage() {
 
       {pending && (
         <div className="border border-amber-200 bg-amber-50 rounded-lg p-4 space-y-2">
-          <p className="text-sm font-semibold text-gray-900">{pending.fileName}: what the import would do</p>
+          <p className="text-sm font-semibold text-gray-900">{t('{file}: what the import would do', { file: pending.fileName })}</p>
           <ul className="text-sm text-gray-700 space-y-0.5">
-            <li>{pending.summary.added.length} new block(s){pending.summary.added.length ? `: ${pending.summary.added.join(', ')}` : ''}</li>
+            <li>{t('{count} new block(s)', { count: pending.summary.added.length })}{pending.summary.added.length ? `: ${pending.summary.added.join(', ')}` : ''}</li>
             <li>
-              {pending.summary.updated.length} changed
+              {t('{count} changed', { count: pending.summary.updated.length })}
               {pending.summary.updated.length ? `: ${pending.summary.updated.map(u => `${u.code} (${u.changed.join(', ')})`).join('; ')}` : ''}
             </li>
-            <li>{pending.summary.unchanged.length} unchanged</li>
+            <li>{t('{count} unchanged', { count: pending.summary.unchanged.length })}</li>
           </ul>
           {pending.summary.problems.length > 0 && (
             <div>
-              <p className="text-sm font-medium text-red-800">These rows cannot be read and will not be imported:</p>
+              <p className="text-sm font-medium text-red-800">{t('These rows cannot be read and will not be imported:')}</p>
               <ul className="text-xs text-red-800 space-y-0.5 mt-1">
                 {pending.summary.problems.map(p => (
-                  <li key={p.row}>Row {p.row}{p.code ? ` (${p.code})` : ''}: {p.errors.join(' ')}</li>
+                  <li key={p.row}>{t('Row {number}', { number: p.row })}{p.code ? ` (${p.code})` : ''}: {p.errors.join(' ')}</li>
                 ))}
               </ul>
             </div>
           )}
-          <p className="text-xs text-gray-600">Blocks the sheet does not mention are kept as they are.</p>
+          <p className="text-xs text-gray-600">{t('Blocks the sheet does not mention are kept as they are.')}</p>
           <div className="flex gap-2 pt-1">
             <button
               onClick={applyImport}
               disabled={busy !== null || pending.summary.added.length + pending.summary.updated.length === 0}
               className="px-3 py-1.5 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-[#4a5c35] disabled:opacity-50"
             >
-              {busy === 'apply' ? 'Importing…' : 'Import these changes'}
+              {busy === 'apply' ? t('Importing…') : t('Import these changes')}
             </button>
             <button onClick={() => setPending(null)} className="px-3 py-1.5 text-sm text-gray-700 border border-gray-300 rounded-lg hover:bg-white">
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>
       )}
 
-      {state === 'loading' && <p className="text-sm text-gray-500">Loading…</p>}
-      {state === 'failed' && <p className="text-sm text-red-700">Your day blocks could not be loaded. Refresh to try again.</p>}
+      {state === 'loading' && <p className="text-sm text-gray-500">{t('Loading…')}</p>}
+      {state === 'failed' && <p className="text-sm text-red-700">{t('Your day blocks could not be loaded. Refresh to try again.')}</p>}
 
       {state === 'ready' && (
         <>
@@ -273,8 +281,10 @@ export default function DayBlocksPage() {
             <div className="flex items-start gap-2 p-3 rounded-lg text-sm bg-amber-50 text-amber-900 border border-amber-200">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
               <span>
-                {unpriced} block(s) name an attraction that is not on your entrance fees, so it would price as nothing. Fix the
-                name in the sheet, or say which fee it means in <Link href="/settings/attraction-names" className="underline">Attraction names</Link>.
+                <SentenceWith
+                  text={t('{count} block(s) name an attraction that is not on your entrance fees, so it would price as nothing. Fix the name in the sheet, or say which fee it means in {link}.', { count: unpriced })}
+                  parts={{ link: <Link href="/settings/attraction-names" className="underline">{t('Attraction names')}</Link> }}
+                />
               </span>
             </div>
           )}
@@ -283,17 +293,17 @@ export default function DayBlocksPage() {
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search code, name, city, shorthand or attraction"
+              placeholder={t('Search code, name, city, shorthand or attraction')}
               className="flex-1 min-w-[200px] px-3 py-2 text-sm border border-gray-300 rounded-lg"
             />
-            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="px-3 py-2 text-sm border border-gray-300 rounded-lg" aria-label="Day type">
-              <option value="all">All day types</option>
-              {DAY_TYPES.map(t => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="px-3 py-2 text-sm border border-gray-300 rounded-lg" aria-label={t('Day type')}>
+              <option value="all">{t('All day types')}</option>
+              {DAY_TYPES.map(type => <option key={type} value={type}>{t(TYPE_LABEL[type], undefined, 'day')}</option>)}
             </select>
           </div>
 
           {blocks.length === 0 ? (
-            <p className="text-sm text-gray-500">No day blocks yet. Download the empty sheet, fill it in, and import it.</p>
+            <p className="text-sm text-gray-500">{t('No day blocks yet. Download the empty sheet, fill it in, and import it.')}</p>
           ) : (
             <div className="space-y-2">
               {shown.map(b => (
@@ -302,24 +312,24 @@ export default function DayBlocksPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs px-1.5 py-0.5 bg-gray-100 rounded">{b.code}</span>
-                        <span className="text-xs px-1.5 py-0.5 rounded bg-primary-500/10 text-[#4a5c35]">{TYPE_LABEL[b.day_type]}</span>
-                        {!b.is_active && <span className="text-xs text-gray-500">Switched off</span>}
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-primary-500/10 text-[#4a5c35]">{t(TYPE_LABEL[b.day_type], undefined, 'day')}</span>
+                        {!b.is_active && <span className="text-xs text-gray-500">{t('Switched off')}</span>}
                       </div>
                       <p className="text-sm font-medium text-gray-900 mt-1">{b.name}</p>
                       <p className="text-xs text-gray-600 mt-0.5 flex flex-wrap items-center gap-x-2">
-                        <span>{b.city ?? 'Any city'}{b.to_city && b.to_city !== b.city ? ` → ${b.to_city}` : ''}</span>
-                        <span className="flex items-center gap-1"><Moon className="w-3 h-3" /> {nightLabel(b)}</span>
-                        <span>{GUIDE_LABEL[b.guide]}</span>
-                        <span>{mealsLabel(b)}</span>
+                        <span>{b.city ?? t('Any city')}{b.to_city && b.to_city !== b.city ? ` → ${b.to_city}` : ''}</span>
+                        <span className="flex items-center gap-1"><Moon className="w-3 h-3" /> {nightLabel(b, { t, tn })}</span>
+                        <span>{t(GUIDE_LABEL[b.guide])}</span>
+                        <span>{mealsLabel(b, t)}</span>
                       </p>
                     </div>
                     {canWrite && (
                       <div className="flex items-center gap-2">
                         <label className="flex items-center gap-1.5 text-xs text-gray-600">
                           <input type="checkbox" checked={b.is_active} disabled={busy !== null} onChange={e => setActive(b, e.target.checked)} />
-                          In use
+                          {t('In use')}
                         </label>
-                        <button onClick={() => remove(b)} disabled={busy !== null} className="p-1.5 text-gray-400 hover:text-red-600" aria-label={`Remove ${b.code}`}>
+                        <button onClick={() => remove(b)} disabled={busy !== null} className="p-1.5 text-gray-400 hover:text-red-600" aria-label={t('Remove {name}', { name: b.code })}>
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -328,25 +338,25 @@ export default function DayBlocksPage() {
 
                   {(packages.length > 0 || b.land_package_id) && (
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-gray-600">Part of a land package:</span>
+                      <span className="text-gray-600">{t('Part of a land package:')}</span>
                       {canWrite ? (
                         <select
-                          aria-label={`Land package for ${b.code}`}
+                          aria-label={t('Land package for {code}', { code: b.code })}
                           value={b.land_package_id ? `${b.land_package_id}|${b.land_package_day ?? 1}` : ''}
                           disabled={busy !== null}
                           onChange={e => setPackage(b, e.target.value)}
                           className="rounded border border-gray-300 bg-white px-2 py-1"
                         >
-                          <option value="">No package</option>
+                          <option value="">{t('No package')}</option>
                           {packages.map(p => Array.from({ length: p.duration_days }, (_, i) => (
                             <option key={`${p.id}|${i + 1}`} value={`${p.id}|${i + 1}`}>
-                              {p.package_name} — day {i + 1} of {packageLength(p)}
+                              {t('{name} — day {day} of {length}', { name: p.package_name, day: i + 1, length: packageLength(p, { t, tn }) })}
                             </option>
                           )))}
                         </select>
                       ) : (
                         <span className="text-gray-800">
-                          {packages.find(p => p.id === b.land_package_id)?.package_name ?? 'a package'} — day {b.land_package_day ?? 1}
+                          {t('{name} — day {day}', { name: packages.find(p => p.id === b.land_package_id)?.package_name ?? t('a package'), day: b.land_package_day ?? 1 })}
                         </span>
                       )}
                     </div>
@@ -357,7 +367,7 @@ export default function DayBlocksPage() {
                       {b.attraction_checks.map(c => (
                         <span
                           key={c.name}
-                          title={c.ok ? `Priced as: ${c.fees?.join(' + ')}` : c.problem}
+                          title={c.ok ? t('Priced as: {fees}', { fees: c.fees?.join(' + ') ?? '' }) : said(c)}
                           className={`text-xs px-2 py-0.5 rounded border ${c.ok ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}
                         >
                           {c.ok ? '✓' : '!'} {c.name}
@@ -367,20 +377,20 @@ export default function DayBlocksPage() {
                   )}
                   {b.attraction_checks.some(c => !c.ok) && (
                     <ul className="mt-1 text-xs text-amber-900 space-y-0.5">
-                      {b.attraction_checks.filter(c => !c.ok).map(c => <li key={c.name}>{c.name}: {c.problem}</li>)}
+                      {b.attraction_checks.filter(c => !c.ok).map(c => <li key={c.name}>{c.name}: {said(c)}</li>)}
                     </ul>
                   )}
 
                   <div className="mt-2 text-xs text-gray-600 space-y-0.5">
-                    {b.photo_stops.length > 0 && <p>Photo stops: {b.photo_stops.join(', ')}</p>}
-                    {b.transport && <p>Transport: {b.transport}</p>}
-                    {b.assistance.length > 0 && <p>Assistance: {b.assistance.join(', ')}</p>}
-                    {b.shorthand.length > 0 && <p>Shorthand: {b.shorthand.join(' · ')}</p>}
-                    {b.notes && <p>Notes: {b.notes}</p>}
+                    {b.photo_stops.length > 0 && <p>{t('Photo stops: {names}', { names: b.photo_stops.join(', ') })}</p>}
+                    {b.transport && <p>{t('Transport: {name}', { name: b.transport })}</p>}
+                    {b.assistance.length > 0 && <p>{t('Assistance: {names}', { names: b.assistance.join(', ') })}</p>}
+                    {b.shorthand.length > 0 && <p>{t('Shorthand: {names}', { names: b.shorthand.join(' · ') })}</p>}
+                    {b.notes && <p>{t('Notes: {text}', { text: b.notes })}</p>}
                   </div>
                 </div>
               ))}
-              {shown.length === 0 && <p className="text-sm text-gray-500">No block matches.</p>}
+              {shown.length === 0 && <p className="text-sm text-gray-500">{t('No block matches.')}</p>}
             </div>
           )}
         </>

@@ -5,6 +5,7 @@
 // constraint on copilot_knowledge.
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   })
 
   if (candidates.length === 0) {
-    return NextResponse.json({ success: true, scanned: outbounds?.length || 0, indexed: 0, reason: 'no manual outbound messages to index' })
+    return NextResponse.json({ success: true, scanned: outbounds?.length || 0, indexed: 0, reason: msg('no manual outbound messages to index') })
   }
 
   // 2. Filter out already-indexed message ids
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
   const remaining = candidates.filter((m: any) => !alreadyIndexed.has(m.id))
 
   if (remaining.length === 0) {
-    return NextResponse.json({ success: true, scanned: candidates.length, indexed: 0, reason: 'all already indexed' })
+    return NextResponse.json({ success: true, scanned: candidates.length, indexed: 0, reason: msg('all already indexed') })
   }
 
   // 3. For each candidate, find its preceding inbound message
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (prepared.length === 0) {
-    return NextResponse.json({ success: true, scanned: candidates.length, indexed: 0, reason: 'no paired inbound messages found' })
+    return NextResponse.json({ success: true, scanned: candidates.length, indexed: 0, reason: msg('no paired inbound messages found') })
   }
 
   // 4. Batch embed the inbound queries

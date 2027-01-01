@@ -14,6 +14,8 @@ import { showToast } from '@/app/contexts/ToastContext'
 import {
   BUSINESS_APP_MESSAGE, readWindowMessage, signupOptions, stoppedMessage, type WindowMessage,
 } from '@/lib/whatsapp-signup-window'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 interface Connection {
   state: 'pending' | 'active' | 'needs_attention'
@@ -42,11 +44,11 @@ const API = '/api/settings/whatsapp-connection'
 const SDK = 'https://connect.facebook.net/en_US/sdk.js'
 
 const NAME_STATUS: Record<string, string> = {
-  APPROVED: 'approved by Meta',
-  AVAILABLE_WITHOUT_REVIEW: 'approved by Meta',
-  PENDING_REVIEW: 'waiting for Meta’s approval',
-  DECLINED: 'refused by Meta: change it in WhatsApp Manager',
-  EXPIRED: 'expired: change it in WhatsApp Manager',
+  APPROVED: msg('approved by Meta'),
+  AVAILABLE_WITHOUT_REVIEW: msg('approved by Meta'),
+  PENDING_REVIEW: msg('waiting for Meta’s approval'),
+  DECLINED: msg('refused by Meta: change it in WhatsApp Manager'),
+  EXPIRED: msg('expired: change it in WhatsApp Manager'),
 }
 
 function loadSdk(): Promise<FacebookSdk> {
@@ -68,6 +70,7 @@ const post = async (body: Record<string, unknown>) => {
 }
 
 export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () => void }) {
+  const { t } = useI18n()
   const { isAdmin } = useRole()
   const dialog = useConfirmDialog()
   const [data, setData] = useState<Data | null>(null)
@@ -79,7 +82,7 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
   const load = useCallback(async () => {
     const j = await fetch(API).then(r => r.json()).catch(() => null)
     if (j?.success) setData(j.data)
-    else setNotice(j?.error || 'Could not check your WhatsApp connection. Please reload the page.')
+    else setNotice(j?.error || msg('Could not check your WhatsApp connection. Please reload the page.'))
   }, [])
   useEffect(() => { if (isAdmin) load() }, [isAdmin, load])
 
@@ -111,14 +114,14 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
     const j = await post(body).catch(() => null)
     setBusy(null)
     if (j?.success) {
-      showToast('success', `WhatsApp connected: ${j.data?.number}`)
+      showToast('success', t('WhatsApp connected: {number}', { number: j.data?.number ?? '' }))
       await load()
       onConnected?.()
       return
     }
     // The card then shows an unfinished connection, with the same reason.
     await load()
-    setNotice(j?.error || 'Autoura did not answer. Please reload the page to see where it stopped.')
+    setNotice(t(j?.error || 'Autoura did not answer. Please reload the page to see where it stopped.'))
   }
 
   const afterWindow = async (code: string | undefined) => {
@@ -131,7 +134,7 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
       return
     }
     setBusy(null)
-    setNotice(stoppedMessage(message))
+    setNotice(stoppedMessage(message, t))
     post({
       action: 'report', outcome: message?.outcome ?? 'closed',
       ...(message?.outcome === 'cancel' && { step: message.step }),
@@ -150,18 +153,18 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
 
   const disconnect = async (number: string) => {
     const sure = await dialog.confirm({
-      title: `Disconnect ${number}?`,
-      message: 'Your company will no longer send or receive WhatsApp messages in Autoura, and customers who write to this number will not reach you here. Your chats are kept. The number stays yours at Meta, and you can connect it again later.',
-      confirmText: 'Disconnect', cancelText: 'Keep it', variant: 'warning',
+      title: t('Disconnect {number}?', { number }),
+      message: t('Your company will no longer send or receive WhatsApp messages in Autoura, and customers who write to this number will not reach you here. Your chats are kept. The number stays yours at Meta, and you can connect it again later.'),
+      confirmText: t('Disconnect'), cancelText: t('Keep it'), variant: 'warning',
     })
     if (!sure) return
     setBusy('leaving')
     setNotice(null)
     const j = await post({ action: 'disconnect', number }).catch(() => null)
     setBusy(null)
-    if (j?.success) showToast('success', `WhatsApp disconnected: ${number}`)
+    if (j?.success) showToast('success', t('WhatsApp disconnected: {number}', { number }))
     await load()
-    if (!j?.success) setNotice(j?.error || 'Autoura did not answer. Please reload the page to see if your number is still connected.')
+    if (!j?.success) setNotice(t(j?.error || 'Autoura did not answer. Please reload the page to see if your number is still connected.'))
     onConnected?.()
   }
 
@@ -178,7 +181,7 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
         main ? 'text-white bg-primary-600 hover:bg-primary-700' : 'text-gray-700 border border-gray-200 hover:bg-gray-50'}`}
     >
       {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
-      {busy === 'window' ? 'Finish in Meta’s window…' : busy === 'saving' ? 'Connecting… up to a minute' : label}
+      {busy === 'window' ? t('Finish in Meta’s window…') : busy === 'saving' ? t('Connecting… up to a minute') : label}
     </button>
   )
 
@@ -186,43 +189,42 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
     <section aria-labelledby="connect-whatsapp" className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
       <div className="flex items-center gap-2 mb-2">
         <MessageCircle className="w-4 h-4 text-gray-500" />
-        <h2 id="connect-whatsapp" className="text-sm font-semibold text-gray-900">Your own WhatsApp number</h2>
+        <h2 id="connect-whatsapp" className="text-sm font-semibold text-gray-900">{t('Your own WhatsApp number')}</h2>
         {active && (
           <span className="ml-auto whitespace-nowrap inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-green-50 text-green-700">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Connected
+            <CheckCircle2 className="w-3.5 h-3.5" /> {t('Connected')}
           </span>
         )}
         {(broken || pending) && (
-          <span className="ml-auto whitespace-nowrap text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">{broken ? 'Not working' : 'Not finished'}</span>
+          <span className="ml-auto whitespace-nowrap text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">{broken ? t('Not working') : t('Not finished')}</span>
         )}
       </div>
 
       {!connection && (
         <>
           <p className="text-xs text-gray-600 mb-3">
-            Connect a number of your own, so clients write to your company and hear back from it. Meta’s window opens and takes
-            about ten minutes. Autoura never sees your Facebook password.
+            {t('Connect a number of your own, so clients write to your company and hear back from it. Meta’s window opens and takes about ten minutes. Autoura never sees your Facebook password.')}
           </p>
-          <p className="text-xs font-medium text-gray-700 mb-1">Have these ready:</p>
+          <p className="text-xs font-medium text-gray-700 mb-1">{t('Have these ready:')}</p>
           <ul className="text-xs text-gray-600 list-disc list-inside space-y-0.5 mb-4">
-            <li>A Facebook login</li>
-            <li>Your company’s legal name and website</li>
-            <li>A phone number that is not on WhatsApp now, and can receive a code by SMS or call</li>
-            <li>A payment card: you pay Meta directly for the messages it charges for</li>
+            <li>{t('A Facebook login')}</li>
+            <li>{t('Your company’s legal name and website')}</li>
+            <li>{t('A phone number that is not on WhatsApp now, and can receive a code by SMS or call')}</li>
+            <li>{t('A payment card: you pay Meta directly for the messages it charges for')}</li>
           </ul>
         </>
       )}
 
       {connection && (
         <dl className="text-sm mb-3 space-y-1">
-          {connection.number && <div className="flex gap-2"><dt className="w-20 text-gray-500">Number</dt><dd className="text-gray-900">{connection.number}</dd></div>}
+          {connection.number && <div className="flex gap-2"><dt className="w-20 text-gray-500">{t('Number')}</dt><dd className="text-gray-900">{connection.number}</dd></div>}
           {connection.name && (
             <div className="flex gap-2">
-              <dt className="w-20 text-gray-500">Name</dt>
-              <dd className="text-gray-900">{connection.name}{connection.nameStatus && NAME_STATUS[connection.nameStatus] && <span className="text-gray-500"> ({NAME_STATUS[connection.nameStatus]})</span>}</dd>
+              <dt className="w-20 text-gray-500">{t('Name')}</dt>
+              <dd className="text-gray-900">{connection.name}{connection.nameStatus && NAME_STATUS[connection.nameStatus] && <span className="text-gray-500"> ({t(NAME_STATUS[connection.nameStatus])})</span>}</dd>
             </div>
           )}
-          {connection.quality === 'RED' && <div className="flex gap-2"><dt className="w-20 text-gray-500">Quality</dt><dd className="text-red-700">Low: too many people blocked or reported your messages</dd></div>}
+          {connection.quality === 'RED' && <div className="flex gap-2"><dt className="w-20 text-gray-500">{t('Quality')}</dt><dd className="text-red-700">{t('Low: too many people blocked or reported your messages')}</dd></div>}
         </dl>
       )}
 
@@ -230,8 +232,8 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
         <div role="status" className="flex items-start gap-2 p-3 mb-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
           <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
           <p>
-            <strong>{connection.limited === 'BLOCKED' ? 'Meta is stopping your messages now.' : 'Meta limits some of your messages now.'}</strong>{' '}
-            Open WhatsApp Manager below to see why. A missing payment card is a common reason.
+            <strong>{connection.limited === 'BLOCKED' ? t('Meta is stopping your messages now.') : t('Meta limits some of your messages now.')}</strong>{' '}
+            {t('Open WhatsApp Manager below to see why. A missing payment card is a common reason.')}
           </p>
         </div>
       )}
@@ -239,15 +241,15 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
       {(notice || (!active && connection)) && (
         <div role="status" className="flex items-start gap-2 p-3 mb-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
           <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
-          <p>{notice || connection?.problem || 'The last steps did not finish. Press Try again.'}</p>
+          <p>{t(notice || connection?.problem || 'The last steps did not finish. Press Try again.')}</p>
         </div>
       )}
 
       {active && (
         <p className="text-xs text-gray-600">
-          <strong>Add a payment card on Meta’s site, if you have not yet.</strong> Without one, Meta does not deliver follow-ups or other templates.{' '}
+          <strong>{t('Add a payment card on Meta’s site, if you have not yet.')}</strong> {t('Without one, Meta does not deliver follow-ups or other templates.')}{' '}
           <a href={data.paymentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-700 hover:underline">
-            Open WhatsApp Manager <ExternalLink className="w-3 h-3" />
+            {t('Open WhatsApp Manager')} <ExternalLink className="w-3 h-3" />
           </a>
         </p>
       )}
@@ -259,10 +261,10 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
               type="button" onClick={() => save({ action: 'retry' })} disabled={busy !== null || !signup}
               className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
             >
-              Try again
+              {t('Try again')}
             </button>
           )}
-          {pending ? connectButton('Start over', false) : connectButton(broken ? 'Reconnect' : 'Connect WhatsApp')}
+          {pending ? connectButton(t('Start over'), false) : connectButton(broken ? t('Reconnect') : t('Connect WhatsApp'))}
         </div>
       )}
       {connection?.number && !pending && (
@@ -271,12 +273,12 @@ export default function ConnectWhatsAppCard({ onConnected }: { onConnected?: () 
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-red-700 hover:underline disabled:opacity-50"
         >
           {busy === 'leaving' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          {busy === 'leaving' ? 'Disconnecting…' : 'Disconnect this number'}
+          {busy === 'leaving' ? t('Disconnecting…') : t('Disconnect this number')}
         </button>
       )}
-      {!active && data.allowed && !signup && <p className="mt-2 text-xs text-gray-500">This is not set up on Autoura’s side yet. Please contact Autoura support.</p>}
+      {!active && data.allowed && !signup && <p className="mt-2 text-xs text-gray-500">{t('This is not set up on Autoura’s side yet. Please contact Autoura support.')}</p>}
       {!active && signup && sdk === 'blocked' && (
-        <p className="mt-2 text-xs text-red-700">Meta’s window could not load. Turn off your ad blocker or tracking protection for this page, then reload.</p>
+        <p className="mt-2 text-xs text-red-700">{t('Meta’s window could not load. Turn off your ad blocker or tracking protection for this page, then reload.')}</p>
       )}
     </section>
   )

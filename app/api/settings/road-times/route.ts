@@ -11,6 +11,7 @@
 // Reads: any staff. Writes: managers and up. RLS scopes road_times to the
 // caller's company; the company is never taken from the request.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied, roleAllows } from '@/lib/api-role-gate'
@@ -71,7 +72,7 @@ export async function DELETE(request: NextRequest) {
 
   const p = request.nextUrl.searchParams
   const [a, b] = roadPair(p.get('from') ?? '', p.get('to') ?? '')
-  if (!a || !b || a === b) return NextResponse.json({ success: false, error: 'from and to are required' }, { status: 400 })
+  if (!a || !b || a === b) return NextResponse.json({ success: false, error: msg('from and to are required') }, { status: 400 })
   const { error } = await auth.supabase!.from('road_times').delete().eq('tenant_id', auth.tenant_id!).eq('city_a', a).eq('city_b', b)
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   return NextResponse.json({ success: true })
