@@ -1,5 +1,5 @@
 'use client'
-import { msg } from '@/lib/i18n/core'
+import { msg, RELEASED_LANGUAGES, UI_LANGUAGES } from '@/lib/i18n/core'
 import { SentenceWith } from '@/components/tours/SentenceWith'
 import { cleanPayLink } from '@/lib/quotes/deposit-pay'
 import CompanyDataCard from '@/components/account/CompanyDataCard'
@@ -73,6 +73,7 @@ function formFromTenant(tenant: TenantRow) {
     agencyCurrency: tenant.default_currency || '',
     operatingCountry: tenant.operating_country || '',
     companyTimezone: tenant.timezone || '',
+    teamLanguage: tenant.locale || 'en',
     governingLaw: tenant.contract_governing_law || '',
   }
 }
@@ -144,6 +145,8 @@ export default function TenantSettingsPage() {
   // own country's law (lib/contract-terms.ts).
   const [operatingCountry, setOperatingCountry] = useState('')
   const [companyTimezone, setCompanyTimezone] = useState('')
+  // The language the team's screens start in; a person's own choice (Profile) wins.
+  const [teamLanguage, setTeamLanguage] = useState('en')
   const [governingLaw, setGoverningLaw] = useState('')
   // Run currency (C3.4): '' = EUR default. Reinterprets stored rate amounts;
   // the field warns about that.
@@ -189,6 +192,7 @@ export default function TenantSettingsPage() {
     setAgencyCurrency(f.agencyCurrency)
     setOperatingCountry(f.operatingCountry)
     setCompanyTimezone(f.companyTimezone)
+    setTeamLanguage(f.teamLanguage)
     setGoverningLaw(f.governingLaw)
   }
 
@@ -210,7 +214,7 @@ export default function TenantSettingsPage() {
     const draft: CompanyForm = {
       companyName, contactEmail, tagline, companyPhone, companyWebsite, companyAddress, licenseNumber,
       taxNumber, footerText, primaryColor, secondaryColor, defaultMargin, minMargin, depositPercent,
-      depositDueDays, dayTourDepositPercent, balanceDue, balanceDaysBefore, depositPayLink, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw,
+      depositDueDays, dayTourDepositPercent, balanceDue, balanceDaysBefore, depositPayLink, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, teamLanguage, governingLaw,
     }
     const fields = (Object.keys(stored) as (keyof CompanyForm)[]).filter(k => stored[k] !== draft[k]).length
     const logoChanged = logoFile !== null || logoUrl !== (tenant.logo_url || null)
@@ -218,7 +222,7 @@ export default function TenantSettingsPage() {
   }, [
     tenant, companyName, contactEmail, tagline, companyPhone, companyWebsite, companyAddress, licenseNumber,
     taxNumber, footerText, primaryColor, secondaryColor, defaultMargin, minMargin, depositPercent,
-    depositDueDays, dayTourDepositPercent, balanceDue, balanceDaysBefore, depositPayLink, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, governingLaw, logoFile, logoUrl,
+    depositDueDays, dayTourDepositPercent, balanceDue, balanceDaysBefore, depositPayLink, ratesCurrency, agencyCurrency, operatingCountry, companyTimezone, teamLanguage, governingLaw, logoFile, logoUrl,
   ])
   useUnsavedGuard(isAdmin && changes > 0)
 
@@ -416,6 +420,7 @@ export default function TenantSettingsPage() {
         deposit_pay_link: cleanPayLink(depositPayLink),
         // Blank -> NULL -> UTC (lib/tenant-today).
         timezone: companyTimezone || null,
+        locale: teamLanguage,
         ...(ratesCurrency || (tenant as { rates_currency?: string | null }).rates_currency
           ? { rates_currency: ratesCurrency || null }
           : {}),
@@ -786,6 +791,28 @@ export default function TenantSettingsPage() {
               </select>
               <p className="mt-1 text-xs text-gray-400">
                 {t('What “today” means for due dates, reminders and emails sent by the system.')}
+              </p>
+            </div>
+            <div>
+              <label htmlFor="team-language" className="block text-xs font-medium text-gray-700 mb-1">
+                {t('Language for your team')}
+              </label>
+              <select
+                id="team-language"
+                value={teamLanguage}
+                onChange={(e) => setTeamLanguage(e.target.value)}
+                disabled={!isAdmin}
+                className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white disabled:bg-gray-50"
+              >
+                {RELEASED_LANGUAGES.map(code => (
+                  <option key={code} value={code}>{UI_LANGUAGES[code].name}</option>
+                ))}
+                {!(RELEASED_LANGUAGES as readonly string[]).includes(teamLanguage) && (
+                  <option value={teamLanguage}>{UI_LANGUAGES[teamLanguage as keyof typeof UI_LANGUAGES]?.name ?? teamLanguage}</option>
+                )}
+              </select>
+              <p className="mt-1 text-xs text-gray-400">
+                {t('The language your team’s screens start in. Each person can choose their own in Settings → Profile. It does not change what your clients receive.')}
               </p>
             </div>
           </div>

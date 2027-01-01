@@ -23,8 +23,8 @@ const CURRENCIES = SUPPORTED_CURRENCIES.map(c => ({
 
 const LANGUAGES = [
   { value: 'en', label: 'English', note: null },
+  { value: 'es', label: 'Español', note: null },
   { value: 'fr', label: 'Français', note: msg('coming soon') },
-  { value: 'es', label: 'Español', note: msg('coming soon') }
 ]
 
 const SERVICES: Array<{ value: string; label: string; icon: LucideIcon }> = [
@@ -157,7 +157,7 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
               ))}
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              {t('The app is in English today. Choosing French or Spanish saves your preference — your workspace and documents will switch automatically when those languages launch.')}
+              {t('The language your team’s screens start in; each person can change their own in Settings. French is not ready yet: choosing it saves your preference, and your team’s screens switch when it launches.')}
             </p>
           </div>
 

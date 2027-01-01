@@ -318,6 +318,8 @@
   "(Optional)": "(Opcional)",
   "Shown with “Pay the deposit” after a customer accepts, when the quote has no link of its own. Leave blank if you make a link for each customer.": "Se muestra junto a «Pagar el depósito» cuando un cliente acepta y el presupuesto no tiene su propio enlace. Déjalo vacío si creas un enlace para cada cliente.",
   "Company timezone": "Zona horaria de la empresa",
+  "Language for your team": "Idioma de tu equipo",
+  "The language your team’s screens start in. Each person can choose their own in Settings → Profile. It does not change what your clients receive.": "El idioma en el que empiezan las pantallas de tu equipo. Cada persona puede elegir el suyo en Ajustes → Perfil. No cambia lo que reciben tus clientes.",
   "Not set (UTC)": "Sin definir (UTC)",
   "What “today” means for due dates, reminders and emails sent by the system.": "Qué significa «hoy» en los vencimientos, recordatorios y correos que envía el sistema.",
   "Country you operate in": "País en el que operas",
