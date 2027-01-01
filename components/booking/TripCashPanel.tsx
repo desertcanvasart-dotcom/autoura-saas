@@ -20,7 +20,7 @@ import {
   CASH_CURRENCIES, HOLDER_ROLES, ROLE_LABELS, cashSheet, floatBalance, needsReceipt, settleChoices,
   type FloatRow, type HolderRole, type Suggestion,
 } from '@/lib/trip-cash'
-import { msg } from '@/lib/i18n/core'
+import { linkIn, msg } from '@/lib/i18n/core'
 import { todayLocal } from '@/lib/today'
 
 interface Float extends FloatRow { holder_phone: string | null; note: string | null }
@@ -502,8 +502,7 @@ function HolderLink({ group, data, bookingId, notify, reload }: { group: PersonG
       const out = await res.json().catch(() => ({}))
       if (!res.ok || !out.success) throw new Error(out.error || msg('The link could not be made.'))
       // In the sender's language, as the page then opens; the page also offers English.
-      const link = language === 'en' ? out.data.url : `${out.data.url}?lang=${language}`
-      const text = `${t('{name}, this is your trip cash for {trip}. Add what you pay here, with a photo of the receipt:', { name: group.name, trip: data.booking.trip_name || data.booking.booking_number || t('the trip') })}\n${link}`
+      const text = `${t('{name}, this is your trip cash for {trip}. Add what you pay here, with a photo of the receipt:', { name: group.name, trip: data.booking.trip_name || data.booking.booking_number || t('the trip') })}\n${linkIn(out.data.url, language)}`
       try { await navigator.clipboard.writeText(text) } catch { /* the WhatsApp window still carries it */ }
       if (out.data.phone) window.open(generateWhatsAppLink(out.data.phone, text), '_blank', 'noopener')
       notify('success', out.data.phone ? t('Link copied. WhatsApp opened with it.') : t('Link copied. Paste it in WhatsApp.'))

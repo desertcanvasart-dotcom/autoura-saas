@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import {
@@ -39,14 +40,14 @@ export async function POST(request: NextRequest) {
     const { data: taken } = await db.from('supplier_login_codes').update({ attempts: live!.attempts + 1 })
       .eq('id', live!.id).eq('attempts', live!.attempts).is('used_at', null).select('id')
     if (!taken || taken.length === 0) {
-      return NextResponse.json({ success: false, error: 'Too many tries at once — wait a moment and try again' }, { status: 429 })
+      return NextResponse.json({ success: false, error: msg('Too many tries at once — wait a moment and try again') }, { status: 429 })
     }
     const check = checkLoginCode(live, body.code, account!.id, now)
     if (!check.ok) return NextResponse.json({ success: false, error: check.error }, { status: 400 })
 
     // Spend the code once, even if two requests race.
     const { data: spent } = await db.from('supplier_login_codes').update({ used_at: now.toISOString() }).eq('id', row!.id).is('used_at', null).select('id')
-    if (!spent || spent.length === 0) return NextResponse.json({ success: false, error: 'Ask for a new code' }, { status: 400 })
+    if (!spent || spent.length === 0) return NextResponse.json({ success: false, error: msg('Ask for a new code') }, { status: 400 })
 
     // Looked up before the session is made, so a failed lookup leaves none behind.
     const records = await recordsForPhone(db, parsed.phone)
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     const { error } = await db.from('supplier_sessions').insert({
       account_id: account!.id, token_hash: hashSessionToken(token), expires_at: sessionExpiry(now),
     })
-    if (error) return NextResponse.json({ success: false, error: 'Could not sign you in — please try again' }, { status: 500 })
+    if (error) return NextResponse.json({ success: false, error: msg('Could not sign you in — please try again') }, { status: 500 })
     await db.from('supplier_accounts').update({ last_login_at: now.toISOString() }).eq('id', account!.id)
     const fresh = await claimRecords(db, account!.id, records)
     // Each agency's owners and admins are asked to confirm it is them (§9).
@@ -76,6 +77,6 @@ export async function POST(request: NextRequest) {
     return res
   } catch (error) {
     console.error('[supplier sign-in] verify:', error)
-    return NextResponse.json({ success: false, error: 'Could not sign you in — please try again' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not sign you in — please try again') }, { status: 500 })
   }
 }

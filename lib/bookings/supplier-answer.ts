@@ -28,7 +28,7 @@ export interface AnswerLine {
   resource_kind?: string | null
 }
 
-const ALREADY_ANSWERED = 'This request has already been answered — please contact the agency to change it'
+const ALREADY_ANSWERED = msg('This request has already been answered — please contact the agency to change it')
 
 /**
  * Pure: may an answer that moves the line to `to` go ahead from `status`?
@@ -58,7 +58,7 @@ export async function applySupplierAnswer(
   const { tenantId, bookingId } = where
   let line = where.line
   if (normalizeStatus(line.status) === 'cancelled') {
-    return { ok: false, status: 409, error: 'This service is no longer needed — thank you' }
+    return { ok: false, status: 409, error: msg('This service is no longer needed — thank you') }
   }
   const parsed = parseSupplierAction(body, assignWhat(line.supplier_type))
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error }
@@ -80,7 +80,7 @@ export async function applySupplierAnswer(
       driver_note: answer.driver_note ?? null,
       updated_at: new Date().toISOString(),
     }).eq('id', line.id).eq('tenant_id', tenantId)
-    if (error) return { ok: false, status: 500, error: 'Could not save — please try again' }
+    if (error) return { ok: false, status: 500, error: msg('Could not save — please try again') }
   }
 
   // The office sent the message but never pressed "Did you send it? Yes":
@@ -90,7 +90,7 @@ export async function applySupplierAnswer(
     const sent = await transitionServiceBooking(db, tenantId, {
       id: line.id, bookingId, to: 'requested', ...who, note: msg('Opened the request (the office had not marked it sent)'),
     })
-    if (!sent.ok && sent.status !== 409) return { ok: false, status: sent.status, error: 'Could not save — please try again' }
+    if (!sent.ok && sent.status !== 409) return { ok: false, status: sent.status, error: msg('Could not save — please try again') }
     line = { ...line, status: 'requested' }
   }
 
@@ -107,8 +107,7 @@ export async function applySupplierAnswer(
   } else {
     const moved = await transitionServiceBooking(db, tenantId, { id: line.id, bookingId, to, ...who, note })
     if (!moved.ok) {
-      const msg = moved.status === 409 ? ALREADY_ANSWERED : 'Could not save — please try again'
-      return { ok: false, status: moved.status, error: msg }
+      return { ok: false, status: moved.status, error: moved.status === 409 ? ALREADY_ANSWERED : msg('Could not save — please try again') }
     }
   }
 

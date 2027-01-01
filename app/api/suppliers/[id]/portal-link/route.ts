@@ -1,4 +1,5 @@
-import { msg } from '@/lib/i18n/core'
+import { linkIn, msg } from '@/lib/i18n/core'
+import { letterWords } from '@/lib/i18n/server'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth } from '@/lib/supabase-server'
@@ -73,7 +74,9 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const url = pageUrl(request, link.token as string)
 
   const { data: tenant } = await supabase.from('tenants').select('company_name, operating_country').eq('id', tenant_id).maybeSingle()
-  const message = buildPortalLinkMessage({ supplierName: (supplier.name || supplier.company_name) as string, agency: tenant?.company_name as string | null, url })
+  // In the sender's language, as the page then opens; it offers English too.
+  const words = await letterWords(user?.user_metadata?.ui_language)
+  const message = buildPortalLinkMessage({ supplierName: (supplier.name || supplier.company_name) as string, agency: tenant?.company_name as string | null, url: linkIn(url, words.language) }, words)
   const raw = (supplier.whatsapp || supplier.phone || supplier.contact_phone) as string | null
   const { phone, warning: phoneWarning } = whatsappRecipient(raw, tenant?.operating_country as string | null)
   return NextResponse.json({

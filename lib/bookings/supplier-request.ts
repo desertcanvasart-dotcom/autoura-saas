@@ -14,7 +14,8 @@
 //   emailRequest      the request (or reminder) by email now → Requested
 //   supplierNotice    "no longer needed", or our own words, by email
 
-import { msg } from '@/lib/i18n/core'
+import { linkIn, msg, type LetterWords, type UiLanguage } from '@/lib/i18n/core'
+import { letterWords } from '@/lib/i18n/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { generateWhatsAppLink, whatsappRecipient } from '@/lib/communication-utils'
@@ -53,7 +54,11 @@ export interface RequestLine {
 }
 
 /** Who is asking: the person (stamped on the line's history). */
-export interface RequestActor { tenantId: string; userId: string | null; userLabel: string | null }
+export interface RequestActor {
+  tenantId: string; userId: string | null; userLabel: string | null
+  /** Of their own screens: what they send the supplier is in it, and so is the page it links to. */
+  language?: UiLanguage
+}
 
 export type Failure = { ok: false; status: number; error: string }
 const failure = (status: number, error: string): Failure => ({ ok: false, status, error })
@@ -166,7 +171,8 @@ export async function buildRequest(
       token = fresh
     }
   }
-  const url = `${appBase}/reply/${token}`
+  const words = await letterWords(actor.language)
+  const url = linkIn(`${appBase}/reply/${token}`, words.language)
 
   const [{ data: tenant }, { data: booking }] = await Promise.all([
     db.from('tenants').select(REQUEST_TENANT_SELECT).eq('id', tenantId).maybeSingle(),
@@ -180,7 +186,7 @@ export async function buildRequest(
   const { data: page } = line.supplier_id
     ? await db.from('supplier_portal_links').select('token').eq('tenant_id', tenantId).eq('supplier_id', line.supplier_id).is('revoked_at', null).maybeSingle()
     : { data: null }
-  const pageUrl = page?.token ? `${appBase}/supplier/${page.token}` : null
+  const pageUrl = page?.token ? linkIn(`${appBase}/supplier/${page.token}`, words.language) : null
 
   const start = serviceStart(line.service_date, line.service_time)
   const soon = start !== null && start.getTime() - Date.now() <= SOON_HOURS * 3_600_000
@@ -199,7 +205,7 @@ export async function buildRequest(
     url,
     pageUrl,
     answerOn: await companyWhatsApp(tenantId),
-  })
+  }, words)
   return { ok: true, url, message, tenant: (tenant as RequestTenant | null) ?? null }
 }
 
@@ -209,12 +215,13 @@ export async function requestEmail(
 ): Promise<{ ok: true; email: { to: string; subject: string; html: string } } | Failure> {
   const to = await supplierEmail(db, actor.tenantId, line.supplier_id, line.contact_email)
   if (!to) return failure(409, msg('No email address for this supplier — add one on the supplier, or use WhatsApp'))
+  const words = await letterWords(actor.language)
   return {
     ok: true,
     email: {
       to,
-      subject: requestEmailSubject(lineService(line), line.service_date, status === 'requested'),
-      html: requestEmailHtml(built.message, built.url),
+      subject: requestEmailSubject(lineService(line), line.service_date, status === 'requested', words),
+      html: requestEmailHtml(built.message, built.url, words),
     },
   }
 }
@@ -253,10 +260,10 @@ export async function emailRequest(
 }
 
 /** "No longer needed", for a line that was asked and is now Not needed. */
-export function cancelMessage(line: RequestLine, agency: string | null | undefined): string {
+export function cancelMessage(line: RequestLine, agency: string | null | undefined, words?: LetterWords): string {
   return buildServiceCancelMessage({
     supplierName: lineSupplier(line), agency, service: lineService(line), serviceDate: line.service_date, serviceTime: line.service_time,
-  })
+  }, words)
 }
 
 /**
@@ -276,10 +283,12 @@ export async function supplierNotice(
   if (expectedTo !== undefined && to !== expectedTo) return failure(409, msg('The supplier\'s email address changed after this was proposed'))
   const cancel = what.kind === 'cancel'
   const when = line.service_date ? `, ${line.service_date.slice(0, 10)}` : ''
+  const words = await letterWords(actor.language)
+  const { t } = words
   const email = {
     to,
-    subject: cancel ? `No longer needed: ${lineService(line)}` : `About your booking: ${lineService(line)}${when}`,
-    html: messageEmailHtml(cancel ? cancelMessage(line, tenant?.company_name) : what.text),
+    subject: cancel ? t('No longer needed: {service}', { service: t(lineService(line)) }) : `About your booking: ${lineService(line)}${when}`,
+    html: messageEmailHtml(cancel ? cancelMessage(line, tenant?.company_name, words) : what.text),
   }
   const replyTo = cancel ? tenant?.contact_email : what.replyTo ?? tenant?.contact_email
   return {

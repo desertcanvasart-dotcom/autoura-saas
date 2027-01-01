@@ -71,9 +71,9 @@ export default function ClientShell({
   // Travellers' pages follow the client's own language, the public site is
   // English for now, and platform admin stays English.
   const SIGN_IN_PAGES = ['/login', '/signup', '/forgot-password', '/reset-password']
-  // An invitation, the setup wizard, and a guide's or driver's trip cash: their
-  // links carry the language of whoever sent them (?lang=).
-  const STAFF_PREFIXES = ['/invite/', '/onboarding', '/cash/']
+  // An invitation, the setup wizard, and the pages of guides, drivers and
+  // suppliers: their links carry the language of whoever sent them (?lang=).
+  const STAFF_PREFIXES = ['/invite/', '/onboarding', '/cash/', '/staff/', '/reply/', '/supplier/', '/supplier-login', '/supplier-home']
   const translated = SIGN_IN_PAGES.includes(pathname) || STAFF_PREFIXES.some(p => pathname.startsWith(p)) || (!isPublicPage && !isSuperAdminPage)
   // The Settings area has its own frame (components/nav/SettingsFrame.tsx): its own
   // grouped sidebar and a way back, never the main sidebar.

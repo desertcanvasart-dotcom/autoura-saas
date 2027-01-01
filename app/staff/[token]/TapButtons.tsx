@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import type { StaffEventKind } from '@/lib/staff-link'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 // The whole point of the execution layer, reduced to its physical form: big
 // buttons a driver can hit one-handed in a parking lane. Geolocation is
@@ -9,15 +11,15 @@ import type { StaffEventKind } from '@/lib/staff-link'
 // checkpoint with no pin beats a driver staring at a spinner.
 
 const BUTTONS: Array<{ kind: StaffEventKind; label: string; emoji: string }> = [
-  { kind: 'departed', label: 'Departed', emoji: '🚗' },
-  { kind: 'en_route', label: 'En route', emoji: '🛣️' },
-  { kind: 'arrived', label: 'Arrived', emoji: '📍' },
-  { kind: 'picked_up', label: 'Picked up', emoji: '🤝' },
-  { kind: 'dropped_off', label: 'Dropped off', emoji: '🏁' },
-  { kind: 'checked_in', label: 'Checked in', emoji: '🏨' },
-  { kind: 'checked_out', label: 'Checked out', emoji: '🧳' },
-  { kind: 'delayed', label: 'Running late', emoji: '⏳' },
-  { kind: 'completed', label: 'Completed', emoji: '✅' },
+  { kind: 'departed', label: msg('Departed'), emoji: '🚗' },
+  { kind: 'en_route', label: msg('En route'), emoji: '🛣️' },
+  { kind: 'arrived', label: msg('Arrived'), emoji: '📍' },
+  { kind: 'picked_up', label: msg('Picked up'), emoji: '🤝' },
+  { kind: 'dropped_off', label: msg('Dropped off'), emoji: '🏁' },
+  { kind: 'checked_in', label: msg('Checked in'), emoji: '🏨' },
+  { kind: 'checked_out', label: msg('Checked out'), emoji: '🧳' },
+  { kind: 'delayed', label: msg('Running late'), emoji: '⏳' },
+  { kind: 'completed', label: msg('Completed'), emoji: '✅' },
 ]
 const LABEL = Object.fromEntries(BUTTONS.map(b => [b.kind, b.label])) as Record<StaffEventKind, string>
 
@@ -40,6 +42,7 @@ export default function TapButtons({
   token: string
   initialEvents: Array<{ kind: StaffEventKind; occurredAt: string }>
 }) {
+  const { t, locale } = useI18n()
   const [events, setEvents] = useState(initialEvents)
   const [busy, setBusy] = useState<StaffEventKind | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,10 +59,10 @@ export default function TapButtons({
         body: JSON.stringify({ event_kind: kind, lat: pos?.lat ?? null, lng: pos?.lng ?? null }),
       })
       const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || 'Failed')
+      if (!res.ok || !data.success) throw new Error(data.error || msg('Could not record — try again'))
       setEvents(prev => [{ kind, occurredAt: data.event.occurred_at }, ...prev])
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not record — try again')
+      setError(e instanceof Error ? e.message : msg('Could not record — try again'))
     } finally {
       setBusy(null)
     }
@@ -67,7 +70,7 @@ export default function TapButtons({
 
   const fmtTime = (iso: string) => {
     try {
-      return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+      return new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     } catch { return iso }
   }
 
@@ -82,19 +85,19 @@ export default function TapButtons({
             className="bg-white border border-gray-200 rounded-2xl shadow-sm py-5 px-3 text-center active:scale-95 transition-transform disabled:opacity-40"
           >
             <span className="block text-3xl mb-1">{busy === b.kind ? '⏺' : b.emoji}</span>
-            <span className="block text-sm font-semibold text-gray-900">{b.label}</span>
+            <span className="block text-sm font-semibold text-gray-900">{t(b.label, undefined, 'driver')}</span>
           </button>
         ))}
       </div>
-      {error && <p className="mt-3 text-sm text-red-600 text-center">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-600 text-center">{t(error)}</p>}
 
       {events.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-2">Logged</h2>
+          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('Logged')}</h2>
           <ol className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
             {events.map((e, i) => (
               <li key={i} className="px-4 py-2.5 flex items-center justify-between text-sm">
-                <span className="text-gray-900">{LABEL[e.kind] ?? e.kind}</span>
+                <span className="text-gray-900">{t(LABEL[e.kind] ?? e.kind, undefined, 'driver')}</span>
                 <span className="text-gray-500 text-xs">{fmtTime(e.occurredAt)}</span>
               </li>
             ))}
@@ -102,7 +105,7 @@ export default function TapButtons({
         </section>
       )}
       <p className="mt-6 text-xs text-gray-400 text-center">
-        Each tap is shared with your office and the traveller live page.
+        {t('Each tap is shared with your office and the traveller live page.')}
       </p>
     </div>
   )

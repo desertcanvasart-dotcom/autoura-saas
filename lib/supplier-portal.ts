@@ -12,6 +12,7 @@ import { lineService } from '@/lib/bookings/service-label'
 import { generateShareToken, isValidShareToken } from '@/lib/itinerary-share'
 import { normalizeStatus, type ServiceBookingStatus } from '@/lib/bookings/service-booking-states'
 import { assignWhat, type AssignWhat } from '@/lib/supplier-reply-link'
+import { ENGLISH_LETTER, type LetterWords } from '@/lib/i18n/core'
 
 export const generateSupplierPageToken = generateShareToken
 export const isValidSupplierPageToken = isValidShareToken
@@ -111,14 +112,15 @@ export function portalSections(lines: PortalLine[], today: string): PortalSectio
 }
 
 /** The office's WhatsApp text that sends the supplier their page. */
-export function buildPortalLinkMessage(m: { supplierName?: string | null; agency?: string | null; url: string }): string {
-  const first = m.supplierName?.trim().split(/\s+/)[0] || 'there'
-  const from = m.agency?.trim() || 'us'
+export function buildPortalLinkMessage(m: { supplierName?: string | null; agency?: string | null; url: string }, { t }: LetterWords = ENGLISH_LETTER): string {
+  const first = m.supplierName?.trim().split(/\s+/)[0]
+  const agency = m.agency?.trim()
   return [
-    `Hello ${first},`,
+    first ? t('Hello {name},', { name: first }) : t('Hello there,'),
     '',
-    `This is your page for bookings from ${from}: every request we send you, your upcoming jobs, and the car or guide for each — answer with one tap, no login.`,
-    'Please keep it — it is the same link every time.',
+    agency ? t('This is your page for bookings from {name}: every request we send you, your upcoming jobs, and the car or guide for each — answer with one tap, no login.', { name: agency })
+      : t('This is your page for bookings from us: every request we send you, your upcoming jobs, and the car or guide for each — answer with one tap, no login.'),
+    t('Please keep it — it is the same link every time.'),
     m.url,
   ].join('\n')
 }

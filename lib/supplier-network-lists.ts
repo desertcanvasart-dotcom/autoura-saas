@@ -7,13 +7,14 @@
 // what was typed before is read on the server by lib/supplier-network-picks
 // (kept out of here so its Arabic name maps never reach a browser bundle).
 
+import { msg } from '@/lib/i18n/core'
 import { EGYPT_CITIES } from '@/lib/constants/egypt-cities'
 
 export const NETWORK_CITIES: readonly string[] = EGYPT_CITIES
 
 export const NETWORK_LANGUAGES: readonly string[] = [
-  'English', 'Arabic', 'French', 'German', 'Spanish', 'Italian', 'Portuguese', 'Russian',
-  'Ukrainian', 'Polish', 'Czech', 'Hungarian', 'Romanian', 'Greek', 'Dutch', 'Swedish',
-  'Norwegian', 'Danish', 'Finnish', 'Turkish', 'Hebrew', 'Persian', 'Hindi', 'Chinese',
-  'Japanese', 'Korean', 'Thai', 'Vietnamese', 'Indonesian', 'Malay',
+  msg('English'), msg('Arabic'), msg('French'), msg('German'), msg('Spanish'), msg('Italian'), msg('Portuguese'), msg('Russian'),
+  msg('Ukrainian'), msg('Polish'), msg('Czech'), msg('Hungarian'), msg('Romanian'), msg('Greek'), msg('Dutch'), msg('Swedish'),
+  msg('Norwegian'), msg('Danish'), msg('Finnish'), msg('Turkish'), msg('Hebrew'), msg('Persian'), msg('Hindi'), msg('Chinese'),
+  msg('Japanese'), msg('Korean'), msg('Thai'), msg('Vietnamese'), msg('Indonesian'), msg('Malay'),
 ]

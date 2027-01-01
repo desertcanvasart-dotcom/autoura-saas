@@ -7,12 +7,14 @@
 // never an expense the office typed by hand — and only the service name,
 // never the expense's internal notes. Rejected ones are not shown.
 
+import { msg } from '@/lib/i18n/core'
+
 export type OwedState = 'checking' | 'to_pay' | 'paid'
 
 export const OWED_LABEL: Record<OwedState, string> = {
-  checking: 'Being checked',
-  to_pay: 'Approved — to be paid',
-  paid: 'Paid',
+  checking: msg('Being checked'),
+  to_pay: msg('Approved — to be paid'),
+  paid: msg('Paid'),
 }
 
 /** How far back paid items are listed. */

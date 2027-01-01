@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { resolvePortalLink } from '@/lib/supplier-link-lookup'
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { token } = await params
   const db = adminDb()
   const link = await resolvePortalLink(db, token)
-  if (!link) return NextResponse.json({ success: false, error: 'This link no longer works — please contact the agency' }, { status: 404 })
+  if (!link) return NextResponse.json({ success: false, error: msg('This link no longer works — please contact the agency') }, { status: 404 })
   const body = await request.json().catch(() => ({}))
   const done = await markSupplierDayOff(db, { tenantId: link.tenant_id, supplierId: link.supplier_id }, body, { via: 'Marked on their page' })
   if (!done.ok) return NextResponse.json({ success: false, error: done.error }, { status: done.status })
@@ -29,7 +30,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const { token } = await params
   const db = adminDb()
   const link = await resolvePortalLink(db, token)
-  if (!link) return NextResponse.json({ success: false, error: 'This link no longer works — please contact the agency' }, { status: 404 })
+  if (!link) return NextResponse.json({ success: false, error: msg('This link no longer works — please contact the agency') }, { status: 404 })
   const body = await request.json().catch(() => ({}))
   const done = await clearSupplierDayOff(db, { tenantId: link.tenant_id, supplierId: link.supplier_id }, body.day)
   if (!done.ok) return NextResponse.json({ success: false, error: done.error }, { status: done.status })

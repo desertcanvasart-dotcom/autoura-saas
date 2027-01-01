@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
 import { isValidStaffToken, STAFF_EVENT_KINDS, type StaffEventKind } from '@/lib/staff-link'
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const { token } = await params
     if (!isValidStaffToken(token)) {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     }
     const supabase = createAdminClient()
 
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .is('revoked_at', null)
       .maybeSingle()
     if (!link) {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     }
 
     const { data: resource } = await supabase
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', link.itinerary_resource_id)
       .maybeSingle()
     if (!resource || resource.status === 'cancelled') {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
     }
 
     const body = await request.json()
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('itinerary_resource_id', link.itinerary_resource_id)
       .gte('created_at', hourAgo)
     if ((count ?? 0) >= 60) {
-      return NextResponse.json({ success: false, error: 'Too many events, slow down' }, { status: 429 })
+      return NextResponse.json({ success: false, error: msg('Too many events, slow down') }, { status: 429 })
     }
 
     const { data: event, error: insErr } = await supabase
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .single()
     if (insErr) {
       console.error('[staff events POST]', insErr.message)
-      return NextResponse.json({ success: false, error: 'Failed to record the event' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to record the event') }, { status: 500 })
     }
     // Alert the office — fire-and-forget by contract: the driver's tap is
     // already recorded, and a push failure must never turn into a 500 here.
@@ -137,6 +138,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, event })
   } catch (err) {
     console.error('[staff events POST]', err)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

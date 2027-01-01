@@ -26,7 +26,7 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
 export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en']
 
 /** The lists a language is made of. */
-export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens'] as const
+export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens', 'link-pages'] as const
 
 /** Where the browser remembers the language last used. */
 export const REMEMBERED_LANGUAGE = 'autoura.language'
@@ -97,7 +97,13 @@ export interface TripWords extends Words {
   /** A stored date as the screen writes it. */
   day?: (date: string) => string
 }
+/** Words with the language they are in, for a message composed for someone outside. */
+export interface LetterWords extends Words { language: UiLanguage }
 export const ENGLISH: Words = {
   t: (text, vars, context) => translate({}, text, vars, context),
   tn: (count, forms, vars) => translatePlural({}, 'en', count, forms, vars),
 }
+export const ENGLISH_LETTER: LetterWords = { ...ENGLISH, language: 'en' }
+
+/** A link for someone with no login: their page opens in the sender's language. */
+export const linkIn = (url: string, language: UiLanguage) => (language === 'en' ? url : `${url}?lang=${language}`)

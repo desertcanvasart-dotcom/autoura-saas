@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { adminDb } from '@/lib/supabase-server'
@@ -14,9 +15,9 @@ import { clearSupplierDayOff, markSupplierDayOff } from '@/lib/supplier-days-off
  */
 async function linkFor(request: NextRequest, db: SupabaseClient, linkId: unknown) {
   const signedIn = await supplierFromToken(db, request.cookies.get(SESSION_COOKIE)?.value)
-  if (!signedIn) return { error: NextResponse.json({ success: false, error: 'Please sign in again' }, { status: 401 }) }
+  if (!signedIn) return { error: NextResponse.json({ success: false, error: msg('Please sign in again') }, { status: 401 }) }
   const link = (await approvedLinks(db, signedIn.account.id)).find(l => l.id === linkId)
-  if (!link) return { error: NextResponse.json({ success: false, error: 'Not found' }, { status: 404 }) }
+  if (!link) return { error: NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 }) }
   return { link }
 }
 

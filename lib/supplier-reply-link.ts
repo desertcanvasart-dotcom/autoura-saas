@@ -13,6 +13,7 @@
 // service they are asked for, and nothing else of the trip — no other
 // suppliers, no client price, no client contact details.
 
+import { ENGLISH_LETTER, UI_LANGUAGES, msg, type LetterWords, type UiLanguage } from '@/lib/i18n/core'
 import { humanService, lineService, lineSupplier } from '@/lib/bookings/service-label'
 import { generateShareToken, isValidShareToken, str } from '@/lib/itinerary-share'
 import { normalizeStatus, type ServiceBookingStatus } from '@/lib/bookings/service-booking-states'
@@ -130,12 +131,12 @@ export function parseSupplierAction(body: unknown, assign: AssignWhat):
     const guideName = clean(b.guide_name, 255)
     const guidePhone = clean(b.guide_phone, 50)
     const driverNote = clean(b.driver_note, 500)
-    if (assign === 'car' && !plate) return { ok: false, error: 'Please type the car’s plate number' }
-    if (assign === 'guide' && !guideName) return { ok: false, error: 'Please type the guide’s name' }
-    if (assign === 'none') return { ok: false, error: 'Nothing to name for this service — tap Accept' }
+    if (assign === 'car' && !plate) return { ok: false, error: msg('Please type the car’s plate number') }
+    if (assign === 'guide' && !guideName) return { ok: false, error: msg('Please type the guide’s name') }
+    if (assign === 'none') return { ok: false, error: msg('Nothing to name for this service — tap Accept') }
     return { ok: true, value: { action: 'assign', plate, guide_name: guideName, guide_phone: guidePhone, driver_note: driverNote } }
   }
-  return { ok: false, error: 'Unknown answer' }
+  return { ok: false, error: msg('Unknown answer') }
 }
 
 /** The status a tap moves the line to. */
@@ -147,10 +148,10 @@ export function targetStatus(a: SupplierAction): ServiceBookingStatus {
 // The request message the operator sends from their own WhatsApp
 // ============================================
 
-function day(iso: string): string {
+function day(iso: string, language: UiLanguage): string {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
   if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return d.toLocaleDateString(UI_LANGUAGES[language].locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 export interface RequestMessageInput {
@@ -173,20 +174,24 @@ export interface RequestMessageInput {
   answerOn?: string | null
 }
 
-export function buildServiceRequestMessage(m: RequestMessageInput): string {
-  const first = m.supplierName?.trim().split(/\s+/)[0] || 'there'
-  const lines: string[] = [`Hello ${first},`, '']
-  lines.push(m.agency?.trim() ? `Booking request from ${m.agency.trim()}:` : 'Booking request:')
-  lines.push(`🧾 ${humanService(m.service) ?? m.service.trim()}`)
-  if (m.serviceDate) lines.push(`📅 ${day(m.serviceDate)}${m.serviceTime ? ` at ${m.serviceTime.slice(0, 5)}` : ''}`)
-  if (m.pickup?.trim()) lines.push(`📍 Pickup: ${m.pickup.trim()}`)
-  if (m.dropoff?.trim()) lines.push(`🏁 Drop-off: ${m.dropoff.trim()}`)
-  if (m.guests && m.guests > 0) lines.push(`👥 Guests: ${m.guests}`)
-  if (m.clientName?.trim()) lines.push(`👤 Client: ${m.clientName.trim()}`)
-  const name = m.assign === 'car' ? ' You can name the car (plate) there too.' : m.assign === 'guide' ? ' You can name the guide there too.' : ''
-  lines.push('', `Please answer within ${m.replyHours} hour${m.replyHours === 1 ? '' : 's'} with one tap on this link (no login).${name}`, m.url)
-  if (m.answerOn) lines.push('', `Prefer to write? Send your answer to our company WhatsApp: ${m.answerOn}`)
-  if (m.pageUrl) lines.push('', `All your bookings with us: ${m.pageUrl}`)
+/** "Sat, 2 Jan 2027 at 14:30" */
+const onDay = (date: string, time: string | null | undefined, t: LetterWords['t'], language: UiLanguage) =>
+  time ? t('{day} at {time}', { day: day(date, language), time: time.slice(0, 5) }) : day(date, language)
+
+export function buildServiceRequestMessage(m: RequestMessageInput, { t, tn, language }: LetterWords = ENGLISH_LETTER): string {
+  const first = m.supplierName?.trim().split(/\s+/)[0]
+  const lines: string[] = [first ? t('Hello {name},', { name: first }) : t('Hello there,'), '']
+  lines.push(m.agency?.trim() ? t('Booking request from {name}:', { name: m.agency.trim() }) : t('Booking request:'))
+  lines.push(`🧾 ${t(humanService(m.service) ?? m.service.trim())}`)
+  if (m.serviceDate) lines.push(`📅 ${onDay(m.serviceDate, m.serviceTime, t, language)}`)
+  if (m.pickup?.trim()) lines.push(`📍 ${t('Pickup: {place}', { place: m.pickup.trim() })}`)
+  if (m.dropoff?.trim()) lines.push(`🏁 ${t('Drop-off: {place}', { place: m.dropoff.trim() })}`)
+  if (m.guests && m.guests > 0) lines.push(`👥 ${t('Guests: {count}', { count: m.guests })}`)
+  if (m.clientName?.trim()) lines.push(`👤 ${t('Client: {name}', { name: m.clientName.trim() })}`)
+  const name = m.assign === 'car' ? ` ${t('You can name the car (plate) there too.')}` : m.assign === 'guide' ? ` ${t('You can name the guide there too.')}` : ''
+  lines.push('', `${tn(m.replyHours, { one: 'Please answer within {count} hour with one tap on this link (no login).', other: 'Please answer within {count} hours with one tap on this link (no login).' })}${name}`, m.url)
+  if (m.answerOn) lines.push('', t('Prefer to write? Send your answer to our company WhatsApp: {number}', { number: m.answerOn }))
+  if (m.pageUrl) lines.push('', t('All your bookings with us: {link}', { link: m.pageUrl }))
   return lines.join('\n')
 }
 
@@ -197,15 +202,19 @@ export function buildServiceCancelMessage(m: {
   service: string
   serviceDate?: string | null
   serviceTime?: string | null
-}): string {
-  const first = m.supplierName?.trim().split(/\s+/)[0] || 'there'
-  const when = m.serviceDate ? ` on ${day(m.serviceDate)}${m.serviceTime ? ` at ${m.serviceTime.slice(0, 5)}` : ''}` : ''
-  const from = m.agency?.trim() ? ` from ${m.agency.trim()}` : ''
+}, { t, language }: LetterWords = ENGLISH_LETTER): string {
+  const first = m.supplierName?.trim().split(/\s+/)[0]
+  const service = t(humanService(m.service) ?? m.service.trim())
+  const when = m.serviceDate ? onDay(m.serviceDate, m.serviceTime, t, language) : ''
+  const agency = m.agency?.trim() ?? ''
   return [
-    `Hello ${first},`,
+    first ? t('Hello {name},', { name: first }) : t('Hello there,'),
     '',
-    `The booking request${from} for ${humanService(m.service) ?? m.service.trim()}${when} is no longer needed — please release it.`,
-    'Thank you, and sorry for the change.',
+    agency && when ? t('The booking request from {agency} for {service} on {when} is no longer needed — please release it.', { agency, service, when })
+      : agency ? t('The booking request from {agency} for {service} is no longer needed — please release it.', { agency, service })
+      : when ? t('The booking request for {service} on {when} is no longer needed — please release it.', { service, when })
+      : t('The booking request for {service} is no longer needed — please release it.', { service }),
+    t('Thank you, and sorry for the change.'),
   ].join('\n')
 }
 
@@ -216,9 +225,9 @@ export function buildServiceCancelMessage(m: {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** Subject: what and when, so the supplier can find it in their inbox. */
-export function requestEmailSubject(service: string, serviceDate: string | null | undefined, reminder: boolean): string {
-  const when = serviceDate ? ` — ${day(serviceDate)}` : ''
-  return `${reminder ? 'Reminder: ' : ''}Booking request: ${humanService(service) ?? service.trim()}${when}`
+export function requestEmailSubject(service: string, serviceDate: string | null | undefined, reminder: boolean, { t, language }: LetterWords = ENGLISH_LETTER): string {
+  const what = `${t(humanService(service) ?? service.trim())}${serviceDate ? ` — ${day(serviceDate, language)}` : ''}`
+  return reminder ? t('Reminder: Booking request: {what}', { what }) : t('Booking request: {what}', { what })
 }
 
 /**
@@ -226,14 +235,14 @@ export function requestEmailSubject(service: string, serviceDate: string | null 
  * button (and the link printed again, for mail clients that hide buttons).
  * No prices are ever in these texts.
  */
-export function messageEmailHtml(message: string, button?: { url: string; label: string }): string {
+export function messageEmailHtml(message: string, button?: { url: string; label: string; orOpen?: string }): string {
   const body = message
     .split('\n')
     .filter(l => !button || l.trim() !== button.url)
     .map(l => (l.trim() === '' ? '<br>' : `<div>${esc(l)}</div>`))
     .join('\n')
   const cta = button
-    ? `\n<p style="margin: 20px 0;"><a href="${esc(button.url)}" style="display: inline-block; background: #16a34a; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">${esc(button.label)}</a></p>\n<p style="font-size: 12px; color: #6b7280;">Or open: ${esc(button.url)}</p>`
+    ? `\n<p style="margin: 20px 0;"><a href="${esc(button.url)}" style="display: inline-block; background: #16a34a; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">${esc(button.label)}</a></p>\n<p style="font-size: 12px; color: #6b7280;">${esc(button.orOpen ?? 'Or open:')} ${esc(button.url)}</p>`
     : ''
   return `<div style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; font-size: 15px; line-height: 1.5; color: #111827; max-width: 560px;">
 ${body}${cta}
@@ -241,6 +250,6 @@ ${body}${cta}
 }
 
 /** The supplier request as an email: the reply link as a one-tap button. */
-export function requestEmailHtml(message: string, url: string): string {
-  return messageEmailHtml(message, { url, label: 'Answer here — one tap' })
+export function requestEmailHtml(message: string, url: string, { t }: LetterWords = ENGLISH_LETTER): string {
+  return messageEmailHtml(message, { url, label: t('Answer here — one tap'), orOpen: t('Or open:') })
 }

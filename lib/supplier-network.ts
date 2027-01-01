@@ -70,15 +70,15 @@ export function matchesSearch(p: PublicProfile, q: { kind?: string | null; city?
 
 /** What a paper is (supplier_network_documents.kind). */
 export const PAPER_KINDS: Record<string, string> = {
-  licence: 'Licence', vehicle: 'Vehicle papers', insurance: 'Insurance', other: 'Other',
+  licence: msg('Licence'), vehicle: msg('Vehicle papers'), insurance: msg('Insurance'), other: msg('Other'),
 }
 
 /** Verification states, in words for the supplier. */
 export const VERIFICATION_LABEL: Record<string, string> = {
-  unverified: 'Not sent for checking yet',
-  pending: 'Being checked by Autoura',
-  verified: 'Verified — agencies can find you',
-  rejected: 'Not verified — see the note and send again',
+  unverified: msg('Not sent for checking yet'),
+  pending: msg('Being checked by Autoura'),
+  verified: msg('Verified — agencies can find you'),
+  rejected: msg('Not verified — see the note and send again'),
 }
 
 /**

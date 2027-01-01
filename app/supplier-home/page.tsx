@@ -7,6 +7,9 @@ import { loadSupplierAgency } from '@/lib/supplier-page-data'
 import SupplierAgencyView from '@/components/supplier/SupplierAgencyView'
 import SignOutButton from './SignOutButton'
 import NetworkJoin from './NetworkJoin'
+import LinkLanguage from '@/components/i18n/LinkLanguage'
+import Say from '@/components/i18n/Say'
+import { msg } from '@/lib/i18n/core'
 
 // The signed-in supplier's inbox (Phase 2B): every agency that CONFIRMED the
 // sign-in, side by side, each with its own requests, jobs, days off and what
@@ -17,8 +20,8 @@ export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Your bookings', robots: { index: false } }
 
 const WAITING: Record<string, string> = {
-  pending: 'Waiting for the agency to confirm it is you',
-  rejected: 'Not connected — contact the agency',
+  pending: msg('Waiting for the agency to confirm it is you'),
+  rejected: msg('Not connected — contact the agency'),
 }
 
 export default async function SupplierHomePage() {
@@ -39,7 +42,7 @@ export default async function SupplierHomePage() {
   const waiting = all.filter(l => l.status !== 'approved')
   const waitingIds = [...new Set(waiting.map(l => l.tenant_id as string))]
   const { data: waitingTenants } = waitingIds.length ? await db.from('tenants').select('id, company_name').in('id', waitingIds) : { data: [] }
-  const nameOf = (id: string) => ((waitingTenants ?? []).find(t => t.id === id)?.company_name as string | null) ?? 'An agency'
+  const nameOf = (id: string) => ((waitingTenants ?? []).find(t => t.id === id)?.company_name as string | null) ?? null
   const toAnswer = agencies.reduce((n, a) => n + a.data.sections.requests.length, 0)
 
   // The supplier has now seen these requests: the office's line says "seen …"
@@ -55,14 +58,17 @@ export default async function SupplierHomePage() {
     <main className="min-h-screen bg-gray-50">
       <header className="bg-gray-900 text-white px-5 py-6 flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-widest text-gray-400">Autoura for suppliers</p>
-          <h1 className="text-xl font-semibold mt-1 text-white">{signedIn.account.display_name ?? 'Your bookings'}</h1>
+          <p className="text-xs uppercase tracking-widest text-gray-400"><Say text={msg('Autoura for suppliers')} /></p>
+          <h1 className="text-xl font-semibold mt-1 text-white">{signedIn.account.display_name ?? <Say text={msg('Your bookings')} />}</h1>
           <p className="text-sm text-gray-300 mt-1">
             +{signedIn.account.phone}
-            {agencies.length > 0 && ` · ${toAnswer === 0 ? 'nothing to answer' : `${toAnswer} to answer`}`}
+            {agencies.length > 0 && <> · <Say text={toAnswer === 0 ? msg('nothing to answer') : msg('{count} to answer')} vars={{ count: toAnswer }} /></>}
           </p>
         </div>
-        <SignOutButton />
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <SignOutButton />
+          <LinkLanguage dark />
+        </div>
       </header>
       <div className="max-w-md mx-auto px-4 py-6 space-y-10">
         {agencies.length > 1 && (
@@ -79,22 +85,22 @@ export default async function SupplierHomePage() {
             <h2 className="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2">{a.data.operatorName}</h2>
             <SupplierAgencyView
               data={a.data}
-              answerUrl={lineId => `/api/supplier-account/lines/${lineId}`}
+              answerUrl="/api/supplier-account/lines/{line}"
               daysOffUrl="/api/supplier-account/days-off"
               daysOffBody={{ link_id: a.link.id }}
             />
           </section>
         ))}
-        {agencies.length === 0 && waiting.length === 0 && <p className="text-sm text-gray-500">No agencies yet.</p>}
+        {agencies.length === 0 && waiting.length === 0 && <p className="text-sm text-gray-500"><Say text={msg('No agencies yet.')} /></p>}
         <NetworkJoin />
         {waiting.length > 0 && (
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Other agencies</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500"><Say text={msg('Other agencies')} /></h2>
             <ul className="space-y-2">
               {waiting.map(l => (
                 <li key={l.id} className="bg-white rounded-xl border border-gray-200 px-4 py-3">
-                  <p className="font-medium text-gray-900">{nameOf(l.tenant_id as string)}</p>
-                  <p className={`text-sm ${l.status === 'rejected' ? 'text-red-700' : 'text-amber-700'}`}>{WAITING[l.status as string] ?? l.status}</p>
+                  <p className="font-medium text-gray-900">{nameOf(l.tenant_id as string) ?? <Say text={msg('An agency')} />}</p>
+                  <p className={`text-sm ${l.status === 'rejected' ? 'text-red-700' : 'text-amber-700'}`}><Say text={WAITING[l.status as string] ?? (l.status as string)} /></p>
                 </li>
               ))}
             </ul>

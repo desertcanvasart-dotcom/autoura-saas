@@ -52,6 +52,9 @@ const ALERTS: readonly string[] = [
   msg('{extras}. Not on {booking} yet.'),
   msg('Copilot answered {name} about group day tours'),
   msg('Sent automatically. Read the conversation in case they asked for anything else.'),
+  // A driver or guide on the road
+  msg('{name} — {step}'),
+  msg('Trip checkpoint'),
   // The company's WhatsApp account
   msg('WhatsApp was disconnected'),
   msg('{number} was disconnected in Settings → WhatsApp. Your chats are kept.'),
@@ -226,6 +229,11 @@ const PIECES: readonly string[] = [
   msg('WhatsApp did not deliver it.'),
 ]
 
+/** What a driver or guide tapped (app/api/staff/[token]/events). */
+const DRIVER_STEPS: ReadonlySet<string> = new Set([
+  msg('Departed'), msg('En route'), msg('Arrived'), msg('Picked up'), msg('Dropped off'), msg('Checked in'), msg('Checked out'), msg('Running late'), msg('Completed'),
+])
+
 /** Where a supplier's service stands (lib/bookings/service-booking-states). */
 const SERVICE_STATES: ReadonlySet<string> = new Set([
   msg('pending'), msg('requested'), msg('accepted'), msg('assigned'), msg('done'), msg('declined'), msg('expired'), msg('cancelled'),
@@ -235,7 +243,7 @@ const SERVICE_STATES: ReadonlySet<string> = new Set([
 const NO_NAME: ReadonlySet<string> = new Set([
   msg('A customer'), msg('The customer'), msg('a visitor'), msg('A supplier'), msg('a supplier'), msg('Supplier'),
   msg('A booking'), msg('the booking'), msg('a trip'), msg('trip'), msg('a seat'), msg('a task'), msg('Untitled task'),
-  msg('The service'), msg('your mailbox'), msg('your display name'),
+  msg('Team member'), msg('The service'), msg('your mailbox'), msg('your display name'),
 ])
 
 /** `says`: the phrase to look up, when the sentence alone is too short to translate. */
@@ -318,6 +326,7 @@ function valueIn(name: string, value: string, reader: BellReader): string {
     case 'rest': case 'why': case 'task': return partIn(value, reader)
     // A kind of service or its state is the app's word; a description is the company's.
     case 'service': return NO_NAME.has(value) ? reader.t(value) : reader.t(value, undefined, 'service')
+    case 'step': return DRIVER_STEPS.has(value) ? reader.t(value) : value
     case 'state': return SERVICE_STATES.has(value) ? reader.t(value, undefined, 'service') : value
     default: return NO_NAME.has(value) ? reader.t(value) : value
   }

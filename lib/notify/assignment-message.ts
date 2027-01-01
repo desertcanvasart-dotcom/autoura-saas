@@ -8,6 +8,8 @@
 // a person pressing send. This is that text: everything the driver, guide or
 // assistant needs, plus their no-login check-in link. Pure, so tested.
 
+import { ENGLISH_LETTER, UI_LANGUAGES, type LetterWords, type UiLanguage } from '@/lib/i18n/core'
+
 export interface AssignmentMessageInput {
   /** The person's name as recorded; only the first name is used. */
   name?: string | null
@@ -22,25 +24,25 @@ export interface AssignmentMessageInput {
   url: string
 }
 
-function day(iso: string): string {
+function day(iso: string, language: UiLanguage): string {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
   if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return d.toLocaleDateString(UI_LANGUAGES[language].locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-export function buildAssignmentMessage(m: AssignmentMessageInput): string {
-  const first = m.name?.trim().split(/\s+/)[0] || 'there'
-  const lines: string[] = [`Hello ${first},`, '']
-  lines.push(m.agency?.trim() ? `New assignment from ${m.agency.trim()}:` : 'You have a new assignment:')
-  if (m.tripName?.trim()) lines.push(`🧭 Trip: ${m.tripName.trim()}`)
+export function buildAssignmentMessage(m: AssignmentMessageInput, { t, language }: LetterWords = ENGLISH_LETTER): string {
+  const first = m.name?.trim().split(/\s+/)[0]
+  const lines: string[] = [first ? t('Hello {name},', { name: first }) : t('Hello there,'), '']
+  lines.push(m.agency?.trim() ? t('New assignment from {name}:', { name: m.agency.trim() }) : t('You have a new assignment:'))
+  if (m.tripName?.trim()) lines.push(`🧭 ${t('Trip: {name}', { name: m.tripName.trim() })}`)
   if (m.startDate) {
-    const end = m.endDate && m.endDate.slice(0, 10) !== m.startDate.slice(0, 10) ? ` – ${day(m.endDate)}` : ''
-    lines.push(`📅 Date: ${day(m.startDate)}${end}`)
+    const end = m.endDate && m.endDate.slice(0, 10) !== m.startDate.slice(0, 10) ? ` – ${day(m.endDate, language)}` : ''
+    lines.push(`📅 ${t('Date: {date}', { date: `${day(m.startDate, language)}${end}` })}`)
   }
-  if (m.clientName?.trim()) lines.push(`👤 Client: ${m.clientName.trim()}`)
-  if (m.travelers && m.travelers > 0) lines.push(`👥 Guests: ${m.travelers}`)
-  if (m.notes?.trim()) lines.push(`📝 Notes: ${m.notes.trim()}`)
-  lines.push('', 'Please reply to confirm. On the day, tap the buttons on this link at each step (no login needed):', m.url)
+  if (m.clientName?.trim()) lines.push(`👤 ${t('Client: {name}', { name: m.clientName.trim() })}`)
+  if (m.travelers && m.travelers > 0) lines.push(`👥 ${t('Guests: {count}', { count: m.travelers })}`)
+  if (m.notes?.trim()) lines.push(`📝 ${t('Notes: {text}', { text: m.notes.trim() })}`)
+  lines.push('', t('Please reply to confirm. On the day, tap the buttons on this link at each step (no login needed):'), m.url)
   return lines.join('\n')
 }
 

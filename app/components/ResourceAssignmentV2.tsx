@@ -1,7 +1,7 @@
 // app/components/ResourceAssignmentV2.tsx
 'use client'
 
-import { msg } from '@/lib/i18n/core'
+import { linkIn, msg } from '@/lib/i18n/core'
 import { useEffect, useState, useCallback } from 'react'
 import { useTripWords } from '@/components/itineraries/useTripWords'
 import { 
@@ -617,7 +617,7 @@ export default function ResourceAssignmentV2({
       const res = await fetch(`/api/itinerary-resources/${resourceId}/staff-link`, { method: 'POST' })
       const data = await res.json()
       if (!res.ok || !data.success || !data.url) throw new Error(t(data.error || 'Failed'))
-      await navigator.clipboard.writeText(data.url)
+      await navigator.clipboard.writeText(linkIn(data.url, language))
       setLinkCopied(prev => new Set([...prev, resourceId]))
       setTimeout(() => {
         setLinkCopied(prev => { const n = new Set(prev); n.delete(resourceId); return n })
@@ -648,7 +648,7 @@ export default function ResourceAssignmentV2({
       if (!phone) {
         waTab?.close()
         try {
-          await navigator.clipboard.writeText(data.url)
+          await navigator.clipboard.writeText(linkIn(data.url, language))
           showToast('error', t('No phone number on file for this person — link copied instead'))
         } catch {
           showToast('error', t('No phone number on file for this person'))
@@ -667,8 +667,8 @@ export default function ResourceAssignmentV2({
         endDate: resource.end_date,
         travelers: numTravelers,
         notes: resource.notes,
-        url: data.url,
-      })
+        url: linkIn(data.url, language),
+      }, { t, tn, language })
       // formatPhoneForWhatsApp normalizes local numbers ('01…' -> '201…');
       // a raw digit-strip mints dead wa.me links for most Egyptian entries.
       const waUrl = generateWhatsAppLink(formatPhoneForWhatsApp(phone, tenant?.operating_country), text)
@@ -700,8 +700,8 @@ export default function ResourceAssignmentV2({
         endDate: resource.end_date,
         travelers: numTravelers,
         notes: resource.notes,
-        url: data.url,
-      })
+        url: linkIn(data.url, language),
+      }, { t, tn, language })
       const email = data.contact?.email as string | undefined
       if (!email) {
         try {
@@ -712,7 +712,7 @@ export default function ResourceAssignmentV2({
         }
         return
       }
-      const subject = `Assignment${tripName ? `: ${tripName}` : ''}`
+      const subject = tripName ? t('Assignment: {name}', { name: tripName }) : t('Assignment')
       window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`
     } catch (err) {
       showToast('error', err instanceof Error ? t(err.message) : t('Could not prepare the brief'))

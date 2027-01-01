@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { resolveReplyLink } from '@/lib/supplier-link-lookup'
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const db = adminDb()
     const link = await resolveReplyLink(db, token)
     if (!link) {
-      return NextResponse.json({ success: false, error: 'This link has expired — please contact the agency' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('This link has expired — please contact the agency') }, { status: 404 })
     }
 
     const { data: line } = await db
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', link.service_booking_id)
       .eq('tenant_id', link.tenant_id)
       .maybeSingle()
-    if (!line) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!line) return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
 
     const result = await applySupplierAnswer(
       db, { tenantId: link.tenant_id, bookingId: link.booking_id, line, via: 'link' }, await request.json().catch(() => ({})),
@@ -38,6 +39,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, status: result.status })
   } catch (error) {
     console.error('[reply] error:', error)
-    return NextResponse.json({ success: false, error: 'Could not save — please try again' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not save — please try again') }, { status: 500 })
   }
 }

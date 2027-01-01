@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { sendMail } from '@/lib/email-send'
@@ -8,6 +9,7 @@ import {
 } from '@/lib/supplier-accounts'
 import { recordsForPhone } from '@/lib/supplier-claims'
 import { supplierSignInLimited } from '@/lib/supplier-rate-limits'
+import { serverWords } from '@/lib/i18n/server'
 
 /**
  * Supplier sign-in, step 1 (Phase 2B): phone → a 6-digit code by WhatsApp to
@@ -15,7 +17,7 @@ import { supplierSignInLimited } from '@/lib/supplier-rate-limits'
  * records. Public (middleware self-auth prefix /api/supplier-auth/); the answer is the SAME whether or not the
  * phone is known, so nobody can probe which numbers are suppliers.
  */
-const SAME_ANSWER = { success: true, message: 'If we work with this number, a code is on its way — by WhatsApp, or to the email we have for it.' }
+const SAME_ANSWER = { success: true, message: msg('If we work with this number, a code is on its way — by WhatsApp, or to the email we have for it.') }
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
       account_id: account.id, code_hash: hashLoginCode(code, account.id), channel: firstChannel,
       sent_to: template ? whatsAppSentTo(parsed.phone) : emails.join(', '), expires_at: codeExpiry(now),
     }).select('id').single()
-    if (insertError || !row) return NextResponse.json({ success: false, error: 'Could not send a code — please try again' }, { status: 500 })
+    if (insertError || !row) return NextResponse.json({ success: false, error: msg('Could not send a code — please try again') }, { status: 500 })
 
     if (template) {
       const sent = await sendWhatsAppTemplate({ to: parsed.phone, template, variables: { 1: code }, code, text: 'Supplier sign-in code', tenantId: null, record: false })
@@ -66,20 +68,22 @@ export async function POST(request: NextRequest) {
       await db.from('supplier_login_codes').update({ channel: 'email', sent_to: emails.join(', ') }).eq('id', row.id)
     }
 
+    // In the language the sign-in page was in.
+    const { t } = await serverWords(body.language)
     for (const to of emails) {
       const sent = await sendMail({
         to,
-        subject: `Your Autoura sign-in code: ${code}`,
+        subject: t('Your Autoura sign-in code: {code}', { code }),
         html: `<div style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; font-size: 15px; color: #111827;">
-<p>Your sign-in code is</p>
+<p>${t('Your sign-in code is')}</p>
 <p style="font-size: 28px; font-weight: 700; letter-spacing: 6px;">${code}</p>
-<p>It works for 10 minutes. If you did not ask for it, ignore this email.</p></div>`,
+<p>${t('It works for 10 minutes. If you did not ask for it, ignore this email.')}</p></div>`,
       })
       if (!sent.success) console.error('[supplier sign-in] code email failed:', sent.error)
     }
     return NextResponse.json(SAME_ANSWER)
   } catch (error) {
     console.error('[supplier sign-in] code:', error)
-    return NextResponse.json({ success: false, error: 'Could not send a code — please try again' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not send a code — please try again') }, { status: 500 })
   }
 }
