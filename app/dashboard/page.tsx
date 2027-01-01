@@ -10,9 +10,12 @@ import {
 import { createClient } from '@/app/supabase'
 import { useRole } from '@/hooks/useRole'
 import { getCurrencySymbol } from '@/lib/currency'
+import { formatScreenMoney } from '@/lib/i18n/format'
+import { msg, type Words } from '@/lib/i18n/core'
 import TodayOnTheGround from '@/app/components/TodayOnTheGround'
 import NeedsAttention from './NeedsAttention'
 import ExpiringContracts from './ExpiringContracts'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // THE OPERATOR'S DAY
@@ -62,8 +65,16 @@ interface DashboardData {
 }
 
 const supabase = createClient()
+const CHANNELS: Record<string, string> = { email: msg('email') }
+
+/** The cards /api/dashboard can fail to fill. */
+const CARD_NAMES: Record<string, string> = {
+  departures: msg('departures'), outstanding: msg('outstanding'), inbox: msg('inbox'),
+  proposals: msg('proposals'), quotes: msg('quotes'), clients: msg('clients'),
+}
 
 export default function DashboardPage() {
+  const { t, tn, language, locale } = useI18n()
   const { tenant } = useTenant()
   const { role } = useRole()
   // Links only where the role can go: a viewer clicking "Outstanding" was
@@ -96,11 +107,11 @@ export default function DashboardPage() {
         const full = profile.full_name || ''
         setUserName(full.split(' ')[0] || '')
       }
-      if (!dashRes?.success) throw new Error(dashRes?.error || 'Could not load your dashboard')
+      if (!dashRes?.success) throw new Error(dashRes?.error || msg('Could not load your dashboard'))
       setData(dashRes as DashboardData)
     } catch (e) {
       console.error('Dashboard load failed:', e)
-      setError(e instanceof Error ? e.message : 'We couldn’t load your dashboard data.')
+      setError(e instanceof Error ? e.message : msg('We couldn’t load your dashboard data.'))
     } finally {
       setLoading(false)
     }
@@ -129,14 +140,14 @@ export default function DashboardPage() {
       <div className="p-4 lg:p-6">
         <div className="max-w-md mx-auto mt-12 bg-white rounded-lg shadow-sm border border-danger/30 p-6 text-center">
           <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">Couldn’t load your dashboard</h2>
-          <p className="text-sm text-gray-600 mb-4">{error}</p>
+          <h2 className="text-lg font-semibold text-gray-900 mb-1">{t('Couldn’t load your dashboard')}</h2>
+          <p className="text-sm text-gray-600 mb-4">{t(error)}</p>
           <button
             onClick={() => { setLoading(true); load() }}
             className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 transition-colors"
           >
             <Activity className="w-4 h-4" />
-            Retry
+            {t('Retry')}
           </button>
         </div>
       </div>
@@ -146,30 +157,30 @@ export default function DashboardPage() {
   const { departures, outstanding, inbox, proposals, quotes, clients, degraded } = data
   const failed = (card: string) => degraded.some((d) => d.card === card)
   const money = (n: number, currency: string) =>
-    `${getCurrencySymbol(currency)}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    language !== 'en' ? formatScreenMoney(n, currency, language) : `${getCurrencySymbol(currency)}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const moneyTotals = (totals: Record<string, number>) => {
     const parts = Object.entries(totals).filter(([, v]) => v > 0).map(([c, v]) => money(v, c))
     // Nothing owed yet: show 0 in the company's own currency (it read €0.00
     // to every new non-EUR company).
     return parts.length ? parts.join(' + ') : money(0, Object.keys(totals)[0] || tenant?.default_currency || 'EUR')
   }
+  const fmtDate = (d: string | null) => shortDate(d, locale)
   const daysAway = (d: string | null) => daysFromToday(d, data.today)
 
   return (
     <div className="p-4 lg:p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">
-          Welcome Back{userName ? `, ${userName}` : ''}!
+          {userName ? t('Welcome Back, {name}!', { name: userName }) : t('Welcome Back!')}
         </h1>
-        <p className="text-sm text-gray-600 mt-1">Here’s what needs you today.</p>
+        <p className="text-sm text-gray-600 mt-1">{t('Here’s what needs you today.')}</p>
       </div>
 
       {degraded.length > 0 && (
         <div className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-lg p-3">
           <AlertCircle className="w-4 h-4 text-warning mt-0.5 shrink-0" />
           <p className="text-xs text-gray-700">
-            Some figures couldn’t be loaded ({degraded.map((d) => d.card).join(', ')}), so they’re
-            shown as “—” rather than zero. Refresh to try again.
+            {t('Some figures couldn’t be loaded ({cards}), so they’re shown as “—” rather than zero. Refresh to try again.', { cards: degraded.map((d) => t(CARD_NAMES[d.card] ?? d.card)).join(', ') })}
           </p>
         </div>
       )}
@@ -177,53 +188,53 @@ export default function DashboardPage() {
       {/* The four questions an operator opens the app with */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
-          title={`Departing in ${data.windowDays} days`}
+          title={t('Departing in {count} days', { count: data.windowDays })}
           value={failed('departures') ? '—' : departures.count}
           icon={Plane}
           href={staff ? '/bookings' : null}
           color="primary"
           subtitle={
-            failed('departures') ? 'Unavailable'
-              : departures.items[0] ? `Next: ${fmtDate(departures.items[0].startDate)}`
-              : 'Nothing scheduled'
+            failed('departures') ? t('Unavailable')
+              : departures.items[0] ? t('Next: {day}', { day: fmtDate(departures.items[0].startDate) })
+              : t('Nothing scheduled')
           }
         />
         {outstanding && (
           <StatCard
-            title="Outstanding"
+            title={t('Outstanding')}
             value={failed('outstanding') ? '—' : moneyTotals(outstanding.totals)}
             icon={Wallet}
             href="/invoices"
             color={outstanding.overdueCount > 0 ? 'orange' : 'primary'}
             subtitle={
-              failed('outstanding') ? 'Unavailable'
+              failed('outstanding') ? t('Unavailable')
                 : outstanding.overdueCount > 0
-                  ? `${outstanding.overdueCount} overdue · ${moneyTotals(outstanding.overdueTotals)}`
+                  ? tn(outstanding.overdueCount, { one: '{count} overdue · {amount}', other: '{count} overdue · {amount}' }, { amount: moneyTotals(outstanding.overdueTotals) })
                   : outstanding.count > 0
-                    ? `${outstanding.count} open invoice${outstanding.count === 1 ? '' : 's'}`
-                    : 'All settled'
+                    ? tn(outstanding.count, { one: '{count} open invoice', other: '{count} open invoices' })
+                    : t('All settled')
             }
           />
         )}
         <StatCard
-          title="Needs a reply"
+          title={t('Needs a reply')}
           value={failed('inbox') ? '—' : inbox.count}
           icon={Inbox}
           href={staff ? '/inbox' : null}
           color="purple"
-          subtitle={failed('inbox') ? 'Unavailable' : inbox.count === 0 ? 'Inbox clear' : 'Unanswered messages'}
+          subtitle={failed('inbox') ? t('Unavailable') : inbox.count === 0 ? t('Inbox clear') : t('Unanswered messages')}
         />
         <StatCard
-          title="Quotes awaiting client"
+          title={t('Quotes awaiting client')}
           value={failed('quotes') ? '—' : quotes.awaitingCount}
           icon={FileText}
           href={staff ? '/quotes?tab=b2c' : null}
           color="warning"
           subtitle={
-            failed('quotes') ? 'Unavailable'
-              : quotes.staleCount > 0 ? `${quotes.staleCount} with no reply in 5+ days`
-              : quotes.expiredCount > 0 ? `${quotes.expiredCount} expired`
-              : 'Nothing waiting'
+            failed('quotes') ? t('Unavailable')
+              : quotes.staleCount > 0 ? t('{count} with no reply in 5+ days', { count: quotes.staleCount })
+              : quotes.expiredCount > 0 ? tn(quotes.expiredCount, { one: '{count} expired', other: '{count} expired' })
+              : t('Nothing waiting')
           }
         />
       </div>
@@ -241,13 +252,13 @@ export default function DashboardPage() {
             with its latest checkpoint (staff tap-links / trip_events). */}
         <TodayOnTheGround />
         <Panel
-          title="Departing soon"
+          title={t('Departing soon')}
           icon={Plane}
           href={staff ? '/bookings' : null}
           empty={departures.items.length === 0}
           emptyIcon={Plane}
-          emptyTitle={`No trips in the next ${data.windowDays} days`}
-          emptyHint="Confirmed bookings appear here as their departure approaches."
+          emptyTitle={t('No trips in the next {count} days', { count: data.windowDays })}
+          emptyHint={t('Confirmed bookings appear here as their departure approaches.')}
         >
           {departures.items.map((d) => {
             const days = daysAway(d.startDate)
@@ -257,12 +268,12 @@ export default function DashboardPage() {
                   <p className="text-sm font-medium text-gray-900 truncate">{d.tripName}</p>
                   <p className="text-xs text-gray-500">
                     {fmtDate(d.startDate)}
-                    {days !== null && ` · ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}`}
+                    {days !== null && ` · ${days === 0 ? t('today') : days === 1 ? t('tomorrow') : tn(days, { one: 'in {count} day', other: 'in {count} days' })}`}
                   </p>
                 </div>
                 {d.balanceDue > 0 && (
                   <span className="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-1 rounded shrink-0 ml-3">
-                    {money(d.balanceDue, d.currency)} due
+                    {t('{amount} due', { amount: money(d.balanceDue, d.currency) })}
                   </span>
                 )}
               </Row>
@@ -275,13 +286,13 @@ export default function DashboardPage() {
             them. Knowing a client opened their proposal three times tells a
             salesperson exactly who to call. */}
         <Panel
-          title="Clients reading their proposal"
+          title={t('Clients reading their proposal')}
           icon={Eye}
           href={staff ? '/itineraries' : null}
           empty={proposals.items.length === 0}
           emptyIcon={Eye}
-          emptyTitle="No proposals opened yet"
-          emptyHint="Share an itinerary link and you’ll see here when the client opens it."
+          emptyTitle={t('No proposals opened yet')}
+          emptyHint={t('Share an itinerary link and you’ll see here when the client opens it.')}
         >
           {proposals.items.map((p) => (
             <Row key={p.id} href={staff ? `/itineraries/${p.itineraryId}` : null}>
@@ -289,7 +300,7 @@ export default function DashboardPage() {
                 <p className="text-sm font-medium text-gray-900 truncate">{p.tripName}</p>
                 <p className="text-xs text-gray-500 truncate">
                   {p.clientName ? `${p.clientName} · ` : ''}
-                  opened {p.viewCount}×{p.lastViewedAt ? ` · ${timeAgo(p.lastViewedAt)}` : ''}
+                  {t('opened {count}×', { count: p.viewCount })}{p.lastViewedAt ? ` · ${timeAgo(p.lastViewedAt, t)}` : ''}
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-gray-300 shrink-0 ml-3" />
@@ -299,13 +310,13 @@ export default function DashboardPage() {
 
         {outstanding && (
         <Panel
-          title="Largest balances owed"
+          title={t('Largest balances owed')}
           icon={Wallet}
           href="/invoices"
           empty={outstanding.items.length === 0}
           emptyIcon={Wallet}
-          emptyTitle="Nothing outstanding"
-          emptyHint="You’re all paid up — unpaid invoices will appear here."
+          emptyTitle={t('Nothing outstanding')}
+          emptyHint={t('You’re all paid up — unpaid invoices will appear here.')}
         >
           {outstanding.items.map((i) => {
             const d = i.dueDate ? daysAway(i.dueDate) : null
@@ -314,7 +325,7 @@ export default function DashboardPage() {
               <Link key={i.id} href={`/invoices/${i.id}`} className="flex items-center justify-between py-2.5 px-1 hover:bg-gray-50 rounded transition-colors">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{i.clientName || i.reference}</p>
-                  <p className="text-xs text-gray-500">{i.dueDate ? `Due ${fmtDate(i.dueDate)}` : 'No due date'}</p>
+                  <p className="text-xs text-gray-500">{i.dueDate ? t('Due {day}', { day: fmtDate(i.dueDate) }) : t('No due date')}</p>
                 </div>
                 <span className={`text-xs font-medium px-2 py-1 rounded shrink-0 ml-3 ${overdue ? 'text-red-700 bg-red-50' : 'text-gray-700 bg-gray-100'}`}>
                   {money(i.balanceDue, i.currency)}
@@ -327,22 +338,22 @@ export default function DashboardPage() {
 
         {/* Who wrote and what: staff only. A viewer has the number, above. */}
         {staff && <Panel
-          title="Waiting on your reply"
+          title={t('Waiting on your reply')}
           icon={Inbox}
           href={staff ? '/inbox' : null}
           empty={inbox.items.length === 0}
           emptyIcon={Inbox}
-          emptyTitle="Inbox clear"
-          emptyHint="New client messages land here across email and WhatsApp."
+          emptyTitle={t('Inbox clear')}
+          emptyHint={t('New client messages land here across email and WhatsApp.')}
         >
           {inbox.items.map((m) => (
             <Row key={m.id} href={staff ? '/inbox' : null} align="start">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">{m.sender || 'Unknown sender'}</p>
+                <p className="text-sm font-medium text-gray-900 truncate">{m.sender || t('Unknown sender')}</p>
                 <p className="text-xs text-gray-500 truncate">{m.snippet}</p>
               </div>
               <span className="text-xs uppercase tracking-wide text-gray-400 shrink-0 ml-3 mt-0.5">
-                {m.channel}
+                {t(CHANNELS[m.channel] ?? m.channel)}
               </span>
             </Row>
           ))}
@@ -352,12 +363,12 @@ export default function DashboardPage() {
       {/* Only the shortcuts this role can open (a viewer has none). */}
       {staff && (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-          <h2 className="text-sm font-semibold text-gray-900 mb-3">Quick Actions</h2>
+          <h2 className="text-sm font-semibold text-gray-900 mb-3">{t('Quick Actions')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <QuickAction href="/itineraries/new" icon={Sparkles} title="New Quote" hint="Create an itinerary" />
-            {manage && <QuickAction href="/rates" icon={Layers} title="Rates Hub" hint="Hotels, guides & services" />}
-            {manage && <QuickAction href="/tours/manage" icon={FileText} title="B2B Packages" hint="Ready-made tours" />}
-            <QuickAction href="/clients" icon={Users} title="Clients" hint={clients.total === null ? '—' : `${clients.total} total`} />
+            <QuickAction href="/itineraries/new" icon={Sparkles} title={t('New Quote')} hint={t('Create an itinerary')} />
+            {manage && <QuickAction href="/rates" icon={Layers} title={t('Rates Hub')} hint={t('Hotels, guides & services')} />}
+            {manage && <QuickAction href="/tours/manage" icon={FileText} title={t('B2B Packages')} hint={t('Ready-made tours')} />}
+            <QuickAction href="/clients" icon={Users} title={t('Clients')} hint={clients.total === null ? '—' : t('{count} total', { count: clients.total })} />
           </div>
         </div>
       )}
@@ -371,11 +382,11 @@ export default function DashboardPage() {
 
 /** A DATE column as written: read and shown in UTC, so it never moves a day
  *  in a browser west of Greenwich. */
-function fmtDate(d: string | null): string {
+function shortDate(d: string | null, locale: string): string {
   if (!d) return '—'
   const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z').getTime()
   if (!Number.isFinite(t)) return '—'
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return new Date(t).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 /** Mirrors lib/dashboard-metrics.daysUntil, counted from the company's today
@@ -389,15 +400,15 @@ function daysFromToday(d: string | null, companyToday: string): number | null {
   return Math.round((target.getTime() - today.getTime()) / 86_400_000)
 }
 
-function timeAgo(iso: string): string {
-  const t = new Date(iso).getTime()
-  if (!Number.isFinite(t)) return ''
-  const mins = Math.floor((Date.now() - t) / 60_000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
+function timeAgo(iso: string, t: Words['t']): string {
+  const then = new Date(iso).getTime()
+  if (!Number.isFinite(then)) return ''
+  const mins = Math.floor((Date.now() - then) / 60_000)
+  if (mins < 1) return t('just now')
+  if (mins < 60) return t('{n}m ago', { n: mins })
   const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
+  if (hrs < 24) return t('{n}h ago', { n: hrs })
+  return t('{n}d ago', { n: Math.floor(hrs / 24) })
 }
 
 function StatCard({
@@ -455,6 +466,7 @@ function Panel({
   emptyTitle: string
   emptyHint: string
 }) {
+  const { t } = useI18n()
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
       <div className="flex items-center justify-between mb-2">
@@ -464,7 +476,7 @@ function Panel({
         </div>
         {href && (
           <Link href={href} className="text-xs text-primary-600 hover:text-primary-700 flex items-center gap-1">
-            View all <ArrowRight className="w-3 h-3" />
+            {t('View all')} <ArrowRight className="w-3 h-3" />
           </Link>
         )}
       </div>

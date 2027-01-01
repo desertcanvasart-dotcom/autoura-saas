@@ -1,4 +1,5 @@
 // PATCH /api/copilot/drafts/[id] — approve | reject a draft (saving any edits).
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 
@@ -26,10 +27,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .eq('id', id)
       .single()
     if (dErr || !draft || draft.tenant_id !== tenant_id) {
-      return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Draft not found') }, { status: 404 })
     }
     if (draft.status === 'sent') {
-      return NextResponse.json({ success: false, error: 'Draft already sent' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('Draft already sent') }, { status: 409 })
     }
 
     const nowIso = new Date().toISOString()
@@ -56,6 +57,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ success: true, draft: updated })
   } catch (e: any) {
     console.error('copilot draft PATCH error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

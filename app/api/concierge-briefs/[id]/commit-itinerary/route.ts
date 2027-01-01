@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -42,7 +43,7 @@ export async function GET(
     const authResult = await requireAuth()
     if (authResult.error || !authResult.supabase) {
       return NextResponse.json(
-        { success: false, error: authResult.error || 'Authentication failed' },
+        { success: false, error: authResult.error || msg('Authentication failed') },
         { status: authResult.status || 401 }
       )
     }
@@ -70,7 +71,7 @@ export async function GET(
     return NextResponse.json({ success: true, data: { itinerary: itinerary ?? null } })
   } catch (error) {
     console.error('Error in commit-itinerary GET:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -83,7 +84,7 @@ export async function POST(
     const authResult = await requireAuth()
     if (authResult.error || !authResult.supabase) {
       return NextResponse.json(
-        { success: false, error: authResult.error || 'Authentication failed' },
+        { success: false, error: authResult.error || msg('Authentication failed') },
         { status: authResult.status || 401 }
       )
     }
@@ -92,7 +93,7 @@ export async function POST(
     const { supabase, tenant_id: tenantId } = authResult
     if (!tenantId) {
       return NextResponse.json(
-        { success: false, error: 'No tenant context.' },
+        { success: false, error: msg('No tenant context.') },
         { status: 403 }
       )
     }
@@ -104,7 +105,7 @@ export async function POST(
       .eq('id', id)
       .maybeSingle()
     if (briefErr || !brief) {
-      return NextResponse.json({ success: false, error: 'Brief not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Brief not found') }, { status: 404 })
     }
 
     const threadId = await resolveThreadId(id, tenantId, supabase)
@@ -117,7 +118,7 @@ export async function POST(
   } catch (error: any) {
     console.error('Error in commit-itinerary POST:', error?.message)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to create itinerary from brief' },
+      { success: false, error: error?.message || msg('Failed to create itinerary from brief') },
       { status: 500 }
     )
   }

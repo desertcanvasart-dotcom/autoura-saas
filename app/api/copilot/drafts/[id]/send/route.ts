@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { sendGuard } from '@/lib/send-guard'
 import { messagesDenied } from '@/lib/api-role-gate'
 // POST /api/copilot/drafts/[id]/send — operator-approved dispatch.
@@ -31,10 +32,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', id)
       .single()
     if (dErr || !draft || draft.tenant_id !== tenant_id) {
-      return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Draft not found') }, { status: 404 })
     }
     if (draft.status === 'sent') {
-      return NextResponse.json({ success: false, error: 'Draft already sent' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('Draft already sent') }, { status: 409 })
     }
 
     const { data: thread, error: tErr } = await supabase
@@ -43,12 +44,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', draft.thread_id)
       .single()
     if (tErr || !thread) {
-      return NextResponse.json({ success: false, error: 'Thread not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Thread not found') }, { status: 404 })
     }
 
     const finalBody = (editedBody || draft.edited_body || draft.draft_body || '').trim()
     if (!finalBody) {
-      return NextResponse.json({ success: false, error: 'Cannot send an empty message' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Cannot send an empty message') }, { status: 400 })
     }
     const nowIso = new Date().toISOString()
     const editPatch = editedBody ? { edited_body: editedBody, was_edited: true } : {}
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         .neq('status', 'sent')
         .select('id')
       if (!claimed || claimed.length === 0) {
-        return NextResponse.json({ success: false, error: 'Draft already sent' }, { status: 409 })
+        return NextResponse.json({ success: false, error: msg('Draft already sent') }, { status: 409 })
       }
       const res = await sendWhatsAppMessage({ chat: 'save', to: thread.contact_info, body: finalBody, tenantId: tenant_id })
       if (!res.success) {
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         await supabase.from('communication_drafts').update({
           status: draft.status, sent_at: null, send_error: res.error || 'send failed', ...editPatch,
         }).eq('id', id)
-        return NextResponse.json({ success: false, error: res.error || 'Failed to send WhatsApp message' }, { status: res.code ? 409 : 502 })
+        return NextResponse.json({ success: false, error: res.error || msg('Failed to send WhatsApp message') }, { status: res.code ? 409 : 502 })
       }
       await supabase.from('communication_drafts').update({
         status: 'sent', sent_at: nowIso, send_channel: 'whatsapp', send_message_id: res.messageId || null,
@@ -99,11 +100,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       requiresManualSend: true,
       open_url: conversationId ? `/inbox?channel=all&id=${conversationId}` : null,
       message: conversationId
-        ? 'Draft approved. Open the conversation to send it — the reply is filled in for you.'
-        : 'Draft approved. Open the conversation in Conversations to send the email reply.',
+        ? msg('Draft approved. Open the conversation to send it — the reply is filled in for you.')
+        : msg('Draft approved. Open the conversation in Conversations to send the email reply.'),
     })
   } catch (e: any) {
     console.error('copilot draft send error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

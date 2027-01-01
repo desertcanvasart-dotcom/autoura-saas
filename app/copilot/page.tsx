@@ -4,11 +4,15 @@ import { useState, useEffect, useCallback } from 'react'
 import { ConciergeBell, RefreshCw } from 'lucide-react'
 import CopilotThreadList from '@/components/copilot/CopilotThreadList'
 import CopilotReviewPanel from '@/components/copilot/CopilotReviewPanel'
+import { msg } from '@/lib/i18n/core'
 import type { CopilotThreadSummary, CopilotThreadDetail, CopilotTone } from '@/app/types/copilot'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const TONES: CopilotTone[] = ['professional', 'friendly', 'formal']
+const TONE_LABEL: Record<CopilotTone, string> = { professional: msg('professional'), friendly: msg('friendly'), formal: msg('formal') }
 
 export default function CopilotPage() {
+  const { t } = useI18n()
   const [threads, setThreads] = useState<CopilotThreadSummary[]>([])
   const [threadsLoading, setThreadsLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -72,22 +76,22 @@ export default function CopilotPage() {
             <ConciergeBell className="h-5 w-5 text-primary-500" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Copilot</h1>
-            <p className="text-xs text-gray-500">Review and send AI-drafted replies</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Copilot')}</h1>
+            <p className="text-xs text-gray-500">{t('Review and send AI-drafted replies')}</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <label className="text-xs text-gray-500 flex items-center gap-1.5">
-            Tone
+            {t('Tone')}
             <select
               value={tone}
               onChange={e => changeTone(e.target.value as CopilotTone)}
               className="px-2 py-1 text-xs border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
-              {TONES.map(t => <option key={t} value={t}>{t}</option>)}
+              {TONES.map(one => <option key={one} value={one}>{t(TONE_LABEL[one])}</option>)}
             </select>
           </label>
-          <button onClick={refresh} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg" title="Refresh">
+          <button onClick={refresh} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg" title={t('Refresh')}>
             <RefreshCw className="h-4 w-4" />
           </button>
         </div>
