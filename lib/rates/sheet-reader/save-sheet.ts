@@ -5,6 +5,7 @@
 // (merge-periods.ts), never replaced by a list the browser sent. A rate that
 // changed since it was compared is refused, so the person compares again.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import type { requireAuth } from '@/lib/supabase-server'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
@@ -24,26 +25,26 @@ const MAX_AMOUNT = 1_000_000
 /** The currency and accepted dates of a save call, or why they cannot be saved. */
 export function readSave(body: Body, entity: RateSeasonEntity): { currency: string; accepted: AcceptedPeriod[] } | string {
   const currency = bodyText(body.currency, 3)
-  if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) return 'Choose the currency.'
-  if (!Array.isArray(body.periods) || body.periods.length === 0) return 'Nothing was chosen to save.'
+  if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) return msg('Choose the currency.')
+  if (!Array.isArray(body.periods) || body.periods.length === 0) return msg('Nothing was chosen to save.')
   const fields: readonly string[] = RATE_FIELDS[entity]
   const accepted: AcceptedPeriod[] = []
   const seen = new Set<string>()
   for (const raw of body.periods) {
     const p = (raw ?? {}) as Body
     const from = bodyText(p.from, 10), to = bodyText(p.to, 10)
-    if (!isRealIsoDate(from) || !isRealIsoDate(to) || to < from) return 'A period has missing or wrong dates.'
-    if (seen.has(`${from}|${to}`)) return 'The same dates were sent twice.'
+    if (!isRealIsoDate(from) || !isRealIsoDate(to) || to < from) return msg('A period has missing or wrong dates.')
+    if (seen.has(`${from}|${to}`)) return msg('The same dates were sent twice.')
     seen.add(`${from}|${to}`)
     const rates: Record<string, number> = {}
     for (const [k, v] of Object.entries((p.rates ?? {}) as Body)) {
-      if (!fields.includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_AMOUNT) return 'A price is not valid.'
+      if (!fields.includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_AMOUNT) return msg('A price is not valid.')
       rates[k] = v
     }
     // A side of the rate is its nightly price AND its single supplement: a
     // blank supplement would be stored as 0, a single paying nothing extra.
     const priced = ['eur', 'non_eur'].filter(s => `ppd_${s}` in rates)
-    if (priced.length === 0 || priced.some(s => !(rates[`ppd_${s}`] > 0) || !(`single_supplement_${s}` in rates))) return 'A period has no price, or no single supplement.'
+    if (priced.length === 0 || priced.some(s => !(rates[`ppd_${s}`] > 0) || !(`single_supplement_${s}` in rates))) return msg('A period has no price, or no single supplement.')
     accepted.push({ from, to, name: bodyText(p.name, 80) || `${from} – ${to}`, rates })
   }
   return { currency, accepted }
@@ -52,7 +53,7 @@ export function readSave(body: Body, entity: RateSeasonEntity): { currency: stri
 /** A new rate's periods, or why they cannot be saved. */
 export function newPeriods(accepted: AcceptedPeriod[], entity: RateSeasonEntity): RateSeason[] | string {
   if (accepted.some(a => !(a.rates.ppd_eur > 0))) return NO_EU_PRICE
-  return ratePeriodCapError(accepted) ?? sanitizeSeasons(accepted, entity) ?? 'These periods could not be saved.'
+  return ratePeriodCapError(accepted) ?? sanitizeSeasons(accepted, entity) ?? msg('These periods could not be saved.')
 }
 
 // What seasonsForRow reads: the periods, or the season columns of a rate from
@@ -75,8 +76,8 @@ export async function saveToRate(
   const { data, error } = await rates().select(['id', 'updated_at', 'rate_currency', 'seasons', ...own, ...OLD_PRICES].join(', ')).eq('id', bodyText(body.rate_id, 40)).eq('tenant_id', tenantId).maybeSingle()
   if (error) throw error
   const row = data as unknown as (Body & { id: string; updated_at: string | null; rate_currency: string | null }) | null
-  if (!row) return refuse('This rate no longer exists.', 404, { stale: true })
-  const changed = 'Someone changed this rate after you compared it. Compare again, then save.'
+  if (!row) return refuse(msg('This rate no longer exists.'), 404, { stale: true })
+  const changed = msg('Someone changed this rate after you compared it. Compare again, then save.')
   if (!row.updated_at || row.updated_at !== body.updated_at) return refuse(changed, 409, { stale: true })
 
   const rowCurrency = row.rate_currency || await getTenantRunCurrency(supabase, tenantId)
@@ -91,7 +92,7 @@ export async function saveToRate(
   const cap = ratePeriodCapError(merged)
   if (cap) return refuse(cap, 400)
   const seasons = sanitizeSeasons(merged, entity)
-  if (!seasons) return refuse('These periods could not be saved.', 400)
+  if (!seasons) return refuse(msg('These periods could not be saved.'), 400)
 
   const { data: updated, error: updateError } = await rates()
     // JSONB columns are typed as Json; the periods are plain data.

@@ -5,6 +5,7 @@
 // printed, for a person to check (lib/rates/sheet-reader). Nothing is saved
 // here and the AI sees only the document: no rates, no company data.
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import type Anthropic from '@anthropic-ai/sdk'
@@ -40,9 +41,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const form = await request.formData().catch(() => null)
-    if (!form) return refuse('Choose a file, or paste the message.', 400)
+    if (!form) return refuse(msg('Choose a file, or paste the message.'), 400)
     const kind = form.get('kind') ?? 'cruise'
-    if (kind !== 'cruise' && kind !== 'hotel') return refuse('Choose hotels or cruises.', 400)
+    if (kind !== 'cruise' && kind !== 'hotel') return refuse(msg('Choose hotels or cruises.'), 400)
     const file = form.get('file')
     const pasted = String(form.get('text') ?? '').trim()
 
@@ -51,19 +52,19 @@ export async function POST(request: NextRequest) {
       if (file.size > MAX_CONTRACT_BYTES) return refuse(CONTRACT_REJECTION_MESSAGE.too_large, 413)
       const bytes = new Uint8Array(await file.arrayBuffer())
       const verdict = checkContractUpload(bytes, file.type)
-      if (!verdict.ok) return refuse(verdict.reason === 'type_not_allowed' ? 'Use a PDF, JPG, PNG or WebP file.' : CONTRACT_REJECTION_MESSAGE[verdict.reason], verdict.reason === 'too_large' ? 413 : 415)
+      if (!verdict.ok) return refuse(verdict.reason === 'type_not_allowed' ? msg('Use a PDF, JPG, PNG or WebP file.') : CONTRACT_REJECTION_MESSAGE[verdict.reason], verdict.reason === 'too_large' ? 413 : 415)
       const data = Buffer.from(bytes).toString('base64')
       if (verdict.type === 'application/pdf') {
         content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } })
       } else if (verdict.type === 'image/jpeg' || verdict.type === 'image/png' || verdict.type === 'image/webp') {
-        if (bytes.length > MAX_IMAGE_BYTES) return refuse('This picture is too large to read. Try a smaller one.', 413)
+        if (bytes.length > MAX_IMAGE_BYTES) return refuse(msg('This picture is too large to read. Try a smaller one.'), 413)
         content.push({ type: 'image', source: { type: 'base64', media_type: verdict.type, data } })
-      } else return refuse('Use a PDF, JPG, PNG or WebP file.', 415)
+      } else return refuse(msg('Use a PDF, JPG, PNG or WebP file.'), 415)
     } else if (pasted) {
       const tooLong = aiInputTooLong(pasted, MAX_MESSAGE_CHARS)
       if (tooLong) return tooLong
       content.push({ type: 'document', source: { type: 'text', media_type: 'text/plain', data: pasted }, title: 'Message from the supplier' })
-    } else return refuse('Choose a file, or paste the message.', 400)
+    } else return refuse(msg('Choose a file, or paste the message.'), 400)
     return await keepWaiting(billTo(auth.tenant_id, 'Rate sheets', () => readSheet(READERS[kind], content, file instanceof File ? undefined : pasted)))
   } catch (error) {
     return failed(error)
@@ -95,7 +96,7 @@ async function readSheet(reader: (typeof READERS)[keyof typeof READERS], content
     }
     if (sheetTooLong(reply)) return refuse(tooLong, 422)
     const sheet = reader.check(reply, pasted)
-    if (!sheet) return refuse('This sheet could not be read. Try a clearer copy.', 422)
+    if (!sheet) return refuse(msg('This sheet could not be read. Try a clearer copy.'), 422)
     if (sheet.lines.length === 0) return refuse([reader.none, ...sheet.unclear.slice(0, 2)].join(' '), 422)
     return NextResponse.json({ success: true, data: sheet })
   } catch (error) {

@@ -5,6 +5,7 @@
 // rate forms.
 
 import { PRICING_BASES, type PricingBasis } from '@/lib/pricing/pricing-basis'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 export default function PricingBasisField({
   basis,
@@ -17,10 +18,11 @@ export default function PricingBasisField({
   onChange: (next: { pricing_type: PricingBasis; max_capacity: number | '' }) => void
   focusRing?: string
 }) {
+  const { t } = useI18n()
   const hint = PRICING_BASES.find(b => b.value === basis)?.hint
   return (
     <div>
-      <label htmlFor="pricing_type" className="block text-xs font-medium text-gray-600 mb-1">Pricing *</label>
+      <label htmlFor="pricing_type" className="block text-xs font-medium text-gray-600 mb-1">{t('Pricing *')}</label>
       <div className="flex items-center gap-2">
         <select
           id="pricing_type"
@@ -30,7 +32,7 @@ export default function PricingBasisField({
           className={`flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 ${focusRing}`}
         >
           {PRICING_BASES.map(b => (
-            <option key={b.value} value={b.value}>{b.label}</option>
+            <option key={b.value} value={b.value}>{t(b.label)}</option>
           ))}
         </select>
         {basis === 'per_unit' && (
@@ -44,13 +46,13 @@ export default function PricingBasisField({
               onChange={e => onChange({ pricing_type: basis, max_capacity: e.target.value === '' ? '' : Number(e.target.value) })}
               placeholder="2"
               className={`w-16 px-2 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 ${focusRing}`}
-              aria-label="People per unit"
+              aria-label={t('People per unit')}
             />
-            people per unit
+            {t('people per unit')}
           </label>
         )}
       </div>
-      {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
+      {hint && <p className="text-xs text-gray-400 mt-1">{t(hint)}</p>}
     </div>
   )
 }

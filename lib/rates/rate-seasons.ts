@@ -20,6 +20,7 @@
 // specific Christmas line overrides the general October–April line.
 
 import { cruiseNightsStated } from './cruise-ppd'
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 
 /** Dates are 'YYYY-MM-DD'. Rates are entity-specific — see RATE_FIELDS. */
 export interface RateSeason {
@@ -130,11 +131,11 @@ export function countProposedSeasons(input: unknown): number {
  *  and the operator could never correct. Reads stay tolerant on purpose: a row
  *  that somehow holds more must still price, not fall back to the legacy
  *  columns. Returns the error message, or null when the payload is fine. */
-export function ratePeriodCapError(input: unknown): string | null {
+export function ratePeriodCapError(input: unknown, { t }: Words = ENGLISH): string | null {
   const n = countProposedSeasons(input)
   const max = MAX_RATE_PERIODS
   return n > max
-    ? `A rate holds at most ${max} periods — this one has ${n}. Remove ${n - max} before saving.`
+    ? t('A rate holds at most {max} periods — this one has {n}. Remove {extra} before saving.', { max, n, extra: n - max })
     : null
 }
 

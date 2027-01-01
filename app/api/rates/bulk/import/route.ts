@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { table, csvData, dryRun = false } = body
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `Invalid table. Supported: ${Object.keys(RATE_TABLE_CONFIGS).join(', ')}` }, { status: 400 })
     }
     if (!csvData || typeof csvData !== 'string') {
-      return NextResponse.json({ success: false, error: 'csvData is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('csvData is required') }, { status: 400 })
     }
 
     const config = RATE_TABLE_CONFIGS[table]
@@ -48,11 +49,11 @@ export async function POST(request: NextRequest) {
     })
 
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ success: false, error: 'CSV parsing failed', details: parsed.errors.slice(0, 10) }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('CSV parsing failed'), details: parsed.errors.slice(0, 10) }, { status: 400 })
     }
 
     const rows = parsed.data
-    if (rows.length === 0) return NextResponse.json({ success: false, error: 'No data rows' }, { status: 400 })
+    if (rows.length === 0) return NextResponse.json({ success: false, error: msg('No data rows') }, { status: 400 })
 
     // ---- Periods-format rate sheet (one row per contract period) ----
     // Detected by its headers; the flat format cannot trip this. Periods

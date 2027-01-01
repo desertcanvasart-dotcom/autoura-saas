@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { msg } from '@/lib/i18n/core'
 import type { RatesSummary } from '@/lib/rates/rate-categories'
 
 // How many rates each sheet holds, for the Rates Overview. Fetched when the
@@ -29,9 +30,9 @@ export function RatesSummaryProvider({ children }: { children: ReactNode }) {
       .then(j => {
         if (!alive) return
         if (j?.success) setState({ summary: j.data, error: null })
-        else setState(s => ({ summary: s.summary, error: j?.error || 'Could not count the rates' }))
+        else setState(s => ({ summary: s.summary, error: j?.error || msg('Could not count the rates') }))
       })
-      .catch(() => { if (alive) setState(s => ({ summary: s.summary, error: 'Could not count the rates' })) })
+      .catch(() => { if (alive) setState(s => ({ summary: s.summary, error: msg('Could not count the rates') })) })
     return () => { alive = false }
   }, [])
   return <SummaryContext.Provider value={state}>{children}</SummaryContext.Provider>

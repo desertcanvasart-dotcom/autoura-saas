@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { requireAuth } from '@/lib/supabase-server'
@@ -13,7 +14,7 @@ export async function GET() {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     // Every page: PostgREST stops a plain select at 1000 rows without an
     // error, so rows past that could not be found to edit or deactivate.
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
 
@@ -83,11 +84,11 @@ export async function PUT(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { id, ...updateFields } = body
-    if (!id) return NextResponse.json({ success: false, error: 'Missing id' }, { status: 400 })
+    if (!id) return NextResponse.json({ success: false, error: msg('Missing id') }, { status: 400 })
 
     const updateData: Record<string, any> = {}
     Object.assign(updateData, rateCurrencyWriteField(updateFields))
@@ -107,7 +108,7 @@ export async function PUT(request: NextRequest) {
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     // The shared default (tenant_id null) matches nothing here: say so, rather
     // than the 500 .single() gave on zero rows.
-    if (!data) return NextResponse.json({ success: false, error: 'That cost is the shared default — add your own cost of the same type instead.' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('That cost is the shared default — add your own cost of the same type instead.') }, { status: 404 })
     clearFixedCostsCache()
     return NextResponse.json({ success: true, data })
   } catch (error: any) {
@@ -127,11 +128,11 @@ export async function DELETE(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json().catch(() => ({}))
     const id = body?.id
-    if (!id || typeof id !== 'string') return NextResponse.json({ success: false, error: 'Missing id' }, { status: 400 })
+    if (!id || typeof id !== 'string') return NextResponse.json({ success: false, error: msg('Missing id') }, { status: 400 })
 
     const { data: removed, error } = await supabase
       .from('fixed_daily_costs')
@@ -141,7 +142,7 @@ export async function DELETE(request: NextRequest) {
       .select('id')
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     // Nothing removed (the shared default, or another agency's row) is not a success.
-    if (!removed || removed.length === 0) return NextResponse.json({ success: false, error: 'That cost is not yours to delete.' }, { status: 404 })
+    if (!removed || removed.length === 0) return NextResponse.json({ success: false, error: msg('That cost is not yours to delete.') }, { status: 404 })
     clearFixedCostsCache()
     return NextResponse.json({ success: true })
   } catch (error) {

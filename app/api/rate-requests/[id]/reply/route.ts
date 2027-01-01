@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -16,14 +17,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const closed = messagesDenied(auth.role)
   if (closed) return closed
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id } = await params
   const messageId = request.nextUrl.searchParams.get('message') ?? ''
 
   const { data: req } = await supabase.from('rate_requests').select('id, kind, supplier_id, supplier_name, reference, replies')
     .eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
   const reply = (Array.isArray(req?.replies) ? req.replies as Array<{ message_id?: string; snippet?: string }> : []).find(r => r.message_id === messageId)
-  if (!req || !messageId || !reply) return NextResponse.json({ success: false, error: 'That reply is no longer on this rate request' }, { status: 404 })
+  if (!req || !messageId || !reply) return NextResponse.json({ success: false, error: msg('That reply is no longer on this rate request') }, { status: 404 })
 
   const { data: mail } = await supabase.from('email_messages').select('id, body_text, attachments')
     .eq('tenant_id', tenant_id).eq('gmail_message_id', messageId).limit(1).maybeSingle()

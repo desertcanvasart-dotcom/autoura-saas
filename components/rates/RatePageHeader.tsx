@@ -48,7 +48,7 @@ export default function RatePageHeader({ icon: Icon, title, subtitle, table, onI
             {subtitle && <p className="truncate text-xs text-gray-500">{subtitle}</p>}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {extra}
           {table && <BulkRateImportExport tableName={table} onImportComplete={onImported} />}
           {addLabel && onAdd && (

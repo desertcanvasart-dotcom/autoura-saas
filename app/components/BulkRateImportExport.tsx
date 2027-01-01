@@ -6,8 +6,11 @@ import { Download, Upload, FileText, AlertCircle, CheckCircle, X, Loader2 } from
 
 import { showToast } from '@/app/contexts/ToastContext'
 import { RATE_TABLE_CONFIGS } from '@/lib/bulk-rate-service'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { msg } from '@/lib/i18n/core'
 import ToolbarMenu from '@/components/ToolbarMenu'
 import type { ValidationError } from '@/lib/bulk-rate-service'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface BulkRateImportExportProps {
   tableName: string
@@ -37,6 +40,7 @@ interface ImportState {
 }
 
 export default function BulkRateImportExport({ tableName, onImportComplete }: BulkRateImportExportProps) {
+  const { t, tn } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [exporting, setExporting] = useState(false)
   const [importState, setImportState] = useState<ImportState>({ step: 'idle' })
@@ -62,7 +66,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
       const res = await fetch(`/api/rates/bulk/export?${qs}`)
       if (!res.ok) {
         const err = await res.json()
-        throw new Error(err.error || 'Export failed')
+        throw new Error(t(err.error || 'Export failed'))
       }
 
       // Get the CSV blob and trigger download
@@ -79,7 +83,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
       URL.revokeObjectURL(url)
     } catch (err: any) {
       console.error('Export failed:', err)
-      showToast('error', `Export failed: ${err.message}`)
+      showToast('error', t('Export failed: {reason}', { reason: err.message }))
     } finally {
       setExporting(false)
     }
@@ -94,7 +98,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
     if (!file) return
 
     if (!file.name.endsWith('.csv')) {
-      setImportState({ step: 'error', error: 'Please select a CSV file' })
+      setImportState({ step: 'error', error: msg('Please select a CSV file') })
       setShowImportModal(true)
       return
     }
@@ -132,7 +136,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
           setImportState({
             step: 'error',
             fileName: file.name,
-            error: data.error || 'Validation failed',
+            error: data.error || msg('Validation failed'),
             preview: data.errors ? {
               totalRows: data.totalRows || 0,
               validRows: data.validRows || 0,
@@ -146,7 +150,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
         setImportState({
           step: 'error',
           fileName: file.name,
-          error: err.message || 'Failed to validate CSV',
+          error: err.message || msg('Failed to validate CSV'),
         })
       }
     }
@@ -173,7 +177,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
 
       if (data.success || (data.inserted > 0 || data.updated > 0)) {
         if (data.supplierLinksCleared > 0) {
-          showToast('warning', `${data.supplierLinksCleared} rows named a supplier this workspace doesn't have — imported without the supplier link; set suppliers on them when convenient.`)
+          showToast('warning', tn(data.supplierLinksCleared, { one: "{count} rows named a supplier this workspace doesn't have — imported without the supplier link; set suppliers on them when convenient.", other: "{count} rows named a supplier this workspace doesn't have — imported without the supplier link; set suppliers on them when convenient." }))
         }
         // A named ship/hotel/train that could not be hung off a supplier —
         // almost always because the row carries no supplier. The rate lands;
@@ -181,10 +185,10 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
         // An old one-row-per-hotel file never shrinks a hotel's/cruise's dated
         // periods; say which rows kept theirs, so nobody thinks the file won.
         if (data.periodsKept > 0) {
-          showToast('info', `${data.periodsKept} rows kept their rate periods — this older file holds fewer periods than they have. Export CSV gives today's file, with every period.`)
+          showToast('info', tn(data.periodsKept, { one: "{count} rows kept their rate periods — this older file holds fewer periods than they have. Export CSV gives today's file, with every period.", other: "{count} rows kept their rate periods — this older file holds fewer periods than they have. Export CSV gives today's file, with every period." }))
         }
                 if (data.propertyLinksUnresolved > 0) {
-          showToast('warning', `${data.propertyLinksUnresolved} rows named a property that couldn't be linked — they need a supplier first; set it on those rows and re-import to link them.`)
+          showToast('warning', tn(data.propertyLinksUnresolved, { one: "{count} rows named a property that couldn't be linked — they need a supplier first; set it on those rows and re-import to link them.", other: "{count} rows named a property that couldn't be linked — they need a supplier first; set it on those rows and re-import to link them." }))
         }
         setImportState(prev => ({
           ...prev,
@@ -209,14 +213,14 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
         setImportState(prev => ({
           ...prev,
           step: 'error',
-          error: data.error || (detail ? `Import failed: ${detail}` : 'Import failed'),
+          error: data.error || (detail ? t('Import failed: {reason}', { reason: detail }) : msg('Import failed')),
         }))
       }
     } catch (err: any) {
       setImportState(prev => ({
         ...prev,
         step: 'error',
-        error: err.message || 'Import failed',
+        error: err.message || msg('Import failed'),
       }))
     }
   }
@@ -232,26 +236,26 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
           each item has room to say what it does, and the page header keeps
           a single line. Same menu as the Suppliers page. */}
       <ToolbarMenu
-        label={exporting ? 'Exporting…' : 'Import / Export'}
+        label={exporting ? t('Exporting…') : t('Import / Export')}
         icon={exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
         groups={[{
-          label: 'This rate sheet as a CSV file',
+          label: t('This rate sheet as a CSV file'),
           items: [
             {
-              label: 'Export',
-              description: 'Every rate here, in the format the import reads back.',
+              label: t('Export'),
+              description: t('Every rate here, in the format the import reads back.'),
               icon: <Download className="w-4 h-4" />,
               onSelect: () => { if (!exporting) void handleExport('export') },
             },
             {
-              label: 'Sample sheet',
-              description: 'The columns, with one filled-in example row.',
+              label: t('Sample sheet'),
+              description: t('The columns, with one filled-in example row.'),
               icon: <FileText className="w-4 h-4" />,
               onSelect: () => { if (!exporting) void handleExport('template') },
             },
             {
-              label: 'Import',
-              description: 'Checks the file first and shows what it would change before saving.',
+              label: t('Import'),
+              description: t('Checks the file first and shows what it would change before saving.'),
               icon: <Upload className="w-4 h-4" />,
               onSelect: () => fileInputRef.current?.click(),
             },
@@ -275,7 +279,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-gray-400" />
                 <h3 className="text-base font-semibold text-gray-800">
-                  Import {config.displayName}
+                  {t('Import {what}', { what: t(config.displayName) })}
                 </h3>
               </div>
               <button
@@ -291,7 +295,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
               {/* File info */}
               {importState.fileName && (
                 <div className="text-sm text-gray-500">
-                  File: <span className="font-medium text-gray-700">{importState.fileName}</span>
+                  {t('File:')} <span className="font-medium text-gray-700">{importState.fileName}</span>
                 </div>
               )}
 
@@ -299,7 +303,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
               {importState.step === 'validating' && (
                 <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg">
                   <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
-                  <span className="text-sm text-blue-700">Validating CSV data...</span>
+                  <span className="text-sm text-blue-700">{t('Validating CSV data...')}</span>
                 </div>
               )}
 
@@ -309,15 +313,15 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                   <div className="grid grid-cols-3 gap-3">
                     <div className="p-3 bg-gray-50 rounded-lg text-center">
                       <div className="text-2xl font-bold text-gray-800">{importState.preview.totalRows}</div>
-                      <div className="text-xs text-gray-500">Total Rows</div>
+                      <div className="text-xs text-gray-500">{t('Total Rows')}</div>
                     </div>
                     <div className="p-3 bg-green-50 rounded-lg text-center">
                       <div className="text-2xl font-bold text-green-600">{importState.preview.validRows}</div>
-                      <div className="text-xs text-green-600">Valid</div>
+                      <div className="text-xs text-green-600">{t('Valid')}</div>
                     </div>
                     <div className="p-3 bg-red-50 rounded-lg text-center">
                       <div className="text-2xl font-bold text-red-600">{importState.preview.invalidRows}</div>
-                      <div className="text-xs text-red-600">Invalid</div>
+                      <div className="text-xs text-red-600">{t('Invalid')}</div>
                     </div>
                   </div>
 
@@ -325,17 +329,17 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
                       <div className="flex items-center gap-2 mb-2">
                         <AlertCircle className="w-4 h-4 text-amber-600" />
-                        <span className="text-sm font-medium text-amber-700">Validation Warnings</span>
+                        <span className="text-sm font-medium text-amber-700">{t('Validation Warnings')}</span>
                       </div>
                       <div className="max-h-32 overflow-y-auto space-y-1">
                         {importState.preview.errors.slice(0, 10).map((err, i) => (
                           <div key={i} className="text-xs text-amber-600">
-                            Row {err.row}, {err.column}: {err.message}
+                            {t('Row {row}, {column}: {problem}', { row: err.row, column: err.column, problem: t(err.message) })}
                           </div>
                         ))}
                         {importState.preview.errors.length > 10 && (
                           <div className="text-xs text-amber-500 italic">
-                            ...and {importState.preview.errors.length - 10} more
+                            {t('...and {count} more', { count: importState.preview.errors.length - 10 })}
                           </div>
                         )}
                       </div>
@@ -346,7 +350,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                     <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg">
                       <div className="flex items-center gap-2 mb-2">
                         <AlertCircle className="w-4 h-4 text-amber-600" />
-                        <span className="text-sm font-medium text-amber-800">Check before importing</span>
+                        <span className="text-sm font-medium text-amber-800">{t('Check before importing')}</span>
                       </div>
                       <div className="max-h-40 overflow-y-auto space-y-1">
                         {importState.preview.warnings!.map((w, i) => (
@@ -358,9 +362,10 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
 
                   {importState.preview.validRows > 0 && (
                     <p className="text-sm text-gray-600">
-                      Ready to import <strong>{importState.preview.validRows}</strong> valid row(s).
-                      Rows with matching service codes will be <strong>updated</strong>;
-                      new rows will be <strong>inserted</strong>.
+                      <SentenceWith
+                      text={t('Ready to import {count} valid row(s). Rows with matching service codes will be {updated}; new rows will be {inserted}.')}
+                      parts={{ count: <strong>{importState.preview.validRows}</strong>, updated: <strong>{t('updated')}</strong>, inserted: <strong>{t('inserted')}</strong> }}
+                    />
                     </p>
                   )}
                 </>
@@ -370,7 +375,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
               {importState.step === 'importing' && (
                 <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg">
                   <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
-                  <span className="text-sm text-blue-700">Importing rates...</span>
+                  <span className="text-sm text-blue-700">{t('Importing rates...')}</span>
                 </div>
               )}
 
@@ -381,26 +386,26 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                     <CheckCircle className="w-5 h-5 text-green-500" />
                     <span className="text-sm text-green-700">
                       {importState.result.inserted + importState.result.updated === 0
-                        ? 'Nothing was changed.'
-                        : importState.result.errors.length > 0 ? 'Imported, with some rows refused (below).' : 'Import completed successfully!'}
+                        ? t('Nothing was changed.')
+                        : importState.result.errors.length > 0 ? t('Imported, with some rows refused (below).') : t('Import completed successfully!')}
                     </span>
                   </div>
                   {importState.result.exampleRowsSkipped > 0 && (
-                    <div className="text-xs text-gray-600">The sample&apos;s example row was skipped.</div>
+                    <div className="text-xs text-gray-600">{t("The sample's example row was skipped.")}</div>
                   )}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 bg-green-50 rounded-lg text-center">
                       <div className="text-xl font-bold text-green-600">{importState.result.inserted}</div>
-                      <div className="text-xs text-green-600">New Rows Inserted</div>
+                      <div className="text-xs text-green-600">{t('New Rows Inserted')}</div>
                     </div>
                     <div className="p-3 bg-blue-50 rounded-lg text-center">
                       <div className="text-xl font-bold text-blue-600">{importState.result.updated}</div>
-                      <div className="text-xs text-blue-600">Rows Updated</div>
+                      <div className="text-xs text-blue-600">{t('Rows Updated')}</div>
                     </div>
                   </div>
                   {importState.result.errors.length > 0 && (
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                      <div className="text-sm font-medium text-amber-700 mb-1">Some errors occurred:</div>
+                      <div className="text-sm font-medium text-amber-700 mb-1">{t('Some errors occurred:')}</div>
                       {importState.result.errors.slice(0, 5).map((err, i) => (
                         <div key={i} className="text-xs text-amber-600">
                           {err.operation}: {err.message}
@@ -416,13 +421,13 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                 <div className="space-y-3">
                   <div className="flex items-center gap-3 p-4 bg-red-50 rounded-lg">
                     <AlertCircle className="w-5 h-5 text-red-500" />
-                    <span className="text-sm text-red-700">{importState.error}</span>
+                    <span className="text-sm text-red-700">{importState.error && t(importState.error)}</span>
                   </div>
                   {importState.preview && importState.preview.errors.length > 0 && (
                     <div className="max-h-40 overflow-y-auto space-y-1 p-3 bg-gray-50 rounded-lg">
                       {importState.preview.errors.slice(0, 20).map((err, i) => (
                         <div key={i} className="text-xs text-red-600">
-                          Row {err.row}, {err.column}: {err.message}
+                          {t('Row {row}, {column}: {problem}', { row: err.row, column: err.column, problem: t(err.message) })}
                         </div>
                       ))}
                     </div>
@@ -439,13 +444,13 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
               {importState.step === 'preview' && importState.preview && importState.preview.invalidRows > 0 && (
                 <>
                   <span className="mr-auto text-xs text-red-700">
-                    Nothing is imported while any row has an error — fix {importState.preview.invalidRows === 1 ? 'that row' : `those ${importState.preview.invalidRows} rows`} and import the file again.
+                    {tn(importState.preview.invalidRows, { one: 'Nothing is imported while any row has an error — fix that row and import the file again.', other: 'Nothing is imported while any row has an error — fix those {count} rows and import the file again.' })}
                   </span>
                   <button
                     onClick={closeModal}
                     className="px-4 py-2 text-sm font-medium text-white bg-primary-500 hover:bg-primary-700 rounded-lg transition-colors"
                   >
-                    Close
+                    {t('Close')}
                   </button>
                 </>
               )}
@@ -455,13 +460,13 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                     onClick={closeModal}
                     className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition-colors"
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                   <button
                     onClick={handleConfirmImport}
                     className="px-4 py-2 text-sm font-medium text-white bg-primary-500 hover:bg-primary-700 rounded-lg transition-colors"
                   >
-                    Import {importState.preview.validRows} Row{importState.preview.validRows !== 1 ? 's' : ''}
+                    {tn(importState.preview.validRows, { one: 'Import {count} Row', other: 'Import {count} Rows' })}
                   </button>
                 </>
               )}
@@ -470,7 +475,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                   onClick={closeModal}
                   className="px-4 py-2 text-sm font-medium text-white bg-primary-500 hover:bg-primary-700 rounded-lg transition-colors"
                 >
-                  Close
+                  {t('Close')}
                 </button>
               )}
             </div>

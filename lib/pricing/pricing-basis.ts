@@ -17,12 +17,14 @@
 // Pure, so the pricing engine, the AI generator, the Pricing Grid and its save
 // all price a line the same way, and the rule is tested once.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export type PricingBasis = 'flat' | 'per_person' | 'per_unit'
 
 export const PRICING_BASES: ReadonlyArray<{ value: PricingBasis; label: string; hint: string }> = [
-  { value: 'flat', label: 'Per group', hint: 'One price for the whole group, whatever its size' },
-  { value: 'per_person', label: 'Per person', hint: 'The rate × the number of travellers' },
-  { value: 'per_unit', label: 'Per unit', hint: 'The rate × the units the group needs (e.g. per room of 2)' },
+  { value: 'flat', label: msg('Per group'), hint: msg('One price for the whole group, whatever its size') },
+  { value: 'per_person', label: msg('Per person'), hint: msg('The rate × the number of travellers') },
+  { value: 'per_unit', label: msg('Per unit'), hint: msg('The rate × the units the group needs (e.g. per room of 2)') },
 ]
 
 /** A stored pricing type as a basis; unknown / empty values are null. */
@@ -32,10 +34,10 @@ export function toPricingBasis(value: unknown): PricingBasis | null {
   return null
 }
 
-export function pricingBasisLabel(basis: PricingBasis | null | undefined, capacity?: number | null): string {
-  if (basis === 'per_person') return 'Per person'
-  if (basis === 'per_unit') return capacity && capacity > 0 ? `Per unit of ${capacity}` : 'Per unit'
-  return 'Per group'
+export function pricingBasisLabel(basis: PricingBasis | null | undefined, capacity?: number | null, { t }: Words = ENGLISH): string {
+  if (basis === 'per_person') return t('Per person')
+  if (basis === 'per_unit') return capacity && capacity > 0 ? t('Per unit of {n}', { n: capacity }) : t('Per unit')
+  return t('Per group')
 }
 
 /** How many units a group of `pax` needs, `capacity` people per unit. */

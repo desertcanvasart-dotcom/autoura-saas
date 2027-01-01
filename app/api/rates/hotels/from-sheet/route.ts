@@ -6,6 +6,7 @@
 //   rate_id + updated_at  add the accepted dates to a saved rate (save-sheet.ts)
 //   new_rate              create the rate with them
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -27,14 +28,14 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(auth.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = auth
-    if (!supabase || !tenant_id) return refuse('Authentication failed', 401)
+    if (!supabase || !tenant_id) return refuse(msg('Authentication failed'), 401)
 
     const body = (await request.json().catch(() => null)) as Body | null
-    if (!body) return refuse('Nothing was sent.', 400)
+    if (!body) return refuse(msg('Nothing was sent.'), 400)
     const save = readSave(body, 'accommodation')
     if (typeof save === 'string') return refuse(save, 400)
     const board = resolveVocabularyKey(await loadVocabulary(supabase, 'board_basis'), text(body.board_basis))
-    if (!board) return refuse('Choose the meal plan from your list.', 400)
+    if (!board) return refuse(msg('Choose the meal plan from your list.'), 400)
 
     if (body.rate_id) {
       return await saveToRate(supabase, tenant_id, 'accommodation', body, save, row =>
@@ -44,16 +45,16 @@ export async function POST(request: NextRequest) {
     // ── A new rate ────────────────────────────────────────────────────────
     const n = (body.new_rate ?? {}) as Body
     const supplierId = text(n.supplier_id, 40), printedName = text(n.property_name), city = text(n.city, 80), room = text(n.room)
-    if (!supplierId || !printedName || !city) return refuse('A new hotel needs its supplier, name and city.', 400)
+    if (!supplierId || !printedName || !city) return refuse(msg('A new hotel needs its supplier, name and city.'), 400)
     const tier = resolveVocabularyKey(await loadVocabulary(supabase, 'tier'), text(n.tier))
-    if (!tier) return refuse('Choose the tier from your list.', 400)
+    if (!tier) return refuse(msg('Choose the tier from your list.'), 400)
     const zone = await checkHotelZone(supabase, tenant_id, city, text(n.zone, 60))
     if (!zone.ok) return refuse(zone.error, 400)
     const seasons = newPeriods(save.accepted, 'accommodation')
     if (typeof seasons === 'string') return refuse(seasons, 400)
 
     const { data: supplier } = await supabase.from('suppliers').select('id, name').eq('id', supplierId).eq('tenant_id', tenant_id).maybeSingle()
-    if (!supplier) return refuse('Supplier not found.', 404)
+    if (!supplier) return refuse(msg('Supplier not found.'), 404)
 
     // Saved twice (a second click, a colleague): the second is refused.
     const { data: siblings, error: siblingsError } = await supabase
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     if (siblingsError) throw siblingsError
     const low = (v: unknown) => String(v ?? '').trim().toLowerCase()
     const known = (name: string) => (siblings ?? []).some(s => low(s.property_name) === low(name) && low(s.city) === low(city))
-    const twin = 'This hotel is already in your rates. Compare again, then save.'
+    const twin = msg('This hotel is already in your rates. Compare again, then save.')
     if (known(printedName)) return refuse(twin, 409, { stale: true })
     const property = await resolveRateProperty(supabase, { tenantId: tenant_id, propertyType: 'hotel', supplierId, name: printedName })
     const name = property.name || printedName
@@ -95,6 +96,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { id: created.id, created: true } }, { status: 201 })
   } catch (error) {
     console.error('POST hotels/from-sheet error:', error)
-    return refuse('This rate could not be saved. Please try again.', 500)
+    return refuse(msg('This rate could not be saved. Please try again.'), 500)
   }
 }

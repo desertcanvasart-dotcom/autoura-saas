@@ -16,6 +16,8 @@
 
 import { useMemo } from 'react'
 import { Plus, Trash2, AlertTriangle } from 'lucide-react'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { msg } from '@/lib/i18n/core'
 import { VocabSelect } from '@/components/vocabulary'
 import {
   MAX_RATE_PERIODS,
@@ -25,15 +27,16 @@ import {
   type RateSeason,
   type RateSeasonEntity,
 } from '@/lib/rates/rate-seasons'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const FIELD_LABELS: Record<string, string> = {
-  guide_rate_eur: 'Guide Bed / Night',
-  ppd_eur: 'PPD',
-  single_supplement_eur: 'Single supp',
-  triple_reduction_eur: 'Triple red',
-  ppd_non_eur: 'PPD (non-EU)',
-  single_supplement_non_eur: 'Single supp (non-EU)',
-  triple_reduction_non_eur: 'Triple red (non-EU)',
+  guide_rate_eur: msg('Guide Bed / Night'),
+  ppd_eur: msg('PPD'),
+  single_supplement_eur: msg('Single supp'),
+  triple_reduction_eur: msg('Triple red'),
+  ppd_non_eur: msg('PPD (non-EU)'),
+  single_supplement_non_eur: msg('Single supp (non-EU)'),
+  triple_reduction_non_eur: msg('Triple red (non-EU)'),
 }
 
 function emptyPeriod(entity: RateSeasonEntity): RateSeason {
@@ -56,6 +59,7 @@ export default function RatePeriodsEditor({
   /** What the amounts are denominated in — the rate's own currency. */
   currencyLabel?: string
 }) {
+  const { t } = useI18n()
   const complete = useMemo(() => periods.filter(p => p.from && p.to), [periods])
   const overlaps = useMemo(() => overlappingSeasons(complete), [complete])
   const gaps = useMemo(() => seasonGaps(complete), [complete])
@@ -73,29 +77,29 @@ export default function RatePeriodsEditor({
     <div className="bg-white border border-gray-200 rounded-lg p-4">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h4 className="text-sm font-semibold text-gray-900">Contract periods</h4>
+          <h4 className="text-sm font-semibold text-gray-900">{t('Contract periods')}</h4>
           <p className="text-xs text-gray-500 mt-0.5">
-            One row per dated window in the contract, with real dates including the year.
-            Name each one whatever your contract calls it — up to {MAX_RATE_PERIODS} periods. When a
-            departure falls in two overlapping windows the <strong>shorter</strong> one is used, so a
-            Christmas window inside a winter one works the way a contract reads.
-            {periods.length > 0 && ' The default rate below is used only for dates no period covers.'}
+            <SentenceWith
+              text={t('One row per dated window in the contract, with real dates including the year. Name each one whatever your contract calls it — up to {max} periods. When a departure falls in two overlapping windows the {shorter} one is used, so a Christmas window inside a winter one works the way a contract reads.', { max: MAX_RATE_PERIODS })}
+              parts={{ shorter: <strong>{t('shorter')}</strong> }}
+            />
+            {periods.length > 0 && ` ${t('The default rate below is used only for dates no period covers.')}`}
           </p>
         </div>
         <button
           type="button"
           onClick={() => onChange([...periods, emptyPeriod(entity)])}
           disabled={periods.length >= MAX_RATE_PERIODS}
-          title={periods.length >= MAX_RATE_PERIODS ? `Up to ${MAX_RATE_PERIODS} periods per rate` : undefined}
+          title={periods.length >= MAX_RATE_PERIODS ? t('Up to {max} periods per rate', { max: MAX_RATE_PERIODS }) : undefined}
           className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-primary-500 rounded-md hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <Plus className="w-3.5 h-3.5" /> Add period
+          <Plus className="w-3.5 h-3.5" /> {t('Add period')}
         </button>
       </div>
 
       {periods.length === 0 ? (
         <p className="text-xs text-gray-400">
-          No periods yet — this rate prices from the default rate below for every date.
+          {t('No periods yet — this rate prices from the default rate below for every date.')}
         </p>
       ) : (
         <div className="space-y-3">
@@ -103,29 +107,29 @@ export default function RatePeriodsEditor({
             <div key={i} className="border border-gray-200 rounded-lg p-3">
               <div className="flex flex-wrap items-end gap-2 mb-2">
                 <div className="flex-1 min-w-[140px]">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Name</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Name')}</label>
                   <input
                     value={p.name}
                     onChange={e => update(i, { name: e.target.value })}
-                    placeholder="e.g. Christmas"
+                    placeholder={t('e.g. Christmas')}
                     className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md"
                   />
                 </div>
                 <div className="min-w-[150px]">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Season</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Season')}</label>
                   {/* The supplier's season word, from Settings → Vocabulary → Rate
                       seasons (sibling #452). A label: pricing reads the dates. */}
                   <VocabSelect
                     kind="rate_season"
                     value={p.season ?? ''}
                     onChange={v => update(i, { season: v || undefined })}
-                    placeholder="— none —"
+                    placeholder={t('— none —')}
                     name={`season-${i}`}
                     className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">From</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('From')}</label>
                   <input
                     type="date"
                     value={p.from}
@@ -134,7 +138,7 @@ export default function RatePeriodsEditor({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">To</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('To', undefined, 'dates')}</label>
                   <input
                     type="date"
                     value={p.to}
@@ -146,7 +150,7 @@ export default function RatePeriodsEditor({
                   type="button"
                   onClick={() => onChange(periods.filter((_, x) => x !== i))}
                   className="p-1.5 text-gray-400 hover:text-red-600"
-                  title="Remove this period"
+                  title={t('Remove this period')}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -154,7 +158,7 @@ export default function RatePeriodsEditor({
 
               {p.from && p.to && p.to < p.from && (
                 <p className="text-xs text-red-600 mb-2">
-                  The end date is before the start date — this period will not be saved.
+                  {t('The end date is before the start date — this period will not be saved.')}
                 </p>
               )}
 
@@ -162,7 +166,7 @@ export default function RatePeriodsEditor({
                 {RATE_FIELDS[entity].map(field => (
                   <div key={field}>
                     <label className="block text-xs text-gray-500 mb-1">
-                      {FIELD_LABELS[field] ?? field}
+                      {t(FIELD_LABELS[field] ?? field)}
                       {currencyLabel ? ` (${currencyLabel})` : ''}
                     </label>
                     <input
@@ -187,8 +191,9 @@ export default function RatePeriodsEditor({
             <p key={`o-${a}-${b}`} className="flex items-start gap-1.5 text-xs text-amber-700">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               <span>
-                &ldquo;{complete[a]?.name || `Period ${a + 1}`}&rdquo; and &ldquo;{complete[b]?.name || `Period ${b + 1}`}&rdquo; overlap.
-                That is allowed — the shorter window wins — but check the dates are what you meant.
+                {t('“{first}” and “{second}” overlap. That is allowed — the shorter window wins — but check the dates are what you meant.', {
+                  first: complete[a]?.name || t('Period {n}', { n: a + 1 }), second: complete[b]?.name || t('Period {n}', { n: b + 1 }),
+                })}
               </span>
             </p>
           ))}
@@ -196,8 +201,7 @@ export default function RatePeriodsEditor({
             <p key={`g-${g.from}`} className="flex items-start gap-1.5 text-xs text-amber-700">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               <span>
-                No period covers {g.from} → {g.to}. Departures in that range fall back to the
-                base rate below.
+                {t('No period covers {from} → {to}. Departures in that range fall back to the base rate below.', { from: g.from, to: g.to })}
               </span>
             </p>
           ))}

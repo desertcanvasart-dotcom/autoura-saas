@@ -2,6 +2,7 @@
 // and the tests call it. Refuses rather than guesses: a night count that does
 // not match the days, an unknown night kind, a negative price.
 
+import { msg } from '@/lib/i18n/core'
 import type { DayMeals, NightPlace } from '@/lib/pricing/land-package'
 
 export const NIGHT_PLACES: readonly NightPlace[] = ['camp', 'hotel', 'other']
@@ -40,7 +41,7 @@ export type LandPackageCheck = { ok: true; row: LandPackageFields } | { ok: fals
 
 export function validateLandPackage(body: Record<string, unknown>): LandPackageCheck {
   const name = text(body.package_name)
-  if (!name) return { ok: false, error: 'Give the package a name.' }
+  if (!name) return { ok: false, error: msg('Give the package a name.') }
 
   const days = Number(body.duration_days)
   if (!Number.isInteger(days) || days < 1 || days > MAX_PACKAGE_DAYS) {
@@ -61,12 +62,12 @@ export function validateLandPackage(body: Record<string, unknown>): LandPackageC
   })
 
   const price = Number(body.base_rate_eur)
-  if (!Number.isFinite(price) || price < 0) return { ok: false, error: 'The price per person must be 0 or more.' }
+  if (!Number.isFinite(price) || price < 0) return { ok: false, error: msg('The price per person must be 0 or more.') }
 
   const capacityRaw = body.vehicle_capacity
   const capacity = capacityRaw === null || capacityRaw === undefined || capacityRaw === '' ? null : Number(capacityRaw)
   if (capacity !== null && (!Number.isInteger(capacity) || capacity < 1)) {
-    return { ok: false, error: 'People per car must be a whole number, 1 or more.' }
+    return { ok: false, error: msg('People per car must be a whole number, 1 or more.') }
   }
 
   // Trimmed, inner spaces collapsed, and each place once — its first spelling.

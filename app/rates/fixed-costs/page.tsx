@@ -5,8 +5,10 @@ import { useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { Suspense, useState, useEffect, useCallback } from 'react'
 import { Edit, Copy, Save, X, Loader2, DollarSign, Trash2 } from 'lucide-react'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
+import { msg } from '@/lib/i18n/core'
 import RatePageHeader from '@/components/rates/RatePageHeader'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface FixedCost {
   rate_currency?: string | null
@@ -20,6 +22,7 @@ interface FixedCost {
 }
 
 function FixedCostsContent() {
+  const { t, tn } = useI18n()
   const { fmtRate } = useRateRowFormat()
   const [costs, setCosts] = useState<FixedCost[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -57,7 +60,7 @@ function FixedCostsContent() {
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (!res.ok) {
         const data = await res.json().catch(() => null)
-        setSaveError(data?.error || `Could not save (${res.status})`)
+        setSaveError(t(data?.error || msg('Could not save ({status})'), { status: res.status }))
         return
       }
       setSaveError(null)
@@ -82,7 +85,7 @@ function FixedCostsContent() {
       if (res.ok) fetchCosts()
       else {
         const data = await res.json().catch(() => null)
-        setSaveError(data?.error || `Could not delete (${res.status})`)
+        setSaveError(t(data?.error || msg('Could not delete ({status})'), { status: res.status }))
       }
     } catch {}
   }
@@ -102,7 +105,7 @@ function FixedCostsContent() {
   // never overwrites the source (A-item 21).
   const handleClone = (c: FixedCost) => {
     setRateCurrency((c as { rate_currency?: string | null }).rate_currency || '')
-    setForm({ cost_type: `${c.cost_type} (copy)`, cost_per_person_per_day: String(c.cost_per_person_per_day), description: c.description || '', is_active: c.is_active })
+    setForm({ cost_type: t('{name} (copy)', { name: c.cost_type }), cost_per_person_per_day: String(c.cost_per_person_per_day), description: c.description || '', is_active: c.is_active })
     setEditingId(null)
     setShowForm(true)
   }
@@ -118,23 +121,23 @@ function FixedCostsContent() {
     <div className="min-h-screen bg-gray-50">
       <RatePageHeader
         icon={DollarSign}
-        title="Fixed costs"
-        subtitle={loading ? undefined : `${costs.length} ${costs.length === 1 ? 'cost' : 'costs'}`}
+        title={t('Fixed costs')}
+        subtitle={loading ? undefined : tn(costs.length, { one: '{count} cost', other: '{count} costs' })}
         table="fixed_costs"
         onImported={fetchCosts}
-        addLabel="Add cost"
+        addLabel={t('Add cost')}
         onAdd={() => { setForm({ cost_type: '', cost_per_person_per_day: '', description: '', is_active: true }); setEditingId(null); setShowForm(true) }}
       />
 
       <div className="max-w-4xl mx-auto p-6">
-        <p className="text-sm text-gray-500 mb-4">Per-person costs per sightseeing day. Pricing reads the water cost (a type containing &ldquo;water&rdquo;); other types are kept for reference.</p>
+        <p className="text-sm text-gray-500 mb-4">{t('Per-person costs per sightseeing day. Pricing reads the water cost (a type containing “water”); other types are kept for reference.')}</p>
         {!loading && costs.length > 0 && (
           <div className="mb-4">
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search fixed costs…"
+              placeholder={t('Search fixed costs…')}
               className="w-full md:w-80 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
@@ -142,30 +145,30 @@ function FixedCostsContent() {
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>
         ) : costs.length === 0 && !showForm ? (
-          <div className="text-center py-12 text-gray-400">No fixed costs defined yet.</div>
+          <div className="text-center py-12 text-gray-400">{t('No fixed costs defined yet.')}</div>
         ) : (
           <div className="space-y-3">
             {filtered.length === 0 && (
-              <div className="text-center py-12 text-gray-400">No matches.</div>
+              <div className="text-center py-12 text-gray-400">{t('No matches.')}</div>
             )}
             {filtered.map(c => (
               <div key={c.id} className="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between">
                 <div>
                   <h3 className="font-medium text-gray-800">
                     {c.cost_type}
-                    {c.tenant_id == null && <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Shared default — edit to set your own</span>}
+                    {c.tenant_id == null && <span className="ml-2 text-xs font-normal px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{t('Shared default — edit to set your own')}</span>}
                   </h3>
                   {c.description && <p className="text-sm text-gray-500">{c.description}</p>}
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="text-lg font-bold text-primary-500">{fmtRate(c.cost_per_person_per_day, c, 2)}</span>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${c.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                    {c.is_active ? 'Active' : 'Inactive'}
+                    {c.is_active ? t('Active') : t('Inactive')}
                   </span>
-                  <button onClick={() => handleEdit(c)} className="p-1.5 text-gray-400 hover:text-primary-500" title="Edit"><Edit className="w-4 h-4" /></button>
-                  <button onClick={() => handleClone(c)} className="p-1.5 text-gray-400 hover:text-primary-500" title="Duplicate"><Copy className="w-4 h-4" /></button>
+                  <button onClick={() => handleEdit(c)} className="p-1.5 text-gray-400 hover:text-primary-500" title={t('Edit')}><Edit className="w-4 h-4" /></button>
+                  <button onClick={() => handleClone(c)} className="p-1.5 text-gray-400 hover:text-primary-500" title={t('Duplicate')}><Copy className="w-4 h-4" /></button>
                   {c.tenant_id != null && (
-                    <button onClick={() => handleDelete(c)} className="p-1.5 text-gray-400 hover:text-red-600" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                    <button onClick={() => handleDelete(c)} className="p-1.5 text-gray-400 hover:text-red-600" title={t('Delete')}><Trash2 className="w-4 h-4" /></button>
                   )}
                 </div>
               </div>
@@ -175,32 +178,32 @@ function FixedCostsContent() {
 
         {showForm && (
           <div className="mt-4 bg-white border border-gray-200 rounded-xl p-5">
-            <h3 className="font-medium text-gray-800 mb-3">{editingId ? 'Edit' : 'New'} Fixed Cost</h3>
+            <h3 className="font-medium text-gray-800 mb-3">{editingId ? t('Edit Fixed Cost') : t('New Fixed Cost')}</h3>
             {saveError && <div className="mb-3 p-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">{saveError}</div>}
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Cost Type</label>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">{t('Cost Type')}</label>
                 <input value={form.cost_type} onChange={e => setForm(f => ({ ...f, cost_type: e.target.value }))}
-                  placeholder="e.g., Water, Tips, Service Fee" className="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-primary-500" />
+                  placeholder={t('e.g., Water, Tips, Service Fee')} className="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-primary-500" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Cost Per Person/Day</label>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">{t('Cost Per Person/Day')}</label>
                 <input type="number" step="0.01" value={form.cost_per_person_per_day} onChange={e => setForm(f => ({ ...f, cost_per_person_per_day: e.target.value }))}
                   className="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg outline-none focus:border-primary-500" />
               </div>
               <RateCurrencyField compact value={rateCurrency} onChange={setRateCurrency} />
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Description</label>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">{t('Description')}</label>
                 <input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                   className="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg outline-none" />
               </div>
             </div>
             <div className="flex items-center justify-between mt-3">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} className="rounded" /> Active</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} className="rounded" /> {t('Active')}</label>
               <div className="flex gap-2">
-                <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-sm text-gray-500"><X className="w-4 h-4 inline mr-1" />Cancel</button>
+                <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-sm text-gray-500"><X className="w-4 h-4 inline mr-1" />{t('Cancel')}</button>
                 <button onClick={handleSave} disabled={saving || !form.cost_type} className="btn-primary px-4 py-1.5 text-sm rounded-lg flex items-center gap-2 disabled:opacity-50">
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {editingId ? 'Update' : 'Create'}
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {editingId ? t('Update') : t('Create')}
                 </button>
               </div>
             </div>

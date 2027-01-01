@@ -6,6 +6,7 @@
 //   rate_id + updated_at  add the accepted dates to a saved rate (save-sheet.ts)
 //   new_rate              create the rate with them
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -27,10 +28,10 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(auth.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = auth
-    if (!supabase || !tenant_id) return refuse('Authentication failed', 401)
+    if (!supabase || !tenant_id) return refuse(msg('Authentication failed'), 401)
 
     const body = (await request.json().catch(() => null)) as Body | null
-    if (!body) return refuse('Nothing was sent.', 400)
+    if (!body) return refuse(msg('Nothing was sent.'), 400)
     const save = readSave(body, 'cruise')
     if (typeof save === 'string') return refuse(save, 400)
     if (body.rate_id) return await saveToRate(supabase, tenant_id, 'cruise', body, save)
@@ -40,15 +41,15 @@ export async function POST(request: NextRequest) {
     const supplierId = text(n.supplier_id, 40), shipName = text(n.ship_name)
     const embark = text(n.embark_city, 80), disembark = text(n.disembark_city, 80)
     const nights = cruiseLengthsToStore(n.nights)
-    if (!supplierId || !shipName || !embark || !disembark || nights?.length !== 1) return refuse('A new rate needs its ship, nights, start city and end city.', 400)
+    if (!supplierId || !shipName || !embark || !disembark || nights?.length !== 1) return refuse(msg('A new rate needs its ship, nights, start city and end city.'), 400)
     const [cabins, tiers] = [await loadVocabulary(supabase, 'cruise_cabin'), await loadVocabulary(supabase, 'tier')]
     const cabin = resolveVocabularyKey(cabins, text(n.cabin_type)), tier = resolveVocabularyKey(tiers, text(n.tier))
-    if (!cabin) return refuse('Choose the cabin type from your list.', 400)
-    if (!tier) return refuse('Choose the tier from your list.', 400)
+    if (!cabin) return refuse(msg('Choose the cabin type from your list.'), 400)
+    if (!tier) return refuse(msg('Choose the tier from your list.'), 400)
     const category = resolveVocabularyKey(tiers, text(n.ship_category)) ?? tier
 
     const { data: supplier } = await supabase.from('suppliers').select('id').eq('id', supplierId).eq('tenant_id', tenant_id).maybeSingle()
-    if (!supplier) return refuse('Supplier not found.', 404)
+    if (!supplier) return refuse(msg('Supplier not found.'), 404)
     const ship = await resolveRateProperty(supabase, { tenantId: tenant_id, propertyType: 'ship', supplierId, name: shipName })
     const name = ship.name || shipName
 
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
     if (siblingsError) throw siblingsError
     const low = (v: unknown) => String(v ?? '').trim().toLowerCase()
     const twin = (siblings ?? []).some(s => low(s.ship_name) === low(name) && s.cabin_type === cabin && low(s.embark_city) === low(embark) && low(s.disembark_city) === low(disembark) && cruiseLengthsToStore(s.duration_nights)?.includes(nights[0]))
-    if (twin) return refuse('This cruise is already in your rates. Compare again, then save.', 409, { stale: true })
+    if (twin) return refuse(msg('This cruise is already in your rates. Compare again, then save.'), 409, { stale: true })
 
     const seasons = newPeriods(save.accepted, 'cruise')
     if (typeof seasons === 'string') return refuse(seasons, 400)
@@ -88,6 +89,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { id: created.id, created: true, ship_name: name } }, { status: 201 })
   } catch (error) {
     console.error('POST cruises/from-sheet error:', error)
-    return refuse('This rate could not be saved. Please try again.', 500)
+    return refuse(msg('This rate could not be saved. Please try again.'), 500)
   }
 }

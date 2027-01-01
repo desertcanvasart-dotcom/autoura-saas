@@ -10,6 +10,7 @@ import { cruiseLengthsToStore } from '@/lib/rates/cruise-ppd'
 import type { AcceptedPeriod } from './merge-periods'
 import { otherCurrency, planPeriods, type PlannedCore } from './plan-core'
 import { lineCovers, matchShip, offersForRate, type CruiseSheet, type OfferAnswers, type SheetLine } from './cruise-sheet'
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 
 export interface SavedCruise {
   id: string
@@ -110,7 +111,9 @@ export function planRates(args: {
   answers: OfferAnswers
   /** What a rate with no currency of its own is in. */
   companyCurrency: string
+  words?: Words
 }): PlannedRate[] {
+  const words = args.words ?? ENGLISH
   const out: PlannedRate[] = []
   for (const [sheetShip, link] of Object.entries(args.links)) {
     if (!link.name) continue
@@ -123,18 +126,18 @@ export function planRates(args: {
     }
     for (const [cabin, lines] of byCabin) {
       for (const sailing of sailings) {
-        const offers = offersForRate(args.sheet, lines, sailing.nights, args.answers)
+        const offers = offersForRate(args.sheet, lines, sailing.nights, args.answers, words)
         if (!offers.length) continue
         const existing = own.filter(r => r.cabin_type === cabin && savedSailingKey(r) === sailing.key)
         for (const rate of existing.length ? existing : [null]) {
           const key = rate?.id ?? `new|${sheetShip}|${cabin}|${sailing.key}`
           const currency = rate ? rate.rate_currency || args.companyCurrency : args.answers.currency
           out.push({
-            ...planPeriods(key, rate ? seasonsForRow(rate, 'cruise') : [], offers),
+            ...planPeriods(key, rate ? seasonsForRow(rate, 'cruise') : [], offers, words),
             rate, link, cabin, sailing,
             blocked: rate && args.answers.currency && currency !== args.answers.currency
-              ? otherCurrency(currency, args.answers.currency)
-              : !rate && !link.tier ? 'Choose a tier for the new rates of this ship.' : null,
+              ? otherCurrency(currency, args.answers.currency, words)
+              : !rate && !link.tier ? words.t('Choose a tier for the new rates of this ship.') : null,
           })
         }
       }

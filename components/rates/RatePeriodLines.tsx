@@ -2,6 +2,7 @@
 
 import { ratePeriodLines, type RateSeasonEntity } from '@/lib/rates/rate-seasons'
 import { VocabLabel } from '@/components/vocabulary'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // Every rate period, on its own line
@@ -22,9 +23,10 @@ export function RatePeriodLines({
   /** Renders a number in the row's own currency. */
   formatRate: (value: number) => string
 }) {
+  const { t } = useI18n()
   const lines = ratePeriodLines(row, entity)
   if (lines.length === 0) {
-    return <p className="text-xs text-gray-400">No rate periods — add one to price a dated night.</p>
+    return <p className="text-xs text-gray-400">{t('No rate periods — add one to price a dated night.')}</p>
   }
 
   return (
@@ -50,7 +52,7 @@ export function RatePeriodLines({
           </span>
           {line.blank ? (
             <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700">
-              No rate
+              {t('No rate')}
             </span>
           ) : (
             <span className="shrink-0 tabular-nums">

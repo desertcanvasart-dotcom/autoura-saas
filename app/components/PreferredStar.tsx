@@ -11,7 +11,9 @@
 
 import { useState } from 'react'
 import { Star } from 'lucide-react'
+import { msg } from '@/lib/i18n/core'
 import type { PreferredTable } from '@/lib/rates/preferred'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 export interface PreferredToggleResult {
   ok: boolean
@@ -37,6 +39,7 @@ interface PreferredStarProps {
 }
 
 export default function PreferredStar({ table, id, ids, preferred, among, onToggled, className }: PreferredStarProps) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const on = preferred === true
 
@@ -53,9 +56,9 @@ export default function PreferredStar({ table, id, ids, preferred, among, onTogg
       const data = await res.json()
       onToggled(data.success
         ? { ok: true, preferred: !on, name: data.name, scope: data.scope }
-        : { ok: false, preferred: on, error: data.error || 'Could not update' })
+        : { ok: false, preferred: on, error: data.error || msg('Could not update') })
     } catch {
-      onToggled({ ok: false, preferred: on, error: 'Could not update' })
+      onToggled({ ok: false, preferred: on, error: msg('Could not update') })
     } finally {
       setBusy(false)
     }
@@ -68,8 +71,8 @@ export default function PreferredStar({ table, id, ids, preferred, among, onTogg
       disabled={busy}
       aria-pressed={on}
       title={on
-        ? 'Preferred — the engine uses this one when several fit. Click to clear.'
-        : `Mark as preferred: the engine uses this one when several ${among || 'hotels/ships/restaurants fit the same city and tier'}.`}
+        ? t('Preferred — the engine uses this one when several fit. Click to clear.')
+        : t('Mark as preferred: the engine uses this one when several {among}.', { among: among || t('hotels/ships/restaurants fit the same city and tier') })}
       className={`p-1.5 rounded transition-colors disabled:opacity-50 ${on ? 'text-amber-500 hover:bg-amber-50' : 'text-gray-300 hover:text-amber-500 hover:bg-amber-50'} ${className || ''}`}
     >
       <Star className={`w-4 h-4 ${on ? 'fill-amber-500' : ''}`} />

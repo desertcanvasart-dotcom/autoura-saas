@@ -6,6 +6,7 @@ import { formatSailingDaysCell, parseSailingDaysCell } from '@/lib/rates/cruise-
 import { dateShapeIsReal } from '@/lib/rates/calendar-date'
 import { formatTiersCell, parseTiersCell } from '@/lib/rates/activity-tiers'
 import { formatPeoplePricesCell, parsePeoplePricesCell } from '@/lib/pricing/people-prices'
+import { msg } from '@/lib/i18n/core'
 /**
  * Bulk Rate Import/Export Service
  * Provides CSV import/export for all rate tables with validation and upsert.
@@ -110,7 +111,7 @@ function rateCurrency(): ColumnDef { return col('rate_currency', 'Rate Currency'
 export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
   accommodation_rates: {
     tableName: 'accommodation_rates',
-    displayName: 'Hotels / Accommodation',
+    displayName: msg('Hotels / Accommodation'),
     uniqueKey: ['service_code'],
     identityKey: ['property_name', 'city', 'tier', 'board_basis'],
     columns: [
@@ -188,7 +189,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   transportation_rates: {
     tableName: 'transportation_rates',
-    displayName: 'Transportation',
+    displayName: msg('Transportation'),
     // ONE ROW PER VEHICLE on a route (migration 337): the vehicle is part of
     // the identity. transportation_rates has NO service_code; route_name
     // alone is a human label two distinct rows share (the same route as an
@@ -233,7 +234,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   guide_rates: {
     tableName: 'guide_rates',
-    displayName: 'Guide Rates',
+    displayName: msg('Guide Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['guide_language', 'guide_type', 'guide_mode', 'city', 'tour_duration'],
     columns: [
@@ -257,7 +258,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   meal_rates: {
     tableName: 'meal_rates',
-    displayName: 'Meal Rates',
+    displayName: msg('Meal Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['restaurant_name', 'meal_type', 'city', 'tier'],
     columns: [
@@ -290,7 +291,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   entrance_fees: {
     tableName: 'entrance_fees',
-    displayName: 'Attractions / Entrance Fees',
+    displayName: msg('Attractions / Entrance Fees'),
     uniqueKey: ['service_code'],
     identityKey: ['attraction_name', 'city'],
     columns: [
@@ -317,7 +318,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   flight_rates: {
     tableName: 'flight_rates',
-    displayName: 'Flight Rates',
+    displayName: msg('Flight Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['route_from', 'route_to', 'airline', 'cabin_class', 'flight_number'],
     columns: [
@@ -353,7 +354,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   activity_rates: {
     tableName: 'activity_rates',
-    displayName: 'Activity Rates',
+    displayName: msg('Activity Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['activity_name', 'city'],
     columns: [
@@ -381,7 +382,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   tipping_rates: {
     tableName: 'tipping_rates',
-    displayName: 'Tipping Rates',
+    displayName: msg('Tipping Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['role_type', 'context', 'city', 'rate_unit', 'guide_language'],
     columns: [
@@ -400,7 +401,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   airport_staff_rates: {
     tableName: 'airport_staff_rates',
-    displayName: 'Airport Service Rates',
+    displayName: msg('Airport Service Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['airport_code', 'service_type', 'direction'],
     columns: [
@@ -424,7 +425,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   hotel_staff_rates: {
     tableName: 'hotel_staff_rates',
-    displayName: 'Hotel Service Rates',
+    displayName: msg('Hotel Service Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['service_type', 'hotel_category'],
     columns: [
@@ -446,7 +447,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   nile_cruises: {
     tableName: 'nile_cruises',
-    displayName: 'Nile Cruises',
+    displayName: msg('Nile Cruises'),
     uniqueKey: ['cruise_code'],
     identityKey: ['ship_name', 'cabin_type', 'duration_nights'],
     columns: [
@@ -523,7 +524,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   train_rates: {
     tableName: 'train_rates',
-    displayName: 'Train Rates',
+    displayName: msg('Train Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['origin_city', 'destination_city', 'class_type'],
     columns: [
@@ -546,7 +547,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   sleeping_train_rates: {
     tableName: 'sleeping_train_rates',
-    displayName: 'Sleeping Train Rates',
+    displayName: msg('Sleeping Train Rates'),
     uniqueKey: ['service_code'],
     identityKey: ['origin_city', 'destination_city', 'cabin_type'],
     columns: [
@@ -570,7 +571,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
 
   extras_catalogue: {
     tableName: 'extras_catalogue',
-    displayName: 'Extras Catalogue',
+    displayName: msg('Extras Catalogue'),
     uniqueKey: ['name'],
     columns: [
       id(),
@@ -590,7 +591,7 @@ export const RATE_TABLE_CONFIGS: Record<string, RateTableConfig> = {
   },
   fixed_costs: {
     tableName: 'fixed_daily_costs',
-    displayName: 'Fixed Costs',
+    displayName: msg('Fixed Costs'),
     uniqueKey: ['cost_type'],
     columns: [
       id(),
