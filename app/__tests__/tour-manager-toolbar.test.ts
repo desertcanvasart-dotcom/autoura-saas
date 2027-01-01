@@ -20,7 +20,7 @@ const HEADER = SOURCE.slice(SOURCE.indexOf('{/* Header */}'), SOURCE.indexOf('<d
 describe('the toolbar', () => {
   it('keeps one primary action and one menu, not six grey lookalikes', () => {
     expect(HEADER).toContain('<ToolbarMenu')
-    expect(HEADER).toContain('label="Import / Export"')
+    expect(HEADER).toContain("label={t('Import / Export')}")
     // The six former buttons, gone from the toolbar itself.
     for (const label of ['Sample CSV', 'Sample Days', 'Export Days', 'Import Days']) {
       expect(HEADER, label).not.toMatch(new RegExp(`>\\s*${label}\\s*<`))
@@ -46,7 +46,7 @@ describe('the toolbar', () => {
   })
 
   it('marks the destructive import as destructive', () => {
-    expect(HEADER).toMatch(/label: 'Import days — replaces itineraries'[\s\S]{0,400}?danger: true/)
+    expect(HEADER).toMatch(/label: t\('Import days — replaces itineraries'\)[\s\S]{0,400}?danger: true/)
   })
 })
 
@@ -56,7 +56,7 @@ describe('importing a days sheet', () => {
     // The button never used it, so an itinerary could be replaced by a
     // misclick with no warning and no undo.
     expect(SOURCE).toMatch(/dryRun: true/)
-    expect(SOURCE).toMatch(/title: 'Replace these itineraries\?'/)
+    expect(SOURCE).toMatch(/title: t\('Replace these itineraries\?'\)/)
     expect(SOURCE).toMatch(/variant: 'danger'/)
   })
 
@@ -65,8 +65,8 @@ describe('importing a days sheet', () => {
   })
 
   it('counts from the file, rather than claiming a number it does not know', () => {
-    expect(SOURCE).toContain('${dry.templates} tour(s) named in this file')
-    expect(SOURCE).toContain('${dry.days} day(s) in the sheet')
+    expect(SOURCE).toContain('{tours} tour(s) named in this file')
+    expect(SOURCE).toContain('{days} day(s) in the sheet')
   })
 })
 

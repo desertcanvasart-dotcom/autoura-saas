@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -28,12 +29,12 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { csvData, dryRun = false } = body
     if (!csvData || typeof csvData !== 'string') {
-      return NextResponse.json({ success: false, error: 'csvData is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('csvData is required') }, { status: 400 })
     }
 
     const { byTemplate, refused, exampleRows, ignoredHeaders, parseError, headerError } = parseDaysCsv(
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     if (codes.length === 0) {
       return NextResponse.json({
         success: false,
-        error: refused.length ? `No days could be imported. ${refused[0].reason}` : 'No valid day rows found',
+        error: refused.length ? `No days could be imported. ${refused[0].reason}` : msg('No valid day rows found'),
         refused, exampleRows,
       }, { status: 400 })
     }

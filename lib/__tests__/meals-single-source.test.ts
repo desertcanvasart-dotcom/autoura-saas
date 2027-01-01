@@ -99,9 +99,9 @@ describe('the form neither edits nor wipes the summary', () => {
     // Checkboxes could only say included-or-nothing. And 'external' is a
     // restaurant meal the operator PRICES — calling it "own expense" would
     // have had operators marking the costed one as free.
-    expect(form).toContain('<option value="included">In hotel rate</option>')
-    expect(form).toContain('<option value="external">Restaurant (priced)</option>')
-    expect(form).toContain('<option value="none">Not provided</option>')
+    expect(form).toContain(`<option value="included">{t('In hotel rate')}</option>`)
+    expect(form).toContain(`<option value="external">{t('Restaurant (priced)')}</option>`)
+    expect(form).toContain(`<option value="none">{t('Not provided')}</option>`)
   })
 })
 
@@ -112,12 +112,12 @@ describe('meals are visible where a tour is read', () => {
     // A day that says "lunch not provided" must not look the same as a day
     // that never said anything about lunch — that was the whole confusion.
     expect(form).not.toContain(".filter(k => m[k] !== 'none')")
-    expect(form).toContain("MEAL_SLOTS.map(k => `${k[0].toUpperCase() + k.slice(1)}: ${mealStatusLabel(m[k], day.accommodation_type)}`)")
+    expect(form).toContain("MEAL_SLOTS.map(k => `${t(MEAL_LABEL[k])}: ${mealStatusLabel(m[k], day.accommodation_type, words)}`)")
   })
 
   it('the tour card shows meals by day, derived live from the itinerary', () => {
     // Not from meals_included, which only refreshes on save and can lag.
-    expect(form).toContain('summarizeMeals(template.itinerary)')
+    expect(form).toContain('summarizeMeals(template.itinerary, words)')
   })
 })
 

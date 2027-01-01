@@ -24,6 +24,9 @@ import { useCallback, useEffect, useState } from 'react'
 import RatePageHeader from '@/components/rates/RatePageHeader'
 import { Copy, Loader2, Pencil, Trash2, X, Sparkles } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useTourWords } from '@/components/tours/useTourWords'
+import { msg } from '@/lib/i18n/core'
+import { formatAmount } from '@/lib/i18n/format'
 import { useTenant } from '@/app/contexts/TenantContext'
 
 interface Extra {
@@ -60,6 +63,7 @@ export default function ExtrasPage() {
   const { tenant } = useTenant()
   const rateCurrency = tenant?.rates_currency || 'EUR'
   const dialog = useConfirmDialog()
+  const { t, tn, english, language } = useTourWords()
   const [extras, setExtras] = useState<Extra[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
@@ -73,8 +77,8 @@ export default function ExtrasPage() {
       const res = await fetch('/api/extras-catalogue')
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) { setExtras(data.data || []); setError(null) }
-      else setError(data.error || "Could not load extras. Please refresh.")
-    } catch { setError("Could not load extras. Please refresh.") } finally { setLoading(false) }
+      else setError(data.error || msg("Could not load extras. Please refresh."))
+    } catch { setError(msg("Could not load extras. Please refresh.")) } finally { setLoading(false) }
   }, [])
 
   useEffect(() => { void load() }, [load])
@@ -92,7 +96,7 @@ export default function ExtrasPage() {
         }
       )
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { setError(data.error || "Could not save the extra."); return }
+      if (!res.ok || !data.success) { setError(data.error || msg("Could not save the extra.")); return }
       setDraft(null)
       await load()
     } finally { setSaving(false) }
@@ -103,13 +107,13 @@ export default function ExtrasPage() {
     if (!ok) return
     const res = await fetch(`/api/extras-catalogue/${x.id}`, { method: 'DELETE' })
     const data = await res.json().catch(() => ({}))
-    if (!res.ok || !data.success) { setError(data.error || "Could not delete the extra."); return }
+    if (!res.ok || !data.success) { setError(data.error || msg("Could not delete the extra.")); return }
     await load()
   }
 
   /** Blank stays blank: an unpriced extra says so rather than showing 0. */
   const money = (n: number | null) =>
-    n == null ? <span className="text-gray-400">Not priced</span> : `${rateCurrency} ${n}`
+    n == null ? <span className="text-gray-400">{t('Not priced')}</span> : english ? `${rateCurrency} ${n}` : formatAmount(n, rateCurrency, language)
 
   const q = searchTerm.trim().toLowerCase()
   const filtered = q
@@ -123,17 +127,17 @@ export default function ExtrasPage() {
     <div>
       <RatePageHeader
         icon={Sparkles}
-        title="Extras"
-        subtitle={`${extras.length} ${extras.length === 1 ? 'extra' : 'extras'}`}
+        title={t('Extras')}
+        subtitle={tn(extras.length, { one: '{count} extra', other: '{count} extras' })}
         table="extras_catalogue"
         onImported={load}
-        addLabel={draft ? undefined : 'Add extra'}
+        addLabel={draft ? undefined : t('Add extra')}
         onAdd={draft ? undefined : () => setDraft(EMPTY)}
       />
       <div className="p-6 max-w-5xl mx-auto">
-      <p className="text-sm text-gray-500 mb-6">Paid extras you can add to any quote — airport fast-track, extra luggage, a late check-out. Pick them in the B2B calculator: each is priced from its cost plus the quote&apos;s margin, or at the price you set here. Upgrades that belong to one programme are set on its variation, under Tour Manager → Options.</p>
+      <p className="text-sm text-gray-500 mb-6">{t("Paid extras you can add to any quote — airport fast-track, extra luggage, a late check-out. Pick them in the B2B calculator: each is priced from its cost plus the quote's margin, or at the price you set here. Upgrades that belong to one programme are set on its variation, under Tour Manager → Options.")}</p>
 
-      {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
+      {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{t(error)}</div>}
 
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary-600" /></div>
@@ -142,7 +146,7 @@ export default function ExtrasPage() {
           {extras.length === 0 && !draft && (
             <div className="text-center py-12 bg-white border border-gray-200 rounded-lg">
               <Sparkles className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-sm text-gray-500">No extras yet. Add the things you sell alongside a trip.</p>
+              <p className="text-sm text-gray-500">{t('No extras yet. Add the things you sell alongside a trip.')}</p>
             </div>
           )}
 
@@ -152,7 +156,7 @@ export default function ExtrasPage() {
                 type="text"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                placeholder="Search extras…"
+                placeholder={t('Search extras…')}
                 className="w-full md:w-80 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent"
               />
             </div>
@@ -163,17 +167,17 @@ export default function ExtrasPage() {
               <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50">
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600">Name</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600">Category</th>
-                    <th className="text-right px-4 py-2 text-xs font-semibold text-gray-600">Cost</th>
-                    <th className="text-right px-4 py-2 text-xs font-semibold text-gray-600">Price</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600">Charged</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600">{t('Name')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600">{t('Category')}</th>
+                    <th className="text-right px-4 py-2 text-xs font-semibold text-gray-600">{t('Cost')}</th>
+                    <th className="text-right px-4 py-2 text-xs font-semibold text-gray-600">{t('Price')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600">{t('Charged')}</th>
                     <th className="px-4 py-2" />
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.length === 0 && (
-                    <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-gray-400">No matches.</td></tr>
+                    <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-gray-400">{t('No matches.')}</td></tr>
                   )}
                   {filtered.map(x => (
                     <tr key={x.id} className={`border-t border-gray-100 ${x.is_active ? '' : 'opacity-50'}`}>
@@ -185,12 +189,12 @@ export default function ExtrasPage() {
                       <td className="px-4 py-2 text-sm text-right tabular-nums">{money(x.supplier_cost)}</td>
                       <td className="px-4 py-2 text-sm text-right tabular-nums font-medium">{money(x.selling_price)}</td>
                       <td className="px-4 py-2 text-sm text-gray-600">
-                        {x.unit === 'per_booking' ? "Per booking" : "Per person"}
+                        {x.unit === 'per_booking' ? t("Per booking") : t("Per person")}
                       </td>
                       <td className="px-4 py-2 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          aria-label={`Edit ${x.name}`}
+                          aria-label={t('Edit {name}', { name: x.name })}
                           onClick={() => setDraft({
                             id: x.id, name: x.name, description: x.description || '',
                             category: x.category || '',
@@ -204,8 +208,8 @@ export default function ExtrasPage() {
                         </button>
                         <button
                           type="button"
-                          aria-label={`Duplicate ${x.name}`}
-                          title="Duplicate"
+                          aria-label={t('Duplicate {name}', { name: x.name })}
+                          title={t('Duplicate')}
                           onClick={() => setDraft({
                             // No id: saving creates a NEW extra prefilled from
                             // this one — the safe direction (A-item 21).
@@ -221,7 +225,7 @@ export default function ExtrasPage() {
                         </button>
                         <button
                           type="button"
-                          aria-label={`Delete ${x.name}`}
+                          aria-label={t('Delete {name}', { name: x.name })}
                           onClick={() => void remove(x)}
                           className="p-1.5 text-gray-400 hover:text-red-600"
                         >
@@ -240,69 +244,69 @@ export default function ExtrasPage() {
       {draft && (
         <div className="mt-4 border border-gray-200 rounded-lg p-4 bg-gray-50">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-gray-900">{draft.id ? "Edit extra" : "New extra"}</h2>
+            <h2 className="text-sm font-semibold text-gray-900">{draft.id ? t("Edit extra") : t("New extra")}</h2>
             <button type="button" onClick={() => setDraft(null)} className="p-1 text-gray-400 hover:text-gray-600">
               <X className="w-4 h-4" />
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-gray-600 mb-1">Name *</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Name *')}</label>
               <input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })}
-                placeholder="Airport fast-track"
+                placeholder={t('Airport fast-track')}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-gray-600 mb-1">Description</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Description')}</label>
               <textarea value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}
                 rows={3}
-                placeholder="What the customer gets — shown on the quote line"
+                placeholder={t('What the customer gets — shown on the quote line')}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg resize-y" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Category')}</label>
               <input value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}
-                placeholder="Airport"
+                placeholder={t('Airport')}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Charged</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Charged')}</label>
               <select value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value as Draft['unit'] })}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
-                <option value="per_person">Per person</option>
-                <option value="per_booking">Per booking</option>
+                <option value="per_person">{t('Per person')}</option>
+                <option value="per_booking">{t('Per booking')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">{`What it costs us (${rateCurrency})`}</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('What it costs us ({currency})', { currency: rateCurrency })}</label>
               <input type="number" min="0" step="0.01" value={draft.supplier_cost}
                 onChange={e => setDraft({ ...draft, supplier_cost: e.target.value })}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
-              <p className="text-xs text-gray-500 mt-1">Leave blank if the supplier has not quoted yet — blank means unpriced, not free.</p>
+              <p className="text-xs text-gray-500 mt-1">{t('Leave blank if the supplier has not quoted yet — blank means unpriced, not free.')}</p>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">{`What we charge (${rateCurrency})`}</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('What we charge ({currency})', { currency: rateCurrency })}</label>
               <input type="number" min="0" step="0.01" value={draft.selling_price}
                 onChange={e => setDraft({ ...draft, selling_price: e.target.value })}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
-              <p className="text-xs text-gray-500 mt-1">Set a price and that IS what the customer pays, with no margin added. Leave blank to price it from cost plus your usual margin.</p>
+              <p className="text-xs text-gray-500 mt-1">{t('Set a price and that IS what the customer pays, with no margin added. Leave blank to price it from cost plus your usual margin.')}</p>
             </div>
             <label className="flex items-center gap-2 md:col-span-2">
               <input type="checkbox" checked={draft.is_active}
                 onChange={e => setDraft({ ...draft, is_active: e.target.checked })}
                 className="w-4 h-4 rounded border-gray-300" />
-              <span className="text-sm text-gray-700">Offer this extra</span>
+              <span className="text-sm text-gray-700">{t('Offer this extra')}</span>
             </label>
           </div>
           <div className="flex justify-end gap-2 mt-4">
             <button type="button" onClick={() => setDraft(null)}
               className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="button" onClick={() => void save()} disabled={saving || !draft.name.trim()}
               className="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              Save
+              {t('Save')}
             </button>
           </div>
         </div>

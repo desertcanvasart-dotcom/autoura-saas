@@ -3,6 +3,9 @@ import { useDestinationCities } from '@/hooks/useDestinationCities'
 import { cityOptionsFor } from '@/components/CitySelect'
 
 import { useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { useTourWords } from '@/components/tours/useTourWords'
+import { msg, type Phrase, type Words } from '@/lib/i18n/core'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +14,7 @@ import Link from 'next/link'
 import ToolbarMenu from '@/components/ToolbarMenu'
 import { sampleTemplateCsv } from '@/lib/tours/template-csv'
 import { sampleDaysCsv } from '@/lib/tours/itinerary-csv'
-import { readDayMeals, summarizeMeals, mealStatusLabel, MEAL_SLOTS, type DayMeals, type DayMealStatus, type MealSlot } from '@/lib/tours/day-meals'
+import { readDayMeals, summarizeMeals, mealStatusLabel, MEAL_LABEL, MEAL_SLOTS, type DayMeals, type DayMealStatus, type MealSlot } from '@/lib/tours/day-meals'
 import BlockPicker from '@/components/day-blocks/BlockPicker'
 import type { GridBlock } from '@/lib/day-blocks/grid-apply'
 import { blockToTourDay } from '@/lib/day-blocks/tour-form'
@@ -237,18 +240,18 @@ const isSingleDayTourType = (tourType: string | null | undefined, singleDayKeys:
 
 // Human-readable duration: hours for a single-day tour that has them, else the
 // classic "days/nights" shorthand.
-const formatTourDuration = (t: {
+const formatTourDuration = (tour: {
   tour_type?: string | null
   duration_days?: number | null
   duration_nights?: number | null
   duration_hours?: number | null
-}, singleDayKeys: ReadonlySet<string>): string => {
-  if (t.duration_hours && isSingleDayTourType(t.tour_type, singleDayKeys)) {
-    return `${t.duration_hours}h`
+}, singleDayKeys: ReadonlySet<string>, t: Words['t']): string => {
+  if (tour.duration_hours && isSingleDayTourType(tour.tour_type, singleDayKeys)) {
+    return t('{n}h', { n: tour.duration_hours })
   }
-  const days = t.duration_days || 0
-  const nights = t.duration_nights || 0
-  return `${days}D${nights ? `/${nights}N` : ''}`
+  const days = tour.duration_days || 0
+  const nights = tour.duration_nights || 0
+  return nights ? t('{days}D/{nights}N', { days, nights }) : t('{days}D', { days })
 }
 
 // ============================================
@@ -302,6 +305,7 @@ interface AttractionDropdownProps {
 }
 
 function AttractionDropdown({ attractions, selectedAttractions, onSelect, onRemove }: AttractionDropdownProps) {
+  const { t } = useTourWords()
   const { fmtRate } = useRateRowFormat()
   const [searchTerm, setSearchTerm] = useState('')
   const [isOpen, setIsOpen] = useState(false)
@@ -358,7 +362,7 @@ function AttractionDropdown({ attractions, selectedAttractions, onSelect, onRemo
             }}
             onFocus={() => setIsOpen(true)}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent"
-            placeholder="Search attractions to add..."
+            placeholder={t('Search attractions to add...')}
           />
         </div>
 
@@ -367,13 +371,13 @@ function AttractionDropdown({ attractions, selectedAttractions, onSelect, onRemo
           <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-y-auto">
             {Object.keys(groupedAttractions).length === 0 ? (
               <div className="px-4 py-3 text-sm text-gray-500">
-                {searchTerm ? 'No attractions found' : 'Type to search attractions...'}
+                {searchTerm ? t('No attractions found') : t('Type to search attractions...')}
               </div>
             ) : (
               Object.entries(groupedAttractions).map(([city, cityAttractions]) => (
                 <div key={city}>
                   <div className="px-3 py-1.5 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                    {city}
+                    {city === 'Other' ? t('Other') : city}
                   </div>
                   {cityAttractions.map(attr => (
                     <button
@@ -385,7 +389,7 @@ function AttractionDropdown({ attractions, selectedAttractions, onSelect, onRemo
                       <div>
                         <p className="text-sm text-gray-900">{attr.attraction_name}</p>
                         <p className="text-xs text-gray-500">
-                          EUR passport: {fmtRate(attr.eur_rate, attr, 0)} / Non-EUR: {fmtRate(attr.non_eur_rate, attr, 0)}
+                          {t('EUR passport: {eur} / Non-EUR: {other}', { eur: fmtRate(attr.eur_rate, attr, 0), other: fmtRate(attr.non_eur_rate, attr, 0) })}
                         </p>
                       </div>
                       <Plus className="w-4 h-4 text-gray-400 group-hover:text-green-600" />
@@ -416,7 +420,7 @@ function AttractionDropdown({ attractions, selectedAttractions, onSelect, onRemo
           </span>
         ))}
         {selectedAttractions.length === 0 && (
-          <span className="text-xs text-gray-400 italic">No attractions selected</span>
+          <span className="text-xs text-gray-400 italic">{t('No attractions selected')}</span>
         )}
       </div>
     </div>
@@ -446,6 +450,7 @@ interface ItineraryEditorProps {
 }
 
 function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptions, landPackageOptions = [], ticketOptions, tiers, tourType }: ItineraryEditorProps) {
+  const { t, tn, words, english, number } = useTourWords()
   const { cities: destinationCities } = useDestinationCities()
   // The same test the engine applies. `+ 1` while adding: a first day being
   // written into an empty programme is about to be a one-day tour.
@@ -487,17 +492,24 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
   const [dayRoad, setDayRoad] = useState<'' | 'on' | 'off'>('')
   // The day's own transport list; null = automatic (the rules decide).
   const [dayTransportLines, setDayTransportLines] = useState<TransportLine[] | null>(null)
-  const [transportPreview, setTransportPreview] = useState<Array<{ serviceType: string; city: string; route?: { from: string; to: string }; vehicleType: string; label: string; cost: number | null; reason?: string; rateName?: string; derived: boolean }> | null>(null)
+  const [transportPreview, setTransportPreview] = useState<Array<{ serviceType: string; city: string; route?: { from: string; to: string }; vehicleType: string; label: string; cost: number | null; reason?: string; reasonPhrase?: Phrase; rateName?: string; derived: boolean }> | null>(null)
   const { items: transportTypeItems, labelFor: transportTypeLabel } = useVocabulary('transport_service_type')
   // The vehicles a day has to ask for (a 4x4): offered on each transport line.
-  const { items: vehicleTypeItems } = useVocabulary('vehicle_type')
+  const { items: vehicleTypeItems, labelFor: vehicleTypeLabel } = useVocabulary('vehicle_type')
   const jeeps = vehicleTypeItems.filter(isOnRequestVehicle)
+  /** What a transport line is priced at, or why it is not. */
+  const previewPrice = (l: NonNullable<typeof transportPreview>[number]) => {
+    const vehicle = english ? l.vehicleType : t(vehicleTypeLabel(l.vehicleType))
+    if (l.cost != null) return `${number(l.cost, 2)} (${vehicle}${l.rateName ? `, ${l.rateName}` : ''})`
+    const service = english ? l.serviceType.replace(/_/g, ' ') : t(transportTypeLabel(l.serviceType))
+    return t('No rate — {reason}', { reason: l.reasonPhrase ? t(l.reasonPhrase.text, { ...l.reasonPhrase.vars, vehicle, service }) : l.reason ? t(l.reason) : '' })
+  }
   /** The day's lines as the rules set them, to change from there. */
   const automaticLines = (): TransportLine[] => (transportPreview ?? []).map(l => ({ service_type: l.serviceType, ...(l.route ? { from: l.route.from, to: l.route.to } : { city: l.city }) }))
   const vehicleChoice = (value: string | undefined, onPick: (v: string | undefined) => void) => (jeeps.length === 0 && !value ? null : (
-    <select value={value ?? ''} onChange={e => onPick(e.target.value || undefined)} aria-label="Vehicle" className="px-1.5 py-1 border border-gray-300 rounded bg-white">
-      <option value="">Car for the group</option>
-      {jeeps.map(j => <option key={j.key} value={j.key}>{j.label}</option>)}
+    <select value={value ?? ''} onChange={e => onPick(e.target.value || undefined)} aria-label={t('Vehicle')} className="px-1.5 py-1 border border-gray-300 rounded bg-white">
+      <option value="">{t('Car for the group')}</option>
+      {jeeps.map(j => <option key={j.key} value={j.key}>{t(j.label)}</option>)}
       {value && !jeeps.some(j => j.key === value) && <option value={value}>{value}</option>}
     </select>
   ))
@@ -526,7 +538,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
   }, [])
 
   const fillFromBlock = (block: GridBlock) => {
-    const fill = blockToTourDay(block, attractionOptions, { dayTour: isDayTour })
+    const fill = blockToTourDay(block, attractionOptions, { dayTour: isDayTour }, words)
     setDayTitle(fill.title)
     setDayDescription(fill.description)
     setDayCity(fill.city)
@@ -571,7 +583,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             const rows = (data?.data ?? data?.rates ?? data?.cruises ?? []) as Array<Record<string, unknown>>
             next[t.key] = rows.map(r => ({
               id: String(r.id),
-              name: String(r.property_name ?? r.ship_name ?? r.name ?? 'Unnamed'),
+              name: String(r.property_name ?? r.ship_name ?? r.name ?? msg('Unnamed')),
             }))
           } catch {
             next[t.key] = []
@@ -684,11 +696,11 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
   // (lib/auto-pricing-service extraTransfersFor), said in words.
   const roadSentence = (() => {
     const mode = dayTransportType
-    if (!mode) return dayRoad === 'off' ? 'No vehicle this day — a walking day, or one the hotel\u2019s own shuttle covers.' : 'A road day has its vehicle: the day tour, the intercity move, the airport run.'
-    if (dayRoad !== 'on') return 'The ticket only, as always. Switch road On to add the transfers at each end.'
-    if (mode === 'flight') return 'The ticket, plus the transfer to the airport it leaves from and from the airport it lands at (unless the day already has a vehicle there).'
-    if (mode === 'train') return 'The ticket, plus the transfer to the station and from the station at the other end.'
-    return 'The ticket, plus the transfer to the station tonight and from the station on arrival tomorrow.'
+    if (!mode) return dayRoad === 'off' ? t('No vehicle this day — a walking day, or one the hotel\u2019s own shuttle covers.') : t('A road day has its vehicle: the day tour, the intercity move, the airport run.')
+    if (dayRoad !== 'on') return t('The ticket only, as always. Switch road On to add the transfers at each end.')
+    if (mode === 'flight') return t('The ticket, plus the transfer to the airport it leaves from and from the airport it lands at (unless the day already has a vehicle there).')
+    if (mode === 'train') return t('The ticket, plus the transfer to the station and from the station at the other end.')
+    return t('The ticket, plus the transfer to the station tonight and from the station on arrival tomorrow.')
   })()
   // Boarding / leaving the ship, as pricing derives them when not stated.
   const cruiseAssistDefaults = (() => {
@@ -731,7 +743,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
   const addDay = () => {
     const unstated = MEAL_SLOTS.filter(k => dayMeals[k] === '')
     if (unstated.length) {
-      setDayMealsError(`State ${unstated.join(', ')} for this day — hotel, restaurant, or not provided. A meal is a cost line and part of the agreement with the customer.`)
+      setDayMealsError(t('State {meals} for this day — hotel, restaurant, or not provided. A meal is a cost line and part of the agreement with the customer.', { meals: unstated.map(k => (english ? k : t(MEAL_LABEL[k]).toLowerCase())).join(', ') }))
       return
     }
     if (!dayTitle.trim()) return
@@ -797,11 +809,11 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
   return (
     <div className="space-y-3">
       <label className="block text-xs font-medium text-gray-600">
-        Day-by-Day Itinerary
-        <span className="ml-2 text-gray-400 font-normal">({itinerary.length} day{itinerary.length !== 1 ? 's' : ''} added)</span>
+        {t('Day-by-Day Itinerary')}
+        <span className="ml-2 text-gray-400 font-normal">{tn(itinerary.length, { one: '({count} day added)', other: '({count} days added)' })}</span>
         {itinerary.length > 0 && (
           <span className="ml-2 text-gray-400 font-normal">
-            — every day below can be changed: press Edit on it.
+            {t('— every day below can be changed: press Edit on it.')}
           </span>
         )}
       </label>
@@ -819,12 +831,12 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
           </span>
           <span className="text-sm font-medium text-gray-600">
             {editingDayIndex === null
-              ? `Day ${itinerary.length + 1}`
-              : `Editing day ${itinerary[editingDayIndex]?.day}`}
+              ? t('Day {n}', { n: itinerary.length + 1 })
+              : t('Editing day {n}', { n: itinerary[editingDayIndex]?.day ?? '' })}
           </span>
           <div className="ml-auto flex items-center gap-3">
             {blocks.length > 0 && (
-              <BlockPicker blocks={blocks} onPick={fillFromBlock} label="Fill from a block" title="Fill this day from one of your day blocks" />
+              <BlockPicker blocks={blocks} onPick={fillFromBlock} label={t('Fill from a block')} title={t('Fill this day from one of your day blocks')} />
             )}
             {editingDayIndex !== null && (
               <button
@@ -832,14 +844,14 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                 onClick={resetDayForm}
                 className="text-xs text-gray-500 hover:text-gray-800 underline"
               >
-                Cancel
+                {t('Cancel')}
               </button>
             )}
           </div>
         </div>
         {blockFill && (
           <div className="text-xs rounded-md border border-green-200 bg-green-50 text-green-900 px-3 py-2 space-y-0.5">
-            <p>Filled from day block {blockFill.code}. Check it, then {editingDayIndex === null ? 'add the day' : 'save the day'} below.</p>
+            <p>{editingDayIndex === null ? t('Filled from day block {code}. Check it, then add the day below.', { code: blockFill.code }) : t('Filled from day block {code}. Check it, then save the day below.', { code: blockFill.code })}</p>
             {blockFill.notes.map(n => <p key={n} className="text-amber-900">{n}</p>)}
           </div>
         )}
@@ -849,12 +861,12 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             single mention of a cruise made every night a cruise night. */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">{t('City')}</label>
             <input
               list="tour-day-cities"
               value={dayCity}
               onChange={(e) => setDayCity(e.target.value)}
-              placeholder="Where this day is"
+              placeholder={t('Where this day is')}
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
             />
             <datalist id="tour-day-cities">
@@ -862,34 +874,34 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             </datalist>
             {namesSeveralPlaces(dayCity) ? (
               <p className="text-xs text-red-600 mt-1" role="alert">
-                {severalPlacesReason(dayCity)}. Choose one to save this day.
+                {severalPlacesReason(dayCity, words)}. {t('Choose one to save this day.')}
               </p>
             ) : (
               <p className="text-xs text-gray-500 mt-1">
-                Left blank, pricing reads the title — and a day it cannot place is a gap, not Cairo.
+                {t('Left blank, pricing reads the title — and a day it cannot place is a gap, not Cairo.')}
               </p>
             )}
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Night</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">{t('Night')}</label>
             <select
               value={dayNight}
               onChange={(e) => setDayNight(e.target.value as typeof dayNight)}
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
             >
-              <option value="">Not stated — read from the title</option>
-              <option value="hotel">Hotel</option>
-              <option value="cruise">On board</option>
-              <option value="none">No night (departure, or a day tour)</option>
-              <option value="in_transit">In the air (overnight flight) — nothing is sold this day</option>
+              <option value="">{t('Not stated — read from the title')}</option>
+              <option value="hotel">{t('Hotel')}</option>
+              <option value="cruise">{t('On board')}</option>
+              <option value="none">{t('No night (departure, or a day tour)')}</option>
+              <option value="in_transit">{t('In the air (overnight flight) — nothing is sold this day')}</option>
             </select>
             {dayNight === 'in_transit' && (
               <p className="mt-1 text-xs text-primary-700">
-                The whole day is the flight out: no hotel, vehicle, guide, meal or airport help is priced on it, whatever else the day says. The arrival — its transfer and meet &amp; greet — moves to the next day on the ground.
+                {t('The whole day is the flight out: no hotel, vehicle, guide, meal or airport help is priced on it, whatever else the day says. The arrival — its transfer and meet & greet — moves to the next day on the ground.')}
               </p>
             )}
             <p className="text-xs text-gray-500 mt-1">
-              Say it here and the words in the title stop deciding it.
+              {t('Say it here and the words in the title stop deciding it.')}
             </p>
           </div>
         </div>
@@ -901,19 +913,19 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
         {!dayTransportType && dayNight !== 'cruise' && dayNight !== 'in_transit' && (
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">
-              Day trip from <span className="text-gray-400 font-normal">(optional)</span>
+              {t('Day trip from')} <span className="text-gray-400 font-normal">{t('(optional)')}</span>
             </label>
             <input
               list="tour-day-cities"
               value={dayTripFromCity}
               onChange={(e) => setDayTripFromCity(e.target.value)}
-              placeholder="Where they stay tonight — e.g. Cairo, for a day in Alexandria"
+              placeholder={t('Where they stay tonight — e.g. Cairo, for a day in Alexandria')}
               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
             />
             <p className="text-xs text-gray-500 mt-1">
               {dayTripFromCity.trim() && dayCity.trim() && dayTripFromCity.trim().toLowerCase() !== dayCity.trim().toLowerCase()
-                ? `Out from ${dayTripFromCity.trim()} to ${dayCity.trim()} and back the same day: priced at the Intercity Day Trip rate, with the night in ${dayTripFromCity.trim()}.`
-                : 'Leave blank when the party sleeps in this day’s city.'}
+                ? t('Out from {from} to {to} and back the same day: priced at the Intercity Day Trip rate, with the night in {from}.', { from: dayTripFromCity.trim(), to: dayCity.trim() })
+                : t('Leave blank when the party sleeps in this day’s city.')}
             </p>
           </div>
         )}
@@ -921,7 +933,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
         {/* Four hours, eight, or twelve: the agency prices those as different
             transport routes, so the length is a choice on the day. */}
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Sightseeing length</label>
+          <label className="block text-xs font-medium text-gray-600 mb-1">{t('Sightseeing length')}</label>
           <select
             value={dayLength}
             onChange={(e) => {
@@ -932,13 +944,13 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             }}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
           >
-            <option value="">Full day (8 hours) — the default</option>
-            <option value="half_day">Half day (4 hours)</option>
-            <option value="day_tour">Full day (8 hours)</option>
-            <option value="long_day_tour">Long day (12 hours)</option>
+            <option value="">{t('Full day (8 hours) — the default')}</option>
+            <option value="half_day">{t('Half day (4 hours)')}</option>
+            <option value="day_tour">{t('Full day (8 hours)')}</option>
+            <option value="long_day_tour">{t('Long day (12 hours)')}</option>
           </select>
           <p className="text-xs text-gray-500 mt-1">
-            The transport for the day is priced from the matching route. A sightseeing car line set by hand below follows this length.
+            {t('The transport for the day is priced from the matching route. A sightseeing car line set by hand below follows this length.')}
           </p>
         </div>
 
@@ -949,58 +961,60 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
         <div className="border border-gray-200 rounded-lg p-3 bg-gray-50/60">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-medium text-gray-700">
-              Transport this day{dayTransportLines ? <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">Changed on this day</span> : <span className="ml-2 text-xs text-gray-500">automatic</span>}
+              {t('Transport this day')}{dayTransportLines ? <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">{t('Changed on this day')}</span> : <span className="ml-2 text-xs text-gray-500">{t('automatic')}</span>}
             </span>
             <div className="flex gap-2">
               <button type="button" onClick={() => setDayTransportLines(prev => [...(prev ?? automaticLines()), { service_type: transportTypeItems[0]?.key ?? 'day_tour', city: dayCity.trim() || undefined }])}
-                className="px-2 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50">+ Add a line</button>
+                className="px-2 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50">{t('+ Add a line')}</button>
               {dayTransportLines && (
-                <button type="button" onClick={() => setDayTransportLines(null)} className="px-2 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50">Reset to automatic</button>
+                <button type="button" onClick={() => setDayTransportLines(null)} className="px-2 py-1 text-xs rounded border border-gray-300 bg-white hover:bg-gray-50">{t('Reset to automatic')}</button>
               )}
             </div>
           </div>
           {dayTransportLines ? (
             <div className="mt-2 space-y-1">
-              {dayTransportLines.length === 0 && <p className="text-xs text-gray-500">No transport this day.</p>}
+              {dayTransportLines.length === 0 && <p className="text-xs text-gray-500">{t('No transport this day.')}</p>}
               {dayTransportLines.map((line, n) => {
                 const shown = transportPreview?.[n]
                 return (
                   <div key={n} className="flex items-center gap-1 flex-wrap text-xs">
                     <select value={line.service_type} onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { service_type: e.target.value, ...(isIntercityType(e.target.value) ? { from: l.from, to: l.to } : { city: l.city }), ...(l.vehicle_type ? { vehicle_type: l.vehicle_type } : {}) } : l)))}
                       className="px-1.5 py-1 border border-gray-300 rounded bg-white">
-                      {transportTypeItems.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+                      {transportTypeItems.map(type => <option key={type.key} value={type.key}>{t(type.label)}</option>)}
                     </select>
                     {isIntercityType(line.service_type) ? (
                       <>
-                        <input value={line.from ?? ''} placeholder="from" aria-label="Route from" onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, from: e.target.value } : l)))} className="w-24 px-1.5 py-1 border border-gray-300 rounded" />
+                        <input value={line.from ?? ''} placeholder={t('from')} aria-label={t('Route from')} onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, from: e.target.value } : l)))} className="w-24 px-1.5 py-1 border border-gray-300 rounded" />
                         <span className="text-gray-400">→</span>
-                        <input value={line.to ?? ''} placeholder="to" aria-label="Route to" onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, to: e.target.value } : l)))} className="w-24 px-1.5 py-1 border border-gray-300 rounded" />
+                        <input value={line.to ?? ''} placeholder={t('to')} aria-label={t('Route to')} onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, to: e.target.value } : l)))} className="w-24 px-1.5 py-1 border border-gray-300 rounded" />
                       </>
                     ) : (
-                      <input value={line.city ?? ''} placeholder={dayCity.trim() || 'city'} aria-label="City" onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, city: e.target.value } : l)))} className="w-28 px-1.5 py-1 border border-gray-300 rounded" />
+                      <input value={line.city ?? ''} placeholder={dayCity.trim() || t('city')} aria-label={t('City')} onChange={e => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, city: e.target.value } : l)))} className="w-28 px-1.5 py-1 border border-gray-300 rounded" />
                     )}
                     {vehicleChoice(line.vehicle_type, v => setDayTransportLines(prev => (prev ?? []).map((l, i) => (i === n ? { ...l, vehicle_type: v } : l))))}
                     <span className={shown?.cost != null ? 'text-gray-700' : 'text-red-600'}>
-                      {shown ? (shown.cost != null ? `${shown.cost.toFixed(2)} (${shown.vehicleType}${shown.rateName ? `, ${shown.rateName}` : ''})` : `No rate — ${shown.reason}`) : '…'}
+                      {shown ? previewPrice(shown) : '…'}
                     </span>
-                    <button type="button" onClick={() => setDayTransportLines(prev => (prev ?? []).filter((_, i) => i !== n))} className="ml-auto text-gray-400 hover:text-red-600" aria-label="Remove line">✕</button>
+                    <button type="button" onClick={() => setDayTransportLines(prev => (prev ?? []).filter((_, i) => i !== n))} className="ml-auto text-gray-400 hover:text-red-600" aria-label={t('Remove line')}>✕</button>
                   </div>
                 )
               })}
             </div>
           ) : (
             <div className="mt-2 space-y-1">
-              {transportPreview === null && <p className="text-xs text-gray-500">Working out this day’s transport…</p>}
-              {transportPreview?.length === 0 && <p className="text-xs text-gray-500">No transport this day, by the rules.</p>}
+              {transportPreview === null && <p className="text-xs text-gray-500">{t('Working out this day’s transport…')}</p>}
+              {transportPreview?.length === 0 && <p className="text-xs text-gray-500">{t('No transport this day, by the rules.')}</p>}
               {transportPreview?.map((l, n) => (
                 <div key={n} className="flex items-center gap-2 text-xs">
-                  <span className="text-gray-700">{transportTypeLabel(l.serviceType) || l.label}</span>
+                  <span className="text-gray-700">{t(transportTypeLabel(l.serviceType) || l.label)}</span>
                   <span className="text-gray-500">{l.route ? `${l.route.from} → ${l.route.to}` : l.city}</span>
                   {vehicleChoice(undefined, v => setDayTransportLines(automaticLines().map((x, i) => (i === n ? { ...x, vehicle_type: v } : x))))}
-                  <span className={l.cost != null ? 'text-gray-700' : 'text-red-600'}>{l.cost != null ? `${l.cost.toFixed(2)} (${l.vehicleType}${l.rateName ? `, ${l.rateName}` : ''})` : `No rate — ${l.reason}`}</span>
+                  <span className={l.cost != null ? 'text-gray-700' : 'text-red-600'}>{previewPrice(l)}</span>
                 </div>
               ))}
-              <p className="text-xs text-gray-500">Decided by the rules from the day’s city, sightseeing and travel. Add or change a line to set it yourself{jeeps.length > 0 ? `: for a ${jeeps.map(j => j.label).join(' or ')} day, choose it on the line, or add a line for it beside the car` : ''}.</p>
+              <p className="text-xs text-gray-500">{jeeps.length > 0
+                ? t('Decided by the rules from the day’s city, sightseeing and travel. Add or change a line to set it yourself: for a {vehicles} day, choose it on the line, or add a line for it beside the car.', { vehicles: jeeps.map(j => t(j.label)).join(` ${t('or')} `) })
+                : t('Decided by the rules from the day’s city, sightseeing and travel. Add or change a line to set it yourself.')}</p>
             </div>
           )}
         </div>
@@ -1009,11 +1023,11 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             Not stated keeps the day priced exactly as it always was. */}
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-gray-500">Road transfers:</span>
-            {([['', 'As usual'], ['on', 'On'], ['off', 'Off']] as const).map(([value, label]) => (
+            <span className="text-xs text-gray-500">{t('Road transfers:')}</span>
+            {([['', msg('As usual')], ['on', msg('On')], ['off', msg('Off')]] as const).map(([value, label]) => (
               <button key={label} type="button" onClick={() => setDayRoad(value)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${dayRoad === value ? 'bg-primary-600 text-white border-green-600' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'}`}>
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -1022,15 +1036,15 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
 
         {(dayNight === 'cruise' || cruiseAssistDefaults.disembark) && (
           <div className="space-y-1">
-            {([['embark', 'Boarding assistance at the quay'], ['disembark', 'Assistance leaving the ship']] as const).map(([k, label]) => (
+            {([['embark', msg('Boarding assistance at the quay')], ['disembark', msg('Assistance leaving the ship')]] as const).map(([k, label]) => (
               <label key={k} className="flex items-center gap-2 text-xs text-gray-700">
                 <input type="checkbox" className="rounded border-gray-300"
                   checked={dayCruiseAssist[k] ?? cruiseAssistDefaults[k]}
                   onChange={e => setDayCruiseAssist(prev => ({ ...prev, [k]: e.target.checked }))} />
-                {label}
+                {t(label)}
               </label>
             ))}
-            <p className="text-xs text-gray-500">Priced from your hotel check-in / check-out assistance rates. Ticked by itself on the first night aboard and the first day ashore; untick to leave it out.</p>
+            <p className="text-xs text-gray-500">{t('Priced from your hotel check-in / check-out assistance rates. Ticked by itself on the first night aboard and the first day ashore; untick to leave it out.')}</p>
           </div>
         )}
 
@@ -1045,10 +1059,9 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             className="mt-0.5"
           />
           <span>
-            Local transfer this day
+            {t('Local transfer this day')}
             <span className="block text-xs text-gray-500">
-              Somewhere else in town that is not sightseeing — the sound &amp; light show, the
-              market, an evening out. Dinner at a restaurant already adds its own transfer.
+              {t('Somewhere else in town that is not sightseeing — the sound & light show, the market, an evening out. Dinner at a restaurant already adds its own transfer.')}
             </span>
           </span>
         </label>
@@ -1060,15 +1073,15 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
         {dayNight !== 'none' && dayNight !== 'in_transit' && dayCity.trim() && tiers.length > 0 && (
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">
-              {dayNight === 'cruise' ? 'Ship for this night' : 'Hotel for this night'}{' '}
-              <span className="text-gray-400 font-normal">(optional, per tier)</span>
+              {dayNight === 'cruise' ? t('Ship for this night') : t('Hotel for this night')}{' '}
+              <span className="text-gray-400 font-normal">{t('(optional, per tier)')}</span>
             </label>
             <div className="space-y-2">
               {tiers.map(tier => {
                 const options = cityHotels[tier.key] ?? []
                 return (
                   <div key={tier.key} className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500 w-24 shrink-0">{tier.label}</span>
+                    <span className="text-xs text-gray-500 w-24 shrink-0">{t(tier.label)}</span>
                     <select
                       value={dayProperties[tier.key] ?? ''}
                       onChange={(e) =>
@@ -1078,23 +1091,22 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                     >
                       <option value="">
                         {dayNight === 'cruise'
-                          ? `Automatic — whatever this tier sails`
-                          : `Automatic — whatever this tier has in ${(!dayTransportType && dayTripFromCity.trim()) || dayCity.trim()}`}
+                          ? t('Automatic — whatever this tier sails')
+                          : t('Automatic — whatever this tier has in {city}', { city: (!dayTransportType && dayTripFromCity.trim()) || dayCity.trim() })}
                       </option>
                       {options.map(o => (
-                        <option key={o.id} value={o.id}>{o.name}</option>
+                        <option key={o.id} value={o.id}>{t(o.name)}</option>
                       ))}
                     </select>
                     {options.length === 0 && (
-                      <span className="text-xs text-amber-700 shrink-0">none on file</span>
+                      <span className="text-xs text-amber-700 shrink-0">{t('none on file')}</span>
                     )}
                   </div>
                 )
               })}
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              A named hotel is priced exactly. If it is later switched off or deleted, the quote
-              shows a gap rather than quietly using a different one.
+              {t('A named hotel is priced exactly. If it is later switched off or deleted, the quote shows a gap rather than quietly using a different one.')}
             </p>
           </div>
         )}
@@ -1107,7 +1119,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             onChange={(e) => setDayTitle(e.target.value)}
             onKeyPress={handleKeyPress}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent"
-            placeholder="Day title (e.g., Cairo - Pyramids & Sphinx)"
+            placeholder={t('Day title (e.g., Cairo - Pyramids & Sphinx)')}
           />
         </div>
 
@@ -1118,7 +1130,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             onChange={(e) => setDayDescription(e.target.value)}
             rows={2}
             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent resize-none"
-            placeholder="Day description (optional)"
+            placeholder={t('Day description (optional)')}
           />
         </div>
 
@@ -1127,19 +1139,19 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             separately, or not provided. A cost line and part of the agreement
             with the customer, so it lives on the day. */}
         <div className="flex flex-wrap items-center gap-4">
-          <span className="text-xs text-gray-500">Meals:</span>
+          <span className="text-xs text-gray-500">{t('Meals:')}</span>
           {MEAL_SLOTS.map(slot => (
             <label key={slot} className="flex items-center gap-1.5">
-              <span className="text-xs text-gray-700 capitalize">{slot}</span>
+              <span className="text-xs text-gray-700 capitalize">{t(MEAL_LABEL[slot])}</span>
               <select
                 value={dayMeals[slot]}
                 onChange={(e) => setMeal(slot, e.target.value as DayMealStatus)}
                 className="px-2 py-1 text-xs border border-gray-300 rounded-md bg-white"
               >
-                <option value="" disabled>Choose…</option>
-                <option value="included">In hotel rate</option>
-                <option value="external">Restaurant (priced)</option>
-                <option value="none">Not provided</option>
+                <option value="" disabled>{t('Choose…')}</option>
+                <option value="included">{t('In hotel rate')}</option>
+                <option value="external">{t('Restaurant (priced)')}</option>
+                <option value="none">{t('Not provided')}</option>
               </select>
             </label>
           ))}
@@ -1150,13 +1162,13 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             rows and ignores the title's wording (A-item 13). */}
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Attractions:</span>
+            <span className="text-xs text-gray-500">{t('Attractions:')}</span>
             <select
               value=""
               onChange={(e) => addDayAttraction(e.target.value)}
               className="px-2 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
             >
-              <option value="">Pick from entrance fees…</option>
+              <option value="">{t('Pick from entrance fees…')}</option>
               {attractionOptions
                 .filter(a => !dayAttractions.some(d => d.id === a.id))
                 .map(a => (
@@ -1171,7 +1183,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                   {a.name}
                   <button
                     type="button"
-                    aria-label={`Remove ${a.name}`}
+                    aria-label={t('Remove {name}', { name: a.name })}
                     onClick={() => setDayAttractions(prev => prev.filter(x => x.id !== a.id))}
                     className="text-green-700 hover:text-green-900"
                   >
@@ -1185,8 +1197,10 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
               The picker cannot show them, so say they are there — and kept. */}
           {dayAttractions.length === 0 && editingDayIndex !== null && wordedAttractions(itinerary[editingDayIndex] as unknown as Record<string, unknown>).length > 0 && (
             <p className="text-xs text-gray-500 mt-1.5">
-              This day already names, in words: <span className="text-gray-700">{wordedAttractions(itinerary[editingDayIndex] as unknown as Record<string, unknown>).join(', ')}</span>.
-              They are kept as they are, and priced by name. Pick from the list only to replace them with exact fees.
+              <SentenceWith
+                text={t('This day already names, in words: {names}. They are kept as they are, and priced by name. Pick from the list only to replace them with exact fees.')}
+                parts={{ names: <span className="text-gray-700">{wordedAttractions(itinerary[editingDayIndex] as unknown as Record<string, unknown>).join(', ')}</span> }}
+              />
             </p>
           )}
           {/* A day must SAY whether it has sightseeing: everything a
@@ -1195,8 +1209,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
               nothing was priced as a free day without anyone deciding that. */}
           {isDayTour && (
             <p className="text-xs text-gray-500 mt-2">
-              This is a day tour: its guide, vehicle and tips are always included in the price, and it has no night.
-              Pick the attractions above so their entrance fees are priced too.
+              {t('This is a day tour: its guide, vehicle and tips are always included in the price, and it has no night. Pick the attractions above so their entrance fees are priced too.')}
             </p>
           )}
           <label className={`${isDayTour ? 'hidden' : 'flex'} items-start gap-2 text-sm mt-2 ${dayAttractions.length > 0 ? 'text-gray-400' : 'text-gray-700'}`}>
@@ -1208,10 +1221,9 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
               className="mt-0.5"
             />
             <span>
-              No guided sightseeing on this day
+              {t('No guided sightseeing on this day')}
               <span className="block text-xs text-gray-500">
-                An arrival or departure day, a day at leisure, a day of travel. Without this tick or an attraction,
-                pricing cannot tell a free day from a day nobody finished describing — and records a gap.
+                {t('An arrival or departure day, a day at leisure, a day of travel. Without this tick or an attraction, pricing cannot tell a free day from a day nobody finished describing — and records a gap.')}
               </span>
             </span>
           </label>
@@ -1222,13 +1234,13 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             ride in the cruise sightseeing package. */}
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Activities:</span>
+            <span className="text-xs text-gray-500">{t('Activities:')}</span>
             <select
               value=""
               onChange={(e) => addDayActivity(e.target.value)}
               className="px-2 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
             >
-              <option value="">Add an activity…</option>
+              <option value="">{t('Add an activity…')}</option>
               {activityOptions
                 .filter(a => !dayActivities.some(d => d.id === a.id))
                 .map(a => (
@@ -1243,7 +1255,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                   {a.name}
                   <button
                     type="button"
-                    aria-label={`Remove ${a.name}`}
+                    aria-label={t('Remove {name}', { name: a.name })}
                     onClick={() => setDayActivities(prev => prev.filter(x => x.id !== a.id))}
                     className="text-amber-700 hover:text-amber-900"
                   >
@@ -1255,12 +1267,12 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
           )}
           {activityOptions.length === 0 && (
             <p className="text-xs text-gray-500 mt-1.5">
-              No activities yet. Add them in Rates → Activities &amp; Add-ons (e.g. the Philae motorboat), then they appear here.
+              {t('No activities yet. Add them in Rates → Activities & Add-ons (e.g. the Philae motorboat), then they appear here.')}
             </p>
           )}
           {dayActivities.length > 0 && dayNight === 'cruise' && (
             <p className="text-xs text-amber-700 mt-1.5">
-              This is a cruise night — activities here are treated as included in the cruise sightseeing package and are not charged again.
+              {t('This is a cruise night — activities here are treated as included in the cruise sightseeing package and are not charged again.')}
             </p>
           )}
         </div>
@@ -1271,21 +1283,21 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
         {(landPackageOptions.length > 0 || dayLandPackage) && (
           <div>
             <label className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-              Land package starting this day:
+              {t('Land package starting this day:')}
               <select
                 value={dayLandPackage}
                 onChange={(e) => setDayLandPackage(e.target.value)}
                 className="px-2 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
               >
-                <option value="">None</option>
+                <option value="">{t('None', undefined, 'package')}</option>
                 {landPackageOptions.filter(p => p.is_active || p.id === dayLandPackage).map(p => (
-                  <option key={p.id} value={p.id}>{p.package_name} ({p.duration_days} day{p.duration_days === 1 ? '' : 's'})</option>
+                  <option key={p.id} value={p.id}>{p.package_name} ({tn(p.duration_days, { one: '{count} day', other: '{count} days' })})</option>
                 ))}
               </select>
             </label>
             {dayLandPackage && (
               <p className="text-xs text-gray-500 mt-1.5">
-                Covers this day and the next {Math.max(0, (landPackageOptions.find(p => p.id === dayLandPackage)?.duration_days ?? 1) - 1)}: the car, guide, meals, nights and tickets it includes are not charged on them.
+                {t('Covers this day and the next {count}: the car, guide, meals, nights and tickets it includes are not charged on them.', { count: Math.max(0, (landPackageOptions.find(p => p.id === dayLandPackage)?.duration_days ?? 1) - 1) })}
               </p>
             )}
           </div>
@@ -1298,8 +1310,8 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             "Auto" when several serve the route. */}
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-gray-500">Travel:</span>
-            {([['', 'Road (no ticket)'], ['flight', 'Flight'], ['train', 'Day train'], ['sleeping_train', 'Sleeping train']] as const).map(([value, label]) => (
+            <span className="text-xs text-gray-500">{t('Travel:')}</span>
+            {([['', msg('Road (no ticket)')], ['flight', msg('Flight')], ['train', msg('Day train')], ['sleeping_train', msg('Sleeping train')]] as const).map(([value, label]) => (
               <button
                 key={label}
                 type="button"
@@ -1320,7 +1332,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                     : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
                 }`}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -1333,8 +1345,8 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
               >
                 <option value="">
                   {ticketOptions[dayTransportType].length === 0
-                    ? 'No rates in the catalogue yet — pricing will show a hole for this route'
-                    : 'Auto — resolve by route at pricing time'}
+                    ? t('No rates in the catalogue yet — pricing will show a hole for this route')
+                    : t('Auto — resolve by route at pricing time')}
                 </option>
                 {ticketOptions[dayTransportType].map(o => (
                   <option key={o.id} value={o.id}>{o.label}</option>
@@ -1342,8 +1354,8 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
               </select>
               <p className="text-xs text-gray-500 mt-1">
                 {dayTransportType === 'sleeping_train'
-                  ? 'Board tonight, wake in the next day\u2019s city \u2014 no hotel bed this night.'
-                  : 'The leg runs from the previous day\u2019s city to this one; several matching rates become a pick-the-exact-one hole unless named here.'}
+                  ? t('Board tonight, wake in the next day\u2019s city \u2014 no hotel bed this night.')
+                  : t('The leg runs from the previous day\u2019s city to this one; several matching rates become a pick-the-exact-one hole unless named here.')}
               </p>
 
               {/* The leg's OWN route (lib/pricing/flight-leg.ts). Left blank it
@@ -1351,24 +1363,24 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                   a CONNECTION on the arrival day is said: Cairo → Luxor on day
                   1, where there is no "previous day's city" to leave from. */}
               <div className="mt-2 flex items-center gap-2">
-                <span className="text-xs text-gray-500 shrink-0">Route:</span>
+                <span className="text-xs text-gray-500 shrink-0">{t('Route:')}</span>
                 <input
                   type="text" value={dayLegFrom} onChange={e => setDayLegFrom(e.target.value)} maxLength={80}
-                  aria-label="Leg from"
-                  placeholder={usualLeg.from || 'From \u2014 a city, or an airport code (NRT)'}
+                  aria-label={t('Leg from')}
+                  placeholder={usualLeg.from || t('From \u2014 a city, or an airport code (NRT)')}
                   className="flex-1 min-w-0 px-2 py-1.5 text-xs border border-gray-300 rounded-lg"
                 />
                 <span className="text-xs text-gray-400">\u2192</span>
                 <input
                   type="text" value={dayLegTo} onChange={e => setDayLegTo(e.target.value)} maxLength={80}
-                  aria-label="Leg to"
-                  placeholder={usualLeg.to || 'To'}
+                  aria-label={t('Leg to')}
+                  placeholder={usualLeg.to || t('To')}
                   className="flex-1 min-w-0 px-2 py-1.5 text-xs border border-gray-300 rounded-lg"
                 />
               </div>
               {!usualLeg.from && !dayLegFrom.trim() && dayTransportType !== 'sleeping_train' && (
                 <p className="text-xs text-amber-700 mt-1">
-                  This is the first day, so there is no previous city to leave from \u2014 without a From, no ticket is priced. Type where the flight leaves from (Cairo for a connection after landing).
+                  {t('This is the first day, so there is no previous city to leave from \u2014 without a From, no ticket is priced. Type where the flight leaves from (Cairo for a connection after landing).')}
                 </p>
               )}
 
@@ -1381,8 +1393,8 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                       className="rounded border-gray-300"
                     />
                     {isArrivalDayForm
-                      ? `Meet & greet on landing${legFromCode ? ` at ${legFromCode}` : ''}`
-                      : `Departure assistance${legFromCode ? ` at ${legFromCode}` : ''}`}
+                      ? (legFromCode ? t('Meet & greet on landing at {airport}', { airport: legFromCode }) : t('Meet & greet on landing'))
+                      : (legFromCode ? t('Departure assistance at {airport}', { airport: legFromCode }) : t('Departure assistance'))}
                   </label>
                   <label className="flex items-center gap-2 text-xs text-gray-700">
                     <input
@@ -1390,12 +1402,12 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                       onChange={e => setDayLegAssist(prev => ({ ...prev, to: e.target.checked }))}
                       className="rounded border-gray-300"
                     />
-                    {`Arrival assistance${legToCode ? ` at ${legToCode}` : ''}`}
+                    {legToCode ? t('Arrival assistance at {airport}', { airport: legToCode }) : t('Arrival assistance')}
                   </label>
                   <p className="text-xs text-gray-500">
                     {isArrivalDayForm
-                      ? 'On the arrival day both are on unless you untick them: the party is met where the international flight lands, and again where the connection lands.'
-                      : 'Off unless you tick them \u2014 a flight in the middle of a trip is priced as its ticket alone, as before.'}
+                      ? t('On the arrival day both are on unless you untick them: the party is met where the international flight lands, and again where the connection lands.')
+                      : t('Off unless you tick them \u2014 a flight in the middle of a trip is priced as its ticket alone, as before.')}
                   </p>
                 </div>
               )}
@@ -1410,7 +1422,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
           disabled={!dayTitle.trim()}
           className="px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {editingDayIndex === null ? `+ Add Day ${itinerary.length + 1}` : 'Save this day'}
+          {editingDayIndex === null ? t('+ Add Day {n}', { n: itinerary.length + 1 }) : t('Save this day')}
         </button>
       </div>
 
@@ -1431,60 +1443,58 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                   <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{day.description}</p>
                 )}
                 <p className="text-xs text-gray-500 mt-0.5">
-                  <MapPin className="w-3 h-3 inline -mt-0.5 mr-0.5" />{day.city || <span className="italic">city not stated — read from the title</span>}
+                  <MapPin className="w-3 h-3 inline -mt-0.5 mr-0.5" />{day.city || <span className="italic">{t('city not stated — read from the title')}</span>}
                   {isDayTour && dayTourNamesNoAttractions(day as unknown as Record<string, unknown>) && (
                     <span className="block font-medium text-red-600">
-                      This day {DAY_TOUR_NO_ATTRACTIONS}. Press Edit and pick them.
+                      {t('This day {problem}. Press Edit and pick them.', { problem: t(DAY_TOUR_NO_ATTRACTIONS) })}
                     </span>
                   )}
                   {!isDayTour && sightseeingStatement(day as unknown as Record<string, unknown>) === 'unstated' && (
                     <span className="block font-medium text-red-600">
-                      This day {SIGHTSEEING_NOT_STATED}. Press Edit and {SIGHTSEEING_HOW_TO_STATE}.
+                      {t('This day {problem}. Press Edit and {fix}.', { problem: t(SIGHTSEEING_NOT_STATED), fix: t(SIGHTSEEING_HOW_TO_STATE) })}
                     </span>
                   )}
                   {namesSeveralPlaces(day.city) && (
                     <span className="ml-1 font-medium text-red-600">
-                      — more than one place, so this day cannot be priced. Press Edit and choose one.
+                      {t('— more than one place, so this day cannot be priced. Press Edit and choose one.')}
                     </span>
                   )}
                   {' · '}<Moon className="w-3 h-3 inline -mt-0.5 mr-0.5" />
                   {day.in_transit === true
-                    ? 'In the air — nothing sold'
+                    ? t('In the air — nothing sold')
                     : day.accommodation_type === 'cruise'
-                    ? 'On board'
+                    ? t('On board')
                     : day.accommodation_type === 'hotel'
-                    ? 'Hotel'
+                    ? t('Hotel')
                     : day.accommodation_type === 'none'
-                    ? 'No night'
-                    : <span className="italic">night not stated — read from the title</span>}
+                    ? t('No night')
+                    : <span className="italic">{t('night not stated — read from the title')}</span>}
                 </p>
                 {day.sightseeing_length && day.sightseeing_length !== 'day_tour' && (
                   <p className="text-xs text-primary-700 mt-0.5">
-                    <Timer className="w-3 h-3 inline -mt-0.5 mr-0.5" />{day.sightseeing_length === 'half_day' ? 'Half day (4 hours)' : 'Long day (12 hours)'}
+                    <Timer className="w-3 h-3 inline -mt-0.5 mr-0.5" />{day.sightseeing_length === 'half_day' ? t('Half day (4 hours)') : t('Long day (12 hours)')}
                   </p>
                 )}
                 {day.city_transfer && (
-                  <p className="text-xs text-primary-700 mt-0.5"><Bus className="w-3 h-3 inline -mt-0.5 mr-0.5" />Local transfer</p>
+                  <p className="text-xs text-primary-700 mt-0.5"><Bus className="w-3 h-3 inline -mt-0.5 mr-0.5" />{t('Local transfer')}</p>
                 )}
                 {day.day_trip_from && (
-                  <p className="text-xs text-primary-700 mt-0.5"><CornerUpLeft className="w-3 h-3 inline -mt-0.5 mr-0.5" />Day trip from {day.day_trip_from} — the night is there</p>
+                  <p className="text-xs text-primary-700 mt-0.5"><CornerUpLeft className="w-3 h-3 inline -mt-0.5 mr-0.5" />{t('Day trip from {city} — the night is there', { city: day.day_trip_from })}</p>
                 )}
                 {day.property_by_tier && Object.values(day.property_by_tier).some(Boolean) && (
                   <p className="text-xs text-primary-700 mt-0.5">
-                    {day.accommodation_type === 'cruise' ? <><Ship className="w-3 h-3 inline -mt-0.5 mr-0.5" />Named ship</> : <><Hotel className="w-3 h-3 inline -mt-0.5 mr-0.5" />Named hotel</>} for{' '}
-                    {Object.values(day.property_by_tier).filter(Boolean).length} tier
-                    {Object.values(day.property_by_tier).filter(Boolean).length === 1 ? '' : 's'}
+                    {day.accommodation_type === 'cruise' ? <><Ship className="w-3 h-3 inline -mt-0.5 mr-0.5" />{tn(Object.values(day.property_by_tier).filter(Boolean).length, { one: 'Named ship for {count} tier', other: 'Named ship for {count} tiers' })}</> : <><Hotel className="w-3 h-3 inline -mt-0.5 mr-0.5" />{tn(Object.values(day.property_by_tier).filter(Boolean).length, { one: 'Named hotel for {count} tier', other: 'Named hotel for {count} tiers' })}</>}
                   </p>
                 )}
                 {day.attraction_ids && day.attraction_ids.length > 0 && (
                   <p className="text-xs text-green-700 mt-0.5">
-                    Attractions (priced by pick): {(day.attractions || []).join(', ')}
+                    {t('Attractions (priced by pick): {list}', { list: (day.attractions || []).join(', ') })}
                   </p>
                 )}
                 {day.transport_type && (
                   <p className="text-xs text-primary-700 mt-0.5">
-                    Travel: {day.transport_type === 'sleeping_train' ? 'Sleeping train' : day.transport_type === 'train' ? 'Day train' : 'Flight'}
-                    {day.transport_rate_id ? ' (named rate)' : ' (auto by route)'}
+                    {t('Travel:')} {day.transport_type === 'sleeping_train' ? t('Sleeping train') : day.transport_type === 'train' ? t('Day train') : t('Flight')}
+                    {day.transport_rate_id ? ` ${t('(named rate)')}` : ` ${t('(auto by route)')}`}
                     {(day.leg_from || day.leg_to) && ` · ${day.leg_from || '…'} → ${day.leg_to || '…'}`}
                   </p>
                 )}
@@ -1496,7 +1506,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                   const m = readDayMeals(day.meals)
                   return (
                     <p className="text-xs text-blue-600 mt-1">
-                      <Utensils className="w-3 h-3 inline -mt-0.5 mr-0.5" />{MEAL_SLOTS.map(k => `${k[0].toUpperCase() + k.slice(1)}: ${mealStatusLabel(m[k], day.accommodation_type)}`).join(' · ')}
+                      <Utensils className="w-3 h-3 inline -mt-0.5 mr-0.5" />{MEAL_SLOTS.map(k => `${t(MEAL_LABEL[k])}: ${mealStatusLabel(m[k], day.accommodation_type, words)}`).join(' · ')}
                     </p>
                   )
                 })()}
@@ -1510,19 +1520,19 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
                   type="button"
                   onClick={() => editDay(index)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50"
-                  title={`Edit day ${day.day}`}
+                  title={t('Edit day {n}', { n: day.day })}
                 >
                   <Edit className="w-3.5 h-3.5" />
-                  Edit
+                  {t('Edit')}
                 </button>
                 <button
                   type="button"
                   onClick={() => removeDay(index)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50"
-                  title={`Remove day ${day.day}`}
+                  title={t('Remove day {n}', { n: day.day })}
                 >
                   <X className="w-3.5 h-3.5" />
-                  Remove
+                  {t('Remove')}
                 </button>
               </div>
             </div>
@@ -1531,7 +1541,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
       )}
 
       {itinerary.length === 0 && (
-        <p className="text-xs text-gray-400 italic">No days added yet. Add your first day above.</p>
+        <p className="text-xs text-gray-400 italic">{t('No days added yet. Add your first day above.')}</p>
       )}
     </div>
   )
@@ -1552,6 +1562,7 @@ interface EditVariationModalProps {
 }
 
 function EditVariationModal({ variation, tierLabel, onClose, onSaved, showToast }: EditVariationModalProps) {
+  const { t } = useTourWords()
   const dialog = useConfirmDialog()
   const [name, setName] = useState(variation.variation_name)
   const [groupType, setGroupType] = useState<'private' | 'shared'>(variation.group_type)
@@ -1569,43 +1580,43 @@ function EditVariationModal({ variation, tierLabel, onClose, onSaved, showToast 
         body: JSON.stringify({ variation_name: name, group_type: groupType, min_pax: Number(minPax), max_pax: Number(maxPax), is_active: active }),
       })
       const data = await res.json()
-      if (!data.success) { showToast('error', data.error || 'Failed to save the variation'); return }
-      showToast('success', 'Variation saved')
+      if (!data.success) { showToast('error', t(data.error || 'Failed to save the variation')); return }
+      showToast('success', t('Variation saved'))
       onSaved()
       onClose()
     } catch {
-      showToast('error', 'Failed to save the variation')
+      showToast('error', t('Failed to save the variation'))
     } finally {
       setBusy(false)
     }
   }
 
   const remove = async () => {
-    if (!(await dialog.confirmDelete(variation.variation_name, `Delete "${variation.variation_name}"? Its options and pricing are deleted with it.`))) return
+    if (!(await dialog.confirmDelete(variation.variation_name, t('Delete "{name}"? Its options and pricing are deleted with it.', { name: variation.variation_name })))) return
     setBusy(true)
     try {
       let res = await fetch(`/api/tours/variations/${variation.id}`, { method: 'DELETE' })
       let data = await res.json()
       if (res.status === 409 && data.in_use) {
         const { quotes, departures } = data.in_use as { quotes: number; departures: number }
-        const uses = [quotes ? `${quotes} B2B quote(s)` : '', departures ? `${departures} departure(s)` : ''].filter(Boolean).join(' and ')
+        const uses = [quotes ? t('{count} B2B quote(s)', { count: quotes }) : '', departures ? t('{count} departure(s)', { count: departures }) : ''].filter(Boolean).join(` ${t('and')} `)
         const ok = await dialog.confirm({
-          title: 'This variation is in use',
-          message: `${uses} were made from it. They keep their own prices but will no longer link to it. Delete anyway?`,
-          confirmText: 'Delete anyway',
-          cancelText: 'Keep it',
+          title: t('This variation is in use'),
+          message: t('{uses} were made from it. They keep their own prices but will no longer link to it. Delete anyway?', { uses }),
+          confirmText: t('Delete anyway'),
+          cancelText: t('Keep it'),
           variant: 'danger',
         })
         if (!ok) return
         res = await fetch(`/api/tours/variations/${variation.id}?confirm_in_use=1`, { method: 'DELETE' })
         data = await res.json()
       }
-      if (!data.success) { showToast('error', data.error || 'Failed to delete the variation'); return }
-      showToast('success', 'Variation deleted')
+      if (!data.success) { showToast('error', t(data.error || 'Failed to delete the variation')); return }
+      showToast('success', t('Variation deleted'))
       onSaved()
       onClose()
     } catch {
-      showToast('error', 'Failed to delete the variation')
+      showToast('error', t('Failed to delete the variation'))
     } finally {
       setBusy(false)
     }
@@ -1616,7 +1627,7 @@ function EditVariationModal({ variation, tierLabel, onClose, onSaved, showToast 
       <div className="bg-white rounded-lg shadow-lg max-w-md w-full">
         <div className="px-4 py-3 border-b flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Edit Variation</h2>
+            <h2 className="text-lg font-bold text-gray-900">{t('Edit Variation')}</h2>
             <p className="text-xs text-gray-500 mt-0.5">{tierLabel} · {variation.variation_code}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1 hover:bg-gray-100 rounded">
@@ -1625,39 +1636,39 @@ function EditVariationModal({ variation, tierLabel, onClose, onSaved, showToast 
         </div>
         <div className="p-4 space-y-3">
           <label className="block">
-            <span className="block text-sm font-medium text-gray-700 mb-1">Name</span>
+            <span className="block text-sm font-medium text-gray-700 mb-1">{t('Name')}</span>
             <input value={name} onChange={e => setName(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
           </label>
           <div className="flex gap-4">
             {(['private', 'shared'] as const).map(g => (
               <label key={g} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                 <input type="radio" name="edit-group-type" checked={groupType === g} onChange={() => setGroupType(g)} />
-                {g === 'private' ? 'Private' : 'Shared'}
+                {g === 'private' ? t('Private') : t('Shared')}
               </label>
             ))}
           </div>
           <div className="flex gap-3">
             <label className="flex-1">
-              <span className="block text-sm font-medium text-gray-700 mb-1">Min travellers</span>
+              <span className="block text-sm font-medium text-gray-700 mb-1">{t('Min travellers')}</span>
               <input type="number" min={1} value={minPax} onChange={e => setMinPax(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </label>
             <label className="flex-1">
-              <span className="block text-sm font-medium text-gray-700 mb-1">Max travellers</span>
+              <span className="block text-sm font-medium text-gray-700 mb-1">{t('Max travellers')}</span>
               <input type="number" min={1} value={maxPax} onChange={e => setMaxPax(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
             </label>
           </div>
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} />
-            Active
+            {t('Active')}
           </label>
         </div>
         <div className="px-4 py-3 border-t flex items-center justify-between">
           <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1 px-3 py-2 text-sm text-red-700 hover:bg-red-50 rounded-lg disabled:opacity-60">
-            <Trash2 className="w-4 h-4" /> Delete
+            <Trash2 className="w-4 h-4" /> {t('Delete')}
           </button>
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg">Cancel</button>
-            <button type="button" onClick={save} disabled={busy} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-60">Save</button>
+            <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg">{t('Cancel')}</button>
+            <button type="button" onClick={save} disabled={busy} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-60">{t('Save')}</button>
           </div>
         </div>
       </div>
@@ -1676,6 +1687,7 @@ interface AddVariationModalProps {
 }
 
 function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVariationModalProps) {
+  const { t, tn, keyWord } = useTourWords()
   // The agency's tiers, configured for variations (Settings → Your vocabulary).
   const { entries: tierEntries, byKey: tierConfigs } = useTierConfigs()
   const [selectedTiers, setSelectedTiers] = useState<Set<string>>(new Set(['standard']))
@@ -1697,7 +1709,7 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
 
   const handleCreate = async () => {
     if (chosenTiers.length === 0) {
-      showToast('error', 'Please select at least one tier')
+      showToast('error', t('Please select at least one tier'))
       return
     }
 
@@ -1735,19 +1747,21 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
         const created = data.deduplicated ? 0 : (Array.isArray(data.data) ? data.data.length : 1)
         const skipped = Array.isArray(data.skippedTiers) ? data.skippedTiers.length : 0
         if (created === 0) {
-          showToast('info', `${template.template_name} already has ${chosenTiers.length === 1 ? 'that tier' : 'those tiers'} — nothing was added`)
+          showToast('info', chosenTiers.length === 1
+            ? t('{tour} already has that tier — nothing was added', { tour: template.template_name })
+            : t('{tour} already has those tiers — nothing was added', { tour: template.template_name }))
         } else {
           showToast(skipped ? 'info' : 'success',
-            `Created ${created} variation(s) for ${template.template_name}` +
-            (skipped ? ` — ${skipped} tier(s) it already had were skipped` : ''))
+            t('Created {count} variation(s) for {tour}', { count: created, tour: template.template_name }) +
+            (skipped ? ` — ${t('{count} tier(s) it already had were skipped', { count: skipped })}` : ''))
         }
         onSuccess()
         onClose()
       } else {
-        showToast('error', data.error || 'Failed to create variations')
+        showToast('error', t(data.error || 'Failed to create variations'))
       }
     } catch (error) {
-      showToast('error', 'Failed to create variations')
+      showToast('error', t('Failed to create variations'))
     } finally {
       setSaving(false)
     }
@@ -1758,7 +1772,7 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
       <div className="bg-white rounded-lg shadow-lg max-w-lg w-full">
         <div className="px-4 py-3 border-b flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Add Variations</h2>
+            <h2 className="text-lg font-bold text-gray-900">{t('Add Variations')}</h2>
             <p className="text-xs text-gray-500 mt-0.5">{template.template_name}</p>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded">
@@ -1768,7 +1782,7 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
 
         <div className="p-4">
           <p className="text-sm text-gray-600 mb-4">
-            Select the pricing tiers you want to offer for this tour:
+            {t('Select the pricing tiers you want to offer for this tour:')}
           </p>
 
           <div className="space-y-3">
@@ -1793,10 +1807,10 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
                     <div className="flex items-center gap-2">
                       <span className="text-lg">{config.icon}</span>
                       <span className={`font-medium ${selectedTiers.has(tier) ? config.textColor : 'text-gray-900'}`}>
-                        {config.label}
+                        {t(config.label)}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">{config.description}</p>
+                    <p className="text-xs text-gray-500 mt-1">{t(config.description)}</p>
                     
                     {selectedTiers.has(tier) && (
                       <div className="mt-3 pt-3 border-t border-gray-200" onClick={e => e.stopPropagation()}>
@@ -1809,7 +1823,7 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
                               onChange={() => setGroupTypes(prev => ({ ...prev, [tier]: 'private' }))}
                               className="w-4 h-4 text-green-600"
                             />
-                            <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Lock className="w-4 h-4 text-gray-500" />Private</span>
+                            <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Lock className="w-4 h-4 text-gray-500" />{t('Private')}</span>
                           </label>
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -1819,12 +1833,11 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
                               onChange={() => setGroupTypes(prev => ({ ...prev, [tier]: 'shared' }))}
                               className="w-4 h-4 text-green-600"
                             />
-                            <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Users className="w-4 h-4 text-gray-500" />Shared</span>
+                            <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Users className="w-4 h-4 text-gray-500" />{t('Shared')}</span>
                           </label>
                         </div>
                         <div className="mt-2 text-xs text-gray-500">
-                          Pax: {config.defaults.min_pax}-{config.defaults.max_pax} • 
-                          Vehicle: {config.defaults.vehicle_type.replace('_', ' ')}
+                          {t('Pax: {min}-{max} • Vehicle: {vehicle}', { min: config.defaults.min_pax, max: config.defaults.max_pax, vehicle: keyWord(config.defaults.vehicle_type, config.defaults.vehicle_type.replace('_', ' ')) })}
                         </div>
                       </div>
                     )}
@@ -1837,14 +1850,14 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
 
         <div className="px-4 py-3 border-t bg-gray-50 flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            {chosenTiers.length} tier{chosenTiers.length !== 1 ? 's' : ''} selected
+            {tn(chosenTiers.length, { one: '{count} tier selected', other: '{count} tiers selected' })}
           </p>
           <div className="flex gap-2">
             <button
               onClick={onClose}
               className="px-4 py-2 text-sm text-gray-600 font-medium hover:bg-gray-100 rounded-lg"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               onClick={handleCreate}
@@ -1854,12 +1867,12 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
               {saving ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Creating...
+                  {t('Creating...')}
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4" />
-                  Create Variations
+                  {t('Create Variations')}
                 </>
               )}
             </button>
@@ -1877,7 +1890,16 @@ function AddVariationModal({ template, onClose, onSuccess, showToast }: AddVaria
 // MAIN COMPONENT
 // ============================================
 
+const SLIDE_IN = `
+        @keyframes slide-in {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in { animation: slide-in 0.3s ease-out; }
+      `
+
 export default function TourManagerContent() {
+  const { t, tn, words, keyWord } = useTourWords()
   const { cities: destinationCities } = useDestinationCities()
   // The agency's tiers, configured for variations (Settings → Your vocabulary).
   const { entries: tierEntries, byKey: tierConfigs } = useTierConfigs()
@@ -1915,10 +1937,10 @@ export default function TourManagerContent() {
     const str = (v: unknown) => (v == null ? '' : String(v))
     return {
       flight: opt(ticketRows.flight, r => `${airlineLabel(str(r.airline))}${r.flight_number ? ` ${str(r.flight_number)}` : ''} ${str(r.route_from)} → ${str(r.route_to)}${r.cabin_class ? ` (${str(r.cabin_class)})` : ''}`),
-      train: opt(ticketRows.train, r => `${str(r.operator_name) || 'Train'}${r.class_type ? ` ${trainClassLabel(str(r.class_type))}` : ''} ${str(r.origin_city)} → ${str(r.destination_city)}`),
-      sleeping_train: opt(ticketRows.sleeping_train, r => `${str(r.operator_name) || 'Sleeper'} ${sleeperCabinLabel(str(r.cabin_type))} ${str(r.origin_city)} → ${str(r.destination_city)}`),
+      train: opt(ticketRows.train, r => `${str(r.operator_name) || t('Train')}${r.class_type ? ` ${t(trainClassLabel(str(r.class_type)))}` : ''} ${str(r.origin_city)} → ${str(r.destination_city)}`),
+      sleeping_train: opt(ticketRows.sleeping_train, r => `${str(r.operator_name) || t('Sleeper')} ${t(sleeperCabinLabel(str(r.cabin_type)))} ${str(r.origin_city)} → ${str(r.destination_city)}`),
     }
-  }, [ticketRows, trainClassLabel, sleeperCabinLabel, airlineLabel])
+  }, [ticketRows, trainClassLabel, sleeperCabinLabel, airlineLabel, t])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedTheme, setSelectedTheme] = useState('all')  // Renamed from selectedCategory
@@ -1995,7 +2017,7 @@ export default function TourManagerContent() {
       }
     } catch (error) {
       console.error('Error fetching templates:', error)
-      showToast('error', 'Failed to load tour templates')
+      showToast('error', t('Failed to load tour templates'))
     }
   }
 
@@ -2264,7 +2286,7 @@ export default function TourManagerContent() {
       const res = await fetch(url)
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `${what} export failed (${res.status})`)
+        throw new Error(body.error ? t(body.error) : `${t(what)} (${res.status})`)
       }
       const blob = await res.blob()
       const href = URL.createObjectURL(blob)
@@ -2276,7 +2298,7 @@ export default function TourManagerContent() {
       document.body.removeChild(a)
       URL.revokeObjectURL(href)
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : `${what} export failed`)
+      showToast('error', e instanceof Error ? e.message : t(what))
     }
   }
 
@@ -2284,7 +2306,7 @@ export default function TourManagerContent() {
     void downloadCsv(
       '/api/tours/bulk/export-days',
       `tour-days-${new Date().toISOString().split('T')[0]}.csv`,
-      'Day'
+      msg('Day export failed')
     )
   }
 
@@ -2305,23 +2327,23 @@ export default function TourManagerContent() {
       // No preview, no import: a failed dry run went straight on to the real,
       // destructive one without asking.
       if (!dry || !dry.success) {
-        showToast('error', dry?.error || 'Could not check the file before importing — nothing was changed')
+        showToast('error', t(dry?.error || 'Could not check the file before importing — nothing was changed'))
         return
       }
       {
         const skipped = dry.refusedRows
-          ? `\n\n${dry.refusedRows} row(s) will be skipped — ${dry.refused?.[0]?.reason ?? 'see the result message'}.`
+          ? `\n\n${t('{count} row(s) will be skipped — {reason}.', { count: dry.refusedRows, reason: dry.refused?.[0]?.reason ?? t('see the result message') })}`
           : ''
         const ignoredCols = Array.isArray(dry.ignoredHeaders) && dry.ignoredHeaders.length
-          ? `\n\nColumns not imported: ${dry.ignoredHeaders.join(', ')}.`
+          ? `\n\n${t('Columns not imported: {columns}.', { columns: dry.ignoredHeaders.join(', ') })}`
           : ''
         const ok = await dialog.confirm({
-          title: 'Replace these itineraries?',
+          title: t('Replace these itineraries?'),
           message:
-            `${dry.templates} tour(s) named in this file will lose their current days and take the ${dry.days} day(s) in the sheet. ` +
-            `Tours the file does not name are untouched.${skipped}${ignoredCols}`,
-          confirmText: `Replace ${dry.templates} itinerary(ies)`,
-          cancelText: 'Cancel',
+            t('{tours} tour(s) named in this file will lose their current days and take the {days} day(s) in the sheet. Tours the file does not name are untouched.', { tours: dry.templates, days: dry.days }) +
+            `${skipped}${ignoredCols}`,
+          confirmText: t('Replace {count} itinerary(ies)', { count: dry.templates }),
+          cancelText: t('Cancel'),
           variant: 'danger',
         })
         if (!ok) {
@@ -2340,19 +2362,19 @@ export default function TourManagerContent() {
         ? ` — ${json.refused[0].reason}` : ''
       const landed = (json.updated || 0)
       const counts =
-        `${json.days || 0} day(s) across ${json.updated || 0} tour(s)` +
-        (json.refusedRows ? `, ${json.refusedRows} skipped${firstReason}` : '')
+        t('{days} day(s) across {tours} tour(s)', { days: json.days || 0, tours: json.updated || 0 }) +
+        (json.refusedRows ? `, ${tn(json.refusedRows, { one: '{count} skipped', other: '{count} skipped' })}${firstReason}` : '')
       if (json.success) {
-        showToast(json.refusedRows ? 'info' : 'success', `Itineraries updated: ${counts}`)
+        showToast(json.refusedRows ? 'info' : 'success', t('Itineraries updated: {counts}', { counts }))
       } else {
         showToast(
           'error',
-          (json.error || 'Day import failed') + (landed ? ` — ${counts} before it stopped` : '')
+          t(json.error || 'Day import failed') + (landed ? ` — ${t('{counts} before it stopped', { counts })}` : '')
         )
       }
       if (landed > 0 || json.success) fetchTemplates()
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : 'Day import failed')
+      showToast('error', e instanceof Error ? e.message : t('Day import failed'))
     } finally {
       if (daysFileRef.current) daysFileRef.current.value = ''
     }
@@ -2363,7 +2385,7 @@ export default function TourManagerContent() {
     void downloadCsv(
       '/api/tours/bulk/export',
       `tour-templates-${new Date().toISOString().split('T')[0]}.csv`,
-      'Template'
+      msg('Template export failed')
     )
   }
 
@@ -2388,7 +2410,7 @@ export default function TourManagerContent() {
       // is the difference between "my inclusions did not import" and knowing
       // the column was never read.
       const ignored = Array.isArray(json.ignoredHeaders) && json.ignoredHeaders.length
-        ? ` — columns not imported: ${json.ignoredHeaders.join(', ')}`
+        ? ` — ${t('columns not imported: {columns}', { columns: json.ignoredHeaders.join(', ') })}`
         : ''
       // What LANDED is said even when some rows failed: the route imports row
       // by row, so a partial failure still created and updated tours. Showing
@@ -2396,21 +2418,21 @@ export default function TourManagerContent() {
       // claiming those tours did not exist.
       const landed = (json.created || 0) + (json.updated || 0)
       const counts =
-        `${json.created || 0} created, ${json.updated || 0} updated` +
-        (json.refusedRows ? `, ${json.refusedRows} skipped${firstReason}` : '') +
+        t('{created} created, {updated} updated', { created: json.created || 0, updated: json.updated || 0 }) +
+        (json.refusedRows ? `, ${tn(json.refusedRows, { one: '{count} skipped', other: '{count} skipped' })}${firstReason}` : '') +
         ignored
       if (json.success) {
-        showToast(json.refusedRows || ignored ? 'info' : 'success', `Imported: ${counts}`)
+        showToast(json.refusedRows || ignored ? 'info' : 'success', t('Imported: {counts}', { counts }))
       } else {
         showToast(
           'error',
-          (json.error || 'Import failed') + (json.error ? '' : firstReason) +
-          (landed ? ` — ${counts} before it stopped` : '')
+          t(json.error || 'Import failed') + (json.error ? '' : firstReason) +
+          (landed ? ` — ${t('{counts} before it stopped', { counts })}` : '')
         )
       }
       if (landed > 0 || json.success) fetchTemplates()
     } catch (e: any) {
-      showToast('error', e?.message || 'Import failed')
+      showToast('error', t(e?.message || 'Import failed'))
     } finally {
       if (bulkFileRef.current) bulkFileRef.current.value = ''
     }
@@ -2518,13 +2540,13 @@ export default function TourManagerContent() {
       const data = await response.json()
       
       if (data.success) {
-        showToast('success', `Duplicated: ${template.template_name}`)
+        showToast('success', t('Duplicated: {name}', { name: template.template_name }))
         fetchTemplates()
       } else {
-        showToast('error', data.error || 'Failed to duplicate')
+        showToast('error', t(data.error || 'Failed to duplicate'))
       }
     } catch (error) {
-      showToast('error', 'Failed to duplicate template')
+      showToast('error', t('Failed to duplicate template'))
     }
   }
 
@@ -2593,30 +2615,30 @@ export default function TourManagerContent() {
           const varData = await varResponse.json()
           
           if (varData.success) {
-            showToast('success', `${formData.template_name} created with ${varData.data.length} variation(s)!`)
+            showToast('success', t('{name} created with {count} variation(s)!', { name: formData.template_name, count: varData.data.length }))
             // The days were entered on the form's Details tab; nothing more to open.
           } else {
-            showToast('info', `Template created, but failed to create variations: ${varData.error}`)
+            showToast('info', t('Template created, but failed to create variations: {reason}', { reason: t(varData.error) }))
           }
         } else {
           showToast('success', editingTemplate 
-            ? `${formData.template_name} updated!` 
-            : `${formData.template_name} created!`)
+            ? t('{name} updated!', { name: formData.template_name }) 
+            : t('{name} created!', { name: formData.template_name }))
         }
         
         setShowModal(false)
         fetchTemplates()
       } else {
-        showToast('error', data.error || 'Failed to save')
+        showToast('error', t(data.error || 'Failed to save'))
       }
     } catch (error) {
-      showToast('error', 'Failed to save template')
+      showToast('error', t('Failed to save template'))
     }
     })
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!(await dialog.confirmDelete(name, `Delete "${name}"? This will also delete all variations and days.`))) return
+    if (!(await dialog.confirmDelete(name, t('Delete "{name}"? This will also delete all variations and days.', { name })))) return
     
     try {
       const response = await fetch(`/api/tours/templates/${id}`, {
@@ -2626,13 +2648,13 @@ export default function TourManagerContent() {
       const data = await response.json()
       
       if (data.success) {
-        showToast('success', `${name} deleted!`)
+        showToast('success', t('{name} deleted!', { name }))
         fetchTemplates()
       } else {
-        showToast('error', data.error || 'Failed to delete')
+        showToast('error', t(data.error || 'Failed to delete'))
       }
     } catch (error) {
-      showToast('error', 'Failed to delete template')
+      showToast('error', t('Failed to delete template'))
     }
   }
 
@@ -2677,7 +2699,7 @@ export default function TourManagerContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading tour templates...</p>
+          <p className="text-sm text-gray-600">{t('Loading tour templates...')}</p>
         </div>
       </div>
     )
@@ -2695,16 +2717,16 @@ export default function TourManagerContent() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="container mx-auto px-4 lg:px-6 py-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Map className="w-5 h-5 text-green-600" />
-              <h1 className="text-2xl font-semibold text-gray-900">Tour Programs Manager</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('Tour Programs Manager')}</h1>
               <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
             </div>
-            <div className="flex items-center gap-2">
-              <button onClick={handleAddNew} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium">
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={handleAddNew} className="flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium">
                 <Plus className="w-4 h-4" />
-                Add Template
+                {t('Add Template')}
               </button>
               <input
                 ref={bulkFileRef}
@@ -2726,50 +2748,50 @@ export default function TourManagerContent() {
                   it does, and the one that REPLACES itineraries reads like it.
               */}
               <ToolbarMenu
-                label="Import / Export"
+                label={t('Import / Export')}
                 icon={<FileText className="w-4 h-4" />}
                 groups={[
                   {
-                    label: 'Tours — one row per tour',
+                    label: t('Tours — one row per tour'),
                     items: [
                       {
-                        label: 'Sample sheet',
-                        description: 'The columns, with one example row showing the allowed values.',
+                        label: t('Sample sheet'),
+                        description: t('The columns, with one example row showing the allowed values.'),
                         icon: <FileText className="w-4 h-4" />,
                         onSelect: handleSampleCsv,
                       },
                       {
-                        label: 'Export tours',
-                        description: 'Code, name, type, duration, cities, status. Re-imports as it stands.',
+                        label: t('Export tours'),
+                        description: t('Code, name, type, duration, cities, status. Re-imports as it stands.'),
                         icon: <Download className="w-4 h-4" />,
                         onSelect: handleExportTemplates,
                       },
                       {
-                        label: 'Import tours',
-                        description: 'Adds new tours and updates existing ones by code. Days and variations are left alone.',
+                        label: t('Import tours'),
+                        description: t('Adds new tours and updates existing ones by code. Days and variations are left alone.'),
                         icon: <Upload className="w-4 h-4" />,
                         onSelect: () => bulkFileRef.current?.click(),
                       },
                     ],
                   },
                   {
-                    label: 'Days — one row per day (what pricing reads)',
+                    label: t('Days — one row per day (what pricing reads)'),
                     items: [
                       {
-                        label: 'Sample days sheet',
-                        description: 'One row per itinerary day, keyed by tour code.',
+                        label: t('Sample days sheet'),
+                        description: t('One row per itinerary day, keyed by tour code.'),
                         icon: <FileText className="w-4 h-4" />,
                         onSelect: handleSampleDaysCsv,
                       },
                       {
-                        label: 'Export days',
-                        description: "Every tour's day-by-day programme, one row per day.",
+                        label: t('Export days'),
+                        description: t("Every tour's day-by-day programme, one row per day."),
                         icon: <Download className="w-4 h-4" />,
                         onSelect: handleExportDays,
                       },
                       {
-                        label: 'Import days — replaces itineraries',
-                        description: 'Every tour named in the file loses its current days and takes the ones in the sheet. You see what it will do before it happens.',
+                        label: t('Import days — replaces itineraries'),
+                        description: t('Every tour named in the file loses its current days and takes the ones in the sheet. You see what it will do before it happens.'),
                         icon: <Upload className="w-4 h-4" />,
                         danger: true,
                         onSelect: () => daysFileRef.current?.click(),
@@ -2778,12 +2800,12 @@ export default function TourManagerContent() {
                   },
                 ]}
               />
-              <Link href="/tours" className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium">
+              <Link href="/tours" className="flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium">
                 <Eye className="w-4 h-4" />
-                Browse Tours
+                {t('Browse Tours')}
               </Link>
-              <Link href="/rates" className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium">
-                ← Rates Hub
+              <Link href="/rates" className="whitespace-nowrap px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium">
+                {t('← Rates Hub')}
               </Link>
             </div>
           </div>
@@ -2798,7 +2820,7 @@ export default function TourManagerContent() {
               <Map className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
             </div>
-            <p className="text-xs text-gray-600">Templates</p>
+            <p className="text-xs text-gray-600">{t('Templates')}</p>
             <p className="text-2xl font-bold text-gray-900">{templates.length}</p>
           </div>
           <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
@@ -2806,7 +2828,7 @@ export default function TourManagerContent() {
               <Layers className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
             </div>
-            <p className="text-xs text-gray-600">Variations</p>
+            <p className="text-xs text-gray-600">{t('Variations')}</p>
             <p className="text-2xl font-bold text-gray-900">{totalVariations}</p>
           </div>
           <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
@@ -2814,7 +2836,7 @@ export default function TourManagerContent() {
               <Check className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
             </div>
-            <p className="text-xs text-gray-600">Active</p>
+            <p className="text-xs text-gray-600">{t('Active', undefined, 'several')}</p>
             <p className="text-2xl font-bold text-gray-900">{activeTemplates}</p>
           </div>
           <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
@@ -2822,7 +2844,7 @@ export default function TourManagerContent() {
               <Star className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             </div>
-            <p className="text-xs text-gray-600">Featured</p>
+            <p className="text-xs text-gray-600">{t('Featured')}</p>
             <p className="text-2xl font-bold text-gray-900">{featuredCount}</p>
           </div>
         </div>
@@ -2833,7 +2855,7 @@ export default function TourManagerContent() {
             <div className="flex-1 relative">
               <input
                 type="text"
-                placeholder="Search by name, code, or city..."
+                placeholder={t('Search by name, code, or city...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent shadow-sm"
@@ -2845,9 +2867,9 @@ export default function TourManagerContent() {
                 onChange={(e) => setSelectedTheme(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent shadow-sm appearance-none"
               >
-                <option value="all">All Themes</option>
+                <option value="all">{t('All Themes')}</option>
                 {themeItems.map(theme => (
-                  <option key={theme.key} value={theme.key}>{theme.label}</option>
+                  <option key={theme.key} value={theme.key}>{t(theme.label)}</option>
                 ))}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -2858,9 +2880,9 @@ export default function TourManagerContent() {
                 onChange={(e) => setSelectedType(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent shadow-sm appearance-none"
               >
-                <option value="all">All Types</option>
+                <option value="all">{t('All Types')}</option>
                 {tourTypeItems.map(type => (
-                  <option key={type.key} value={type.key}>{type.label}</option>
+                  <option key={type.key} value={type.key}>{t(type.label)}</option>
                 ))}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -2873,27 +2895,27 @@ export default function TourManagerContent() {
                   : 'bg-white border border-green-300 text-green-700'
               }`}
             >
-              {showInactive ? 'Show All' : 'Active Only'}
+              {showInactive ? t('Show All') : t('Active Only')}
             </button>
             <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
               <button
                 onClick={() => setViewMode('table')}
                 className={`p-1.5 rounded ${viewMode === 'table' ? 'bg-white shadow text-green-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Table View"
+                title={t('Table View')}
               >
                 <Table2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode('cards')}
                 className={`p-1.5 rounded ${viewMode === 'cards' ? 'bg-white shadow text-green-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Card View"
+                title={t('Card View')}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode('compact')}
                 className={`p-1.5 rounded ${viewMode === 'compact' ? 'bg-white shadow text-green-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Compact View"
+                title={t('Compact View')}
               >
                 <List className="w-4 h-4" />
               </button>
@@ -2901,9 +2923,9 @@ export default function TourManagerContent() {
           </div>
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
-              Showing <span className="font-bold text-gray-900">{filteredTemplates.length}</span> of {templates.length} templates
+              <SentenceWith text={t('Showing {shown} of {total} templates', { total: templates.length })} parts={{ shown: <span className="font-bold text-gray-900">{filteredTemplates.length}</span> }} />
               {attractions.length > 0 && (
-                <span className="ml-2 text-gray-400">• {attractions.length} attractions loaded</span>
+                <span className="ml-2 text-gray-400">• {tn(attractions.length, { one: '{count} attractions loaded', other: '{count} attractions loaded' })}</span>
               )}
             </p>
           </div>
@@ -2916,13 +2938,13 @@ export default function TourManagerContent() {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Template</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Type</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Duration</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Cities</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Variations</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Template')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Type')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Duration')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Cities')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Variations')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -2944,12 +2966,12 @@ export default function TourManagerContent() {
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium">
-                            {tourTypeLabel(template.tour_type)}
+                            {t(tourTypeLabel(template.tour_type))}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span className="text-sm text-gray-900">
-                            {formatTourDuration(template, singleDayKeys)}
+                            {formatTourDuration(template, singleDayKeys, t)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -2973,7 +2995,7 @@ export default function TourManagerContent() {
                               className="text-xs text-amber-600 hover:text-amber-800 font-medium flex items-center gap-1 mx-auto"
                             >
                               <Plus className="w-3 h-3" />
-                              Add
+                              {t('Add')}
                             </button>
                           )}
                         </td>
@@ -2981,7 +3003,7 @@ export default function TourManagerContent() {
                           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                             template.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                           }`}>
-                            {template.is_active ? 'Active' : 'Inactive'}
+                            {template.is_active ? t('Active') : t('Inactive')}
                           </span>
                         </td>
                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
@@ -2989,28 +3011,28 @@ export default function TourManagerContent() {
                             <button
                               onClick={() => editDays(template)}
                               className="p-1.5 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded transition-colors"
-                              title="Edit days"
+                              title={t('Edit days')}
                             >
                               <Calendar className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleEdit(template)}
                               className="p-1.5 text-gray-500 hover:text-green-600 hover:bg-green-50 rounded transition-colors"
-                              title="Edit"
+                              title={t('Edit')}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleDuplicate(template)}
                               className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                              title="Duplicate"
+                              title={t('Duplicate')}
                             >
                               <Copy className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleDelete(template.id, template.template_name)}
                               className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                              title="Delete"
+                              title={t('Delete')}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -3023,20 +3045,20 @@ export default function TourManagerContent() {
                           <td colSpan={7} className="px-8 py-3">
                             <div className="flex items-center gap-2 mb-2">
                               <Layers className="w-4 h-4 text-primary-600" />
-                              <span className="text-sm font-medium text-gray-700">Variations</span>
+                              <span className="text-sm font-medium text-gray-700">{t('Variations')}</span>
                               <button
                                 onClick={() => setAddVariationTemplate(template)}
                                 className="ml-2 text-xs text-green-600 hover:text-green-800 font-medium flex items-center gap-1"
                               >
                                 <Plus className="w-3 h-3" />
-                                Add Variation
+                                {t('Add Variation')}
                               </button>
                               <button
                                 onClick={() => editDays(template)}
                                 className="ml-2 text-xs text-primary-600 hover:text-primary-800 font-medium flex items-center gap-1"
                               >
                                 <Calendar className="w-3 h-3" />
-                                Edit Days
+                                {t('Edit Days')}
                               </button>
                             </div>
                             {template.variations && template.variations.length > 0 ? (
@@ -3048,21 +3070,21 @@ export default function TourManagerContent() {
                                       <span>{icon}</span>
                                       <div className="flex-1">
                                         <p className="text-xs font-medium">{variation.variation_name}</p>
-                                        <p className="text-xs opacity-75">{variation.group_type} • {variation.min_pax}-{variation.max_pax} pax</p>
+                                        <p className="text-xs opacity-75">{keyWord(variation.group_type)} • {t('{min}-{max} pax', { min: variation.min_pax, max: variation.max_pax })}</p>
                                       </div>
                                       <div className="flex items-center gap-1 ml-2">
                                         <button
                                           type="button"
                                           onClick={(e) => { e.stopPropagation(); setEditVariation(variation) }}
                                           className="p-1.5 text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                                          title="Edit or delete this variation"
+                                          title={t('Edit or delete this variation')}
                                         >
                                           <Edit className="w-4 h-4" />
                                         </button>
                                         <Link
                                           href={`/b2b/calculator/${variation.id}`}
                                           className="p-1.5 text-green-600 hover:bg-green-100 rounded transition-colors"
-                                          title="Calculate Price"
+                                          title={t('Calculate Price')}
                                           onClick={(e) => e.stopPropagation()}
                                         >
                                           <Calculator className="w-4 h-4" />
@@ -3075,10 +3097,10 @@ export default function TourManagerContent() {
                                         <Link
                                           href={`/tours/variations/${variation.id}/options`}
                                           className="inline-flex items-center px-2 py-1 text-xs font-semibold text-primary-500 border border-[#b8c9a8] hover:bg-[#e8ede3] rounded transition-colors whitespace-nowrap"
-                                          title="Options and upgrades this programme sells"
+                                          title={t('Options and upgrades this programme sells')}
                                           onClick={(e) => e.stopPropagation()}
                                         >
-                                          Options
+                                          {t('Options')}
                                         </Link>
                                       </div>
                                     </div>
@@ -3087,13 +3109,13 @@ export default function TourManagerContent() {
                               </div>
                             ) : (
                               <div className="text-center py-4 border-2 border-dashed border-gray-200 rounded-lg">
-                                <p className="text-sm text-gray-500 mb-2">No variations yet</p>
+                                <p className="text-sm text-gray-500 mb-2">{t('No variations yet')}</p>
                                 <button
                                   onClick={() => setAddVariationTemplate(template)}
                                   className="text-sm text-green-600 hover:text-green-800 font-medium flex items-center gap-1 mx-auto"
                                 >
                                   <Plus className="w-4 h-4" />
-                                  Add Variations
+                                  {t('Add Variations')}
                                 </button>
                               </div>
                             )}
@@ -3106,9 +3128,9 @@ export default function TourManagerContent() {
                     <tr>
                       <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
                         <Map className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm font-medium">No tour templates found</p>
+                        <p className="text-sm font-medium">{t('No tour templates found')}</p>
                         <button onClick={handleAddNew} className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-                          Create Your First Template
+                          {t('Create Your First Template')}
                         </button>
                       </td>
                     </tr>
@@ -3135,7 +3157,7 @@ export default function TourManagerContent() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         template.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
-                        {template.is_active ? 'Active' : 'Inactive'}
+                        {template.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </div>
                   </div>
@@ -3143,15 +3165,15 @@ export default function TourManagerContent() {
                     <div className="flex items-center gap-2 text-gray-600">
                       <Calendar className="w-4 h-4" />
                       <span>{isSingleDayTourType(template.tour_type, singleDayKeys) && template.duration_hours
-                        ? `${template.duration_hours} hours`
-                        : `${template.duration_days} day${template.duration_days > 1 ? 's' : ''}`}</span>
+                        ? t('{count} hours', { count: template.duration_hours })
+                        : tn(template.duration_days, { one: '{count} day', other: '{count} days' })}</span>
                       <span className="px-2 py-0.5 bg-gray-100 rounded text-xs">
-                        {tourTypeLabel(template.tour_type)}
+                        {t(tourTypeLabel(template.tour_type))}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-gray-600">
                       <MapPin className="w-4 h-4" />
-                      <span>{template.cities_covered?.join(', ') || 'No cities set'}</span>
+                      <span>{template.cities_covered?.join(', ') || t('No cities set')}</span>
                     </div>
                     {/* Meals by day, derived LIVE from the days rather than read
                         from meals_included: that column only refreshes on save,
@@ -3161,19 +3183,19 @@ export default function TourManagerContent() {
                       <div className="flex items-start gap-2 text-gray-600">
                         <Utensils className="w-4 h-4 flex-shrink-0 mt-0.5" />
                         <span className="text-xs leading-5">
-                          {summarizeMeals(template.itinerary).join(' · ') || 'No meals provided on any day'}
+                          {summarizeMeals(template.itinerary, words).join(' · ') || t('No meals provided on any day')}
                         </span>
                       </div>
                     )}
                     <div className="flex items-center gap-2 text-gray-600">
                       <Layers className="w-4 h-4" />
-                      <span>{template.variations?.length || 0} variations</span>
+                      <span>{tn(template.variations?.length || 0, { one: '{count} variation', other: '{count} variations' })}</span>
                       {(template.variations?.length || 0) === 0 && (
                         <button
                           onClick={() => setAddVariationTemplate(template)}
                           className="text-xs text-green-600 hover:text-green-800 font-medium"
                         >
-                          + Add
+                          {t('+ Add')}
                         </button>
                       )}
                     </div>
@@ -3199,25 +3221,25 @@ export default function TourManagerContent() {
                     onClick={() => editDays(template)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-primary-600 hover:bg-primary-50 transition-colors"
                   >
-                    <Calendar className="w-4 h-4" />Days
+                    <Calendar className="w-4 h-4" />{t('Days')}
                   </button>
                   <button
                     onClick={() => handleEdit(template)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
                   >
-                    <Edit className="w-4 h-4" />Edit
+                    <Edit className="w-4 h-4" />{t('Edit')}
                   </button>
                   <button
                     onClick={() => handleDuplicate(template)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-blue-600 hover:bg-blue-50 transition-colors"
                   >
-                    <Copy className="w-4 h-4" />Copy
+                    <Copy className="w-4 h-4" />{t('Copy')}
                   </button>
                   <button
                     onClick={() => handleDelete(template.id, template.template_name)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />Delete
+                    <Trash2 className="w-4 h-4" />{t('Delete')}
                   </button>
                 </div>
               </div>
@@ -3225,9 +3247,9 @@ export default function TourManagerContent() {
             {filteredTemplates.length === 0 && (
               <div className="col-span-full bg-white rounded-lg shadow-md border border-gray-200 p-12 text-center">
                 <Map className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm font-medium text-gray-500">No tour templates found</p>
+                <p className="text-sm font-medium text-gray-500">{t('No tour templates found')}</p>
                 <button onClick={handleAddNew} className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-                  Create Your First Template
+                  {t('Create Your First Template')}
                 </button>
               </div>
             )}
@@ -3250,17 +3272,17 @@ export default function TourManagerContent() {
                     <span className="text-xs text-gray-500 font-mono">{template.template_code}</span>
                   </div>
                   <div className="hidden md:block">
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">{formatTourDuration(template, singleDayKeys)}</span>
+                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">{formatTourDuration(template, singleDayKeys, t)}</span>
                   </div>
                   <div className="hidden md:flex items-center gap-1">
                     {(template.variations?.length || 0) > 0 ? (
-                      <span className="text-xs text-primary-600 font-medium">{template.variations?.length || 0} var</span>
+                      <span className="text-xs text-primary-600 font-medium">{t('{count} var', { count: template.variations?.length || 0 })}</span>
                     ) : (
                       <button
                         onClick={() => setAddVariationTemplate(template)}
                         className="text-xs text-amber-600 hover:text-amber-800"
                       >
-                        + Add var
+                        {t('+ Add var')}
                       </button>
                     )}
                   </div>
@@ -3285,9 +3307,9 @@ export default function TourManagerContent() {
             {filteredTemplates.length === 0 && (
               <div className="p-12 text-center">
                 <Map className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm font-medium text-gray-500">No tour templates found</p>
+                <p className="text-sm font-medium text-gray-500">{t('No tour templates found')}</p>
                 <button onClick={handleAddNew} className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-                  Create Your First Template
+                  {t('Create Your First Template')}
                 </button>
               </div>
             )}
@@ -3301,7 +3323,7 @@ export default function TourManagerContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between z-10">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingTemplate ? 'Edit Tour Template' : 'Add New Tour Template'}
+                {editingTemplate ? t('Edit Tour Template') : t('Add New Tour Template')}
               </h2>
               <button onClick={() => setShowModal(false)} className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors">
                 <X className="w-5 h-5" />
@@ -3319,7 +3341,7 @@ export default function TourManagerContent() {
                       : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
                 >
-                  1. Basic Info
+                  {t('1. Basic Info')}
                 </button>
                 <button
                   onClick={() => setActiveTab('details')}
@@ -3329,7 +3351,7 @@ export default function TourManagerContent() {
                       : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
                 >
-                  2. Details
+                  {t('2. Details')}
                 </button>
                 {!editingTemplate && (
                   <button
@@ -3340,7 +3362,7 @@ export default function TourManagerContent() {
                         : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                   >
-                    3. Variations
+                    {t('3. Variations')}
                   </button>
                 )}
               </div>
@@ -3352,7 +3374,7 @@ export default function TourManagerContent() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="md:col-span-2">
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Template Name *</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Template Name *')}</label>
                       <input
                         type="text"
                         name="template_name"
@@ -3360,36 +3382,36 @@ export default function TourManagerContent() {
                         onChange={handleChange}
                         required
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent"
-                        placeholder="e.g., Memphis, Sakkara & Dahshur Day Trip"
+                        placeholder={t('e.g., Memphis, Sakkara & Dahshur Day Trip')}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Template Code</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Template Code')}</label>
                       <input
                         type="text"
                         name="template_code"
                         value={formData.template_code}
                         onChange={handleChange}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono"
-                        placeholder="Auto-generated if empty"
+                        placeholder={t('Auto-generated if empty')}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Theme</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Theme')}</label>
                       <select
                         name="tour_theme"
                         value={formData.tour_theme}
                         onChange={handleChange}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                       >
-                        <option value="">Select Theme...</option>
+                        <option value="">{t('Select Theme...')}</option>
                         {themeItems.map(theme => (
-                          <option key={theme.key} value={theme.key}>{theme.label}</option>
+                          <option key={theme.key} value={theme.key}>{t(theme.label)}</option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Tour Type *</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Tour Type *')}</label>
                       <select
                         name="tour_type"
                         value={formData.tour_type}
@@ -3397,14 +3419,14 @@ export default function TourManagerContent() {
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                       >
                         {tourTypeItems.map(type => (
-                          <option key={type.key} value={type.key}>{type.label}</option>
+                          <option key={type.key} value={type.key}>{t(type.label)}</option>
                         ))}
                       </select>
                     </div>
                     {isSingleDayTourType(formData.tour_type, singleDayKeys) ? (
                       // A one-day tour is measured in HOURS, not days/nights.
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Duration (Hours) *</label>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">{t('Duration (Hours) *')}</label>
                         <input
                           type="number"
                           name="duration_hours"
@@ -3420,7 +3442,7 @@ export default function TourManagerContent() {
                     ) : (
                       <>
                         <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Duration (Days) *</label>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">{t('Duration (Days) *')}</label>
                           <input
                             type="number"
                             name="duration_days"
@@ -3432,7 +3454,7 @@ export default function TourManagerContent() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Duration (Nights)</label>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">{t('Duration (Nights)')}</label>
                           <input
                             type="number"
                             name="duration_nights"
@@ -3445,7 +3467,7 @@ export default function TourManagerContent() {
                       </>
                     )}
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Physical Level</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Physical Level')}</label>
                       <select
                         name="physical_level"
                         value={formData.physical_level}
@@ -3454,7 +3476,7 @@ export default function TourManagerContent() {
                       >
                         {physicalLevelItems.map(level => (
                           <option key={level.key} value={level.key}>
-                            {level.description ? `${level.label} — ${level.description}` : level.label}
+                            {level.description ? `${t(level.label)} — ${t(level.description)}` : t(level.label)}
                           </option>
                         ))}
                       </select>
@@ -3463,7 +3485,7 @@ export default function TourManagerContent() {
 
                   {/* Cities */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-2">Cities Covered</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-2">{t('Cities Covered')}</label>
                     <div className="grid grid-cols-3 md:grid-cols-5 gap-2">
                       {cityOptionsFor(destinationCities, '').concat(formData.cities_covered.filter(c => !destinationCities.includes(c))).map(city => (
                         <label key={city} className="flex items-center gap-2 cursor-pointer">
@@ -3481,14 +3503,14 @@ export default function TourManagerContent() {
 
                   {/* Descriptions */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Short Description</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Short Description')}</label>
                     <input
                       type="text"
                       name="short_description"
                       value={formData.short_description}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
-                      placeholder="Brief summary for cards and listings"
+                      placeholder={t('Brief summary for cards and listings')}
                     />
                   </div>
 
@@ -3499,8 +3521,8 @@ export default function TourManagerContent() {
                         filled it in and the tour looked as though it had
                         arrived empty. */}
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Long Description
-                      <span className="ml-2 text-gray-400 font-normal">(the write-up travellers read)</span>
+                      {t('Long Description')}
+                      <span className="ml-2 text-gray-400 font-normal">{t('(the write-up travellers read)')}</span>
                     </label>
                     <textarea
                       name="long_description"
@@ -3508,15 +3530,16 @@ export default function TourManagerContent() {
                       onChange={handleChange}
                       rows={8}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-normal"
-                      placeholder="The full write-up — what the trip is, what is included, who it suits. Line breaks are kept."
+                      placeholder={t('The full write-up — what the trip is, what is included, who it suits. Line breaks are kept.')}
                     />
                     {/* The two read alike when this field holds "Day 1 … Day 2 …",
                         which is what a CSV import produces. Prose here is not the
                         day structure, and only the structure can be priced. */}
                     <p className="mt-1 text-xs text-gray-500">
-                      Prose only. Writing &ldquo;Day 1…&rdquo; here does not build the itinerary —
-                      the day structure lives under <strong>Details → Day-by-Day Itinerary</strong>,
-                      and that is what Auto-Pricing reads.
+                      <SentenceWith
+                        text={t('Prose only. Writing “Day 1…” here does not build the itinerary — the day structure lives under {place}, and that is what Auto-Pricing reads.')}
+                        parts={{ place: <strong>{t('Details → Day-by-Day Itinerary')}</strong> }}
+                      />
                     </p>
                   </div>
 
@@ -3530,7 +3553,7 @@ export default function TourManagerContent() {
                         onChange={handleCheckboxChange}
                         className="w-4 h-4 text-green-600 border-gray-300 rounded"
                       />
-                      <span className="text-xs text-gray-700 inline-flex items-center gap-1"><Star className="w-3.5 h-3.5 text-amber-500" />Featured Tour</span>
+                      <span className="text-xs text-gray-700 inline-flex items-center gap-1"><Star className="w-3.5 h-3.5 text-amber-500" />{t('Featured Tour')}</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -3540,7 +3563,7 @@ export default function TourManagerContent() {
                         onChange={handleCheckboxChange}
                         className="w-4 h-4 text-green-600 border-gray-300 rounded"
                       />
-                      <span className="text-xs text-gray-700">Active</span>
+                      <span className="text-xs text-gray-700">{t('Active')}</span>
                     </label>
                     {/* There was an "Auto-Pricing (Day Builder)" tick here. It set
                         `uses_day_builder`, which the tours page used to require before
@@ -3555,7 +3578,7 @@ export default function TourManagerContent() {
                 <div className="space-y-6">
                   {/* 1. Highlights */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-2">Highlights</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-2">{t('Highlights')}</label>
                     <div className="flex gap-2 mb-2">
                       <input
                         type="text"
@@ -3563,10 +3586,10 @@ export default function TourManagerContent() {
                         onChange={(e) => setHighlightInput(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addHighlight())}
                         className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg"
-                        placeholder="Add a highlight and press Enter"
+                        placeholder={t('Add a highlight and press Enter')}
                       />
                       <button type="button" onClick={addHighlight} className="px-3 py-2 bg-amber-100 text-amber-700 rounded-lg hover:bg-amber-200 text-sm font-medium">
-                        Add
+                        {t('Add')}
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -3584,8 +3607,8 @@ export default function TourManagerContent() {
                   {/* 2. Attractions Dropdown */}
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-2">
-                      Main Attractions
-                      <span className="ml-2 text-gray-400 font-normal">({attractions.length} available)</span>
+                      {t('Main Attractions')}
+                      <span className="ml-2 text-gray-400 font-normal">{t('({count} available)', { count: attractions.length })}</span>
                     </label>
                     <AttractionDropdown
                       attractions={attractions}
@@ -3599,8 +3622,8 @@ export default function TourManagerContent() {
                         say which day visits what. */}
                     <p className="mt-2 text-xs text-gray-500">
                       {formData.itinerary.length <= 1
-                        ? 'On a one-day tour these are the entrance fees the day is priced for — unless the day names its own.'
-                        : 'These describe the tour. Entrance fees are priced from each DAY\'s attractions: press Edit on a day and pick what that day visits.'}
+                        ? t('On a one-day tour these are the entrance fees the day is priced for — unless the day names its own.')
+                        : t('These describe the tour. Entrance fees are priced from each DAY\'s attractions: press Edit on a day and pick what that day visits.')}
                     </p>
                   </div>
 
@@ -3610,9 +3633,10 @@ export default function TourManagerContent() {
                         never from Duration (Nights) — so an empty structure is
                         a tour the day builder cannot price. */}
                     <p className="mb-3 text-xs text-gray-500">
-                      The structured days. Nights, meals and transport are counted from here —
-                      not from the Duration fields — so <strong>Auto-Pricing needs these days</strong>.
-                      The narrative travellers read is the Long Description, on the Basic tab.
+                      <SentenceWith
+                        text={t('The structured days. Nights, meals and transport are counted from here — not from the Duration fields — so {need}. The narrative travellers read is the Long Description, on the Basic tab.')}
+                        parts={{ need: <strong>{t('Auto-Pricing needs these days')}</strong> }}
+                      />
                     </p>
                     <ItineraryEditor
                       itinerary={formData.itinerary}
@@ -3629,8 +3653,8 @@ export default function TourManagerContent() {
                   {/* 4. Inclusions - What's included */}
                   <div className="border-t pt-6">
                     <label className="block text-xs font-medium text-gray-600 mb-2">
-                      Inclusions
-                      <span className="ml-2 text-gray-400 font-normal">(What's included in the rate)</span>
+                      {t('Inclusions')}
+                      <span className="ml-2 text-gray-400 font-normal">{t("(What's included in the rate)")}</span>
                     </label>
                     <div className="flex gap-2 mb-2">
                       <input
@@ -3639,10 +3663,10 @@ export default function TourManagerContent() {
                         onChange={(e) => setInclusionInput(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addInclusion())}
                         className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg"
-                        placeholder="e.g., Private air-conditioned vehicle"
+                        placeholder={t('e.g., Private air-conditioned vehicle')}
                       />
                       <button type="button" onClick={addInclusion} className="px-3 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 text-sm font-medium">
-                        Add
+                        {t('Add')}
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -3655,7 +3679,7 @@ export default function TourManagerContent() {
                         </span>
                       ))}
                       {formData.inclusions.length === 0 && (
-                        <span className="text-xs text-gray-400 italic">No inclusions added yet</span>
+                        <span className="text-xs text-gray-400 italic">{t('No inclusions added yet')}</span>
                       )}
                     </div>
                   </div>
@@ -3663,8 +3687,8 @@ export default function TourManagerContent() {
                   {/* 5. Exclusions - What's not included */}
                   <div className="border-t pt-6">
                     <label className="block text-xs font-medium text-gray-600 mb-2">
-                      Exclusions
-                      <span className="ml-2 text-gray-400 font-normal">(What's not included)</span>
+                      {t('Exclusions')}
+                      <span className="ml-2 text-gray-400 font-normal">{t("(What's not included)")}</span>
                     </label>
                     <div className="flex gap-2 mb-2">
                       <input
@@ -3673,10 +3697,10 @@ export default function TourManagerContent() {
                         onChange={(e) => setExclusionInput(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addExclusion())}
                         className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg"
-                        placeholder="e.g., International flights"
+                        placeholder={t('e.g., International flights')}
                       />
                       <button type="button" onClick={addExclusion} className="px-3 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 text-sm font-medium">
-                        Add
+                        {t('Add')}
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -3689,14 +3713,14 @@ export default function TourManagerContent() {
                         </span>
                       ))}
                       {formData.exclusions.length === 0 && (
-                        <span className="text-xs text-gray-400 italic">No exclusions added yet</span>
+                        <span className="text-xs text-gray-400 italic">{t('No exclusions added yet')}</span>
                       )}
                     </div>
                   </div>
 
                   {/* 6. Best For (at the end) */}
                   <div className="border-t pt-6">
-                    <label className="block text-xs font-medium text-gray-600 mb-2">Best For</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-2">{t('Best For')}</label>
                     <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
                       {bestForItems.map(option => (
                         <label key={option.key} className="flex items-center gap-2 cursor-pointer">
@@ -3706,7 +3730,7 @@ export default function TourManagerContent() {
                             onChange={() => toggleBestFor(option.key)}
                             className="w-4 h-4 text-green-600 border-gray-300 rounded"
                           />
-                          <span className="text-xs text-gray-700">{option.label}</span>
+                          <span className="text-xs text-gray-700">{t(option.label)}</span>
                         </label>
                       ))}
                     </div>
@@ -3719,7 +3743,7 @@ export default function TourManagerContent() {
                 <div className="space-y-4">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
                     <p className="text-sm text-blue-800">
-                      <Lightbulb className="w-4 h-4 inline -mt-0.5 mr-1" /><strong>Tip:</strong> Select the pricing tiers you want to offer. The days themselves are on the Details tab; edit them later with the calendar button on the tour list.
+                      <Lightbulb className="w-4 h-4 inline -mt-0.5 mr-1" /><strong>{t('Tip:')}</strong> {t('Select the pricing tiers you want to offer. The days themselves are on the Details tab; edit them later with the calendar button on the tour list.')}
                     </p>
                   </div>
 
@@ -3745,10 +3769,10 @@ export default function TourManagerContent() {
                             <div className="flex items-center gap-2">
                               <span className="text-lg">{config.icon}</span>
                               <span className={`font-medium ${newTemplateVariations.has(tier) ? config.textColor : 'text-gray-900'}`}>
-                                {config.label}
+                                {t(config.label)}
                               </span>
                             </div>
-                            <p className="text-xs text-gray-500 mt-1">{config.description}</p>
+                            <p className="text-xs text-gray-500 mt-1">{t(config.description)}</p>
                             
                             {newTemplateVariations.has(tier) && (
                               <div className="mt-3 pt-3 border-t border-gray-200" onClick={e => e.stopPropagation()}>
@@ -3761,7 +3785,7 @@ export default function TourManagerContent() {
                                       onChange={() => setNewTemplateGroupTypes(prev => ({ ...prev, [tier]: 'private' }))}
                                       className="w-4 h-4 text-green-600"
                                     />
-                                    <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Lock className="w-4 h-4 text-gray-500" />Private</span>
+                                    <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Lock className="w-4 h-4 text-gray-500" />{t('Private')}</span>
                                   </label>
                                   <label className="flex items-center gap-2 cursor-pointer">
                                     <input
@@ -3771,13 +3795,11 @@ export default function TourManagerContent() {
                                       onChange={() => setNewTemplateGroupTypes(prev => ({ ...prev, [tier]: 'shared' }))}
                                       className="w-4 h-4 text-green-600"
                                     />
-                                    <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Users className="w-4 h-4 text-gray-500" />Shared</span>
+                                    <span className="text-sm text-gray-700 inline-flex items-center gap-1"><Users className="w-4 h-4 text-gray-500" />{t('Shared')}</span>
                                   </label>
                                 </div>
                                 <div className="mt-2 text-xs text-gray-500">
-                                  Default: {config.defaults.min_pax}-{config.defaults.max_pax} pax • 
-                                  Vehicle: {config.defaults.vehicle_type.replace('_', ' ')} • 
-                                  {config.defaults.accommodation_standard.replace('_', ' ')}
+                                  {t('Default: {min}-{max} pax • Vehicle: {vehicle}', { min: config.defaults.min_pax, max: config.defaults.max_pax, vehicle: keyWord(config.defaults.vehicle_type, config.defaults.vehicle_type.replace('_', ' ')) })} • {keyWord(config.defaults.accommodation_standard, config.defaults.accommodation_standard.replace('_', ' '))}
                                 </div>
                               </div>
                             )}
@@ -3789,7 +3811,7 @@ export default function TourManagerContent() {
 
                   <div className="bg-gray-50 rounded-lg p-3">
                     <p className="text-sm text-gray-600">
-                      {Array.from(newTemplateVariations).filter(t => tierConfigs[t]).length} variation{Array.from(newTemplateVariations).filter(t => tierConfigs[t]).length !== 1 ? 's' : ''} will be created with this template
+                      {tn(Array.from(newTemplateVariations).filter(tier => tierConfigs[tier]).length, { one: '{count} variation will be created with this template', other: '{count} variations will be created with this template' })}
                     </p>
                   </div>
                 </div>
@@ -3803,7 +3825,7 @@ export default function TourManagerContent() {
                     onClick={() => setActiveTab(activeTab === 'variations' ? 'details' : 'basic')}
                     className="px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium"
                   >
-                    ← Back
+                    {t('← Back')}
                   </button>
                 )}
                 <div className="flex-1" />
@@ -3812,7 +3834,7 @@ export default function TourManagerContent() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 {!editingTemplate && activeTab !== 'variations' ? (
                   <button
@@ -3820,7 +3842,7 @@ export default function TourManagerContent() {
                     onClick={() => setActiveTab(activeTab === 'basic' ? 'details' : 'variations')}
                     className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium"
                   >
-                    Next →
+                    {t('Next →')}
                   </button>
                 ) : (
                   <button
@@ -3830,8 +3852,8 @@ export default function TourManagerContent() {
                   >
                     <Check className="w-4 h-4" />
                     {submitting
-                      ? (editingTemplate ? 'Updating…' : 'Creating…')
-                      : (editingTemplate ? 'Update Template' : 'Create Template & Variations')}
+                      ? (editingTemplate ? t('Updating…') : t('Creating…'))
+                      : (editingTemplate ? t('Update Template') : t('Create Template & Variations'))}
                   </button>
                 )}
               </div>
@@ -3843,7 +3865,7 @@ export default function TourManagerContent() {
       {editVariation && (
         <EditVariationModal
           variation={editVariation}
-          tierLabel={tierConfigs[editVariation.tier]?.label ?? editVariation.tier}
+          tierLabel={t(tierConfigs[editVariation.tier]?.label ?? editVariation.tier)}
           onClose={() => setEditVariation(null)}
           onSaved={fetchTemplates}
           showToast={showToast}
@@ -3861,13 +3883,7 @@ export default function TourManagerContent() {
       )}
 
 
-      <style jsx>{`
-        @keyframes slide-in {
-          from { transform: translateX(100%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-        .animate-slide-in { animation: slide-in 0.3s ease-out; }
-      `}</style>
+      <style jsx>{SLIDE_IN}</style>
     </div>
   )
 }

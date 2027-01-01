@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { orIlikeContains } from '@/lib/postgrest-search'
 // ============================================
 // /api/tours/browse — the LIST of tours. It does not price them.
@@ -195,7 +196,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('❌ Browse error:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch tours' },
+      { success: false, error: error.message || msg('Failed to fetch tours') },
       { status: 500 }
     )
   }

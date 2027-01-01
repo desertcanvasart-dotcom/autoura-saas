@@ -1,6 +1,7 @@
 // PUT/DELETE one catalogue extra. Scoped by org as well as id, so an extra can
 // never be edited across organisations.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -32,7 +33,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id } = await params
 
@@ -44,7 +45,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
     if ('name' in record) {
       record.name = String(record.name ?? '').trim()
-      if (!record.name) return NextResponse.json({ success: false, error: 'Name is required' }, { status: 400 })
+      if (!record.name) return NextResponse.json({ success: false, error: msg('Name is required') }, { status: 400 })
     }
     const inputError = extraInputError(record)
     if (inputError) return NextResponse.json({ success: false, error: inputError }, { status: 400 })
@@ -59,15 +60,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .maybeSingle()
     if (error) {
       if (error.code === '23505') {
-        return NextResponse.json({ success: false, error: 'An extra with that name already exists' }, { status: 409 })
+        return NextResponse.json({ success: false, error: msg('An extra with that name already exists') }, { status: 409 })
       }
       throw error
     }
-    if (!data) return NextResponse.json({ success: false, error: 'Extra not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Extra not found') }, { status: 404 })
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('PUT extras-catalogue:', error)
-    return NextResponse.json({ success: false, error: 'Failed to save the extra' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to save the extra') }, { status: 500 })
   }
 }
 
@@ -81,7 +82,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id } = await params
 
@@ -96,10 +97,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       .select('id')
       .maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Extra not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Extra not found') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE extras-catalogue:', error)
-    return NextResponse.json({ success: false, error: 'Failed to delete the extra' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to delete the extra') }, { status: 500 })
   }
 }

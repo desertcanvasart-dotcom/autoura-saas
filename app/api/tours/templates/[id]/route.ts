@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -33,7 +34,7 @@ export async function GET(
 
     if (!template) {
       return NextResponse.json(
-        { success: false, error: 'Template not found' },
+        { success: false, error: msg('Template not found') },
         { status: 404 }
       )
     }
@@ -146,7 +147,7 @@ export async function GET(
   } catch (error) {
     console.error('Error in template GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -176,7 +177,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -236,14 +237,14 @@ export async function PUT(
     if (error) {
       console.error('Error updating template:', error)
       return NextResponse.json(
-        { success: false, error: error.message || 'Failed to update template' },
+        { success: false, error: error.message || msg('Failed to update template') },
         { status: 500 }
       )
     }
 
     if (!data || data.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'Template not found' },
+        { success: false, error: msg('Template not found') },
         { status: 404 }
       )
     }
@@ -257,7 +258,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error in template PUT:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -287,7 +288,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -383,7 +384,7 @@ export async function DELETE(
     if (error) {
       console.error('Error deleting template:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to delete template' },
+        { success: false, error: msg('Failed to delete template') },
         { status: 500 }
       )
     }
@@ -396,7 +397,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Error in template DELETE:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

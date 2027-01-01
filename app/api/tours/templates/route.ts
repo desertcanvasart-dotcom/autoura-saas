@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { sanitizeSailingDays } from '@/lib/rates/cruise-sailing'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     } catch (authError) {
       console.error('Auth error creating client:', authError)
       return NextResponse.json(
-        { success: false, error: 'Authentication required' },
+        { success: false, error: msg('Authentication required') },
         { status: 401 }
       )
     }
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error in templates GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
 
     if (!body.template_name || !body.tour_type) {
       return NextResponse.json(
-        { success: false, error: 'Template name and tour type are required' },
+        { success: false, error: msg('Template name and tour type are required') },
         { status: 400 }
       )
     }
@@ -221,7 +222,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('Error creating template:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to create template' },
+        { success: false, error: msg('Failed to create template') },
         { status: 500 }
       )
     }
@@ -235,7 +236,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error in templates POST:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

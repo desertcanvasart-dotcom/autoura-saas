@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { loadVocabulary } from '@/lib/vocabulary-server'
@@ -128,7 +129,7 @@ export async function GET(
 
     if (!template) {
       return NextResponse.json(
-        { success: false, error: 'Tour not found' },
+        { success: false, error: msg('Tour not found') },
         { status: 404 }
       )
     }
@@ -274,7 +275,7 @@ export async function GET(
     return NextResponse.json(
       { 
         success: false, 
-        error: 'Failed to fetch tour details',
+        error: msg('Failed to fetch tour details'),
         message: error instanceof Error ? error.message : 'Unknown error'
       },
       { status: 500 }

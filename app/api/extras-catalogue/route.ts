@@ -5,6 +5,7 @@
 // that no rate table models. Org-scoped, unlike the shared entrance_fees
 // catalogue, because these are one agency's commercial offers.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     let query = supabase
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: data || [] })
   } catch (error) {
     console.error('GET extras-catalogue:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load extras' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load extras') }, { status: 500 })
   }
 }
 
@@ -78,14 +79,14 @@ export async function POST(request: NextRequest) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
 
     const body = await request.json()
     const record = pickWritable(body)
     const name = String(record.name ?? '').trim()
     if (!name) {
-      return NextResponse.json({ success: false, error: 'Name is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Name is required') }, { status: 400 })
     }
     const inputError = extraInputError(record)
     if (inputError) return NextResponse.json({ success: false, error: inputError }, { status: 400 })
@@ -104,6 +105,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('POST extras-catalogue:', error)
-    return NextResponse.json({ success: false, error: 'Failed to create the extra' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to create the extra') }, { status: 500 })
   }
 }

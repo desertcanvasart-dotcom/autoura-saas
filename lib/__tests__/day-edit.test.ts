@@ -186,9 +186,9 @@ describe('the editor uses it', () => {
   })
 
   it('both modules reach nothing but pure rule files — the editor is a client component', () => {
-    // day-edit may import another import-free rule file (transport-lines);
+    // They may import another import-free file (transport-lines, the phrases);
     // what it must never do is reach a module that touches the database.
-    const PURE = ['@/lib/pricing/transport-lines']
+    const PURE = ['@/lib/pricing/transport-lines', '@/lib/i18n/core']
     for (const f of ['lib/tours/day-edit.ts', 'lib/tours/day-sightseeing.ts']) {
       const src = readFileSync(join(process.cwd(), f), 'utf8')
       const imports = [...src.matchAll(/^import\s.*from '([^']+)'/gm)].map(m => m[1]).filter(m => !PURE.includes(m))

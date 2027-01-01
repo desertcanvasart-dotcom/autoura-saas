@@ -226,8 +226,8 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
       setState({
         type: 'confirm',
         isOpen: true,
-        title: `Delete ${itemName}?`,
-        message: customMessage || `Are you sure you want to delete this ${itemName.toLowerCase()}? This action cannot be undone.`,
+        title: t('Delete {name}?', { name: itemName }),
+        message: customMessage || t('Are you sure you want to delete this {name}? This action cannot be undone.', { name: itemName.toLowerCase() }),
         variant: 'danger',
         confirmText: t('Delete'),
         cancelText: t('Cancel'),

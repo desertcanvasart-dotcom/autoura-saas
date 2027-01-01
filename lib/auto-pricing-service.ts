@@ -56,6 +56,7 @@ import { tierLadderForTenant, vehicleBandsForTenant, vocabularyLabelsForTenant, 
 import type { VocabularyKind } from '@/lib/vocabulary'
 import { getFixedDailyCosts } from '@/lib/fixed-costs'
 import { parseDateOnly } from '@/lib/date-utils'
+import { msg, type Phrase } from '@/lib/i18n/core'
 import { namesSeveralPlaces, severalPlacesReason } from '@/lib/tours/day-city'
 import { pickStartingPrice, type TierPrice } from '@/lib/tours/pick-starting-price'
 import { priceDayActivity, type ActivityRow } from '@/lib/pricing/day-activity'
@@ -2750,10 +2751,15 @@ export interface DayTransportPreviewLine {
   /** For the group, or null with `reason` when no exact rate. */
   cost: number | null
   reason?: string
+  /** `reason` for the screen to say in the reader's words; the screen adds {vehicle} and {service}. */
+  reasonPhrase?: Phrase
   rateName?: string
   /** Derived by the rules (true) or from the day's own list (false). */
   derived: boolean
 }
+
+/** The preview found only a rate for somewhere or something else. */
+const APPROXIMATE_RATE_ONLY = msg('Only an approximate rate (another city or length) — not used')
 
 export async function previewDayTransport(
   scope: CatalogScope,
@@ -2798,7 +2804,11 @@ export async function previewDayTransport(
         rateName: ok ? (match!.rate.route_name ?? undefined) : undefined,
         reason: ok ? undefined : match?.source === 'ambiguous' || match?.source === 'uncovered' || match?.source === 'too_small'
           ? transportHoleMessage(match, `${vehicleType} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`, '')
-          : match ? `Only an approximate rate (another city or length) — not used` : `No ${vehicleType} rate for ${serviceType.replace(/_/g, ' ')} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`,
+          : match ? APPROXIMATE_RATE_ONLY : `No ${vehicleType} rate for ${serviceType.replace(/_/g, ' ')} ${route ? `${route.from} → ${route.to}` : `in ${city || 'this city'}`}`,
+        reasonPhrase: ok || match ? undefined
+          : route ? { text: msg('No {vehicle} rate for {service} {from} → {to}'), vars: { from: route.from, to: route.to } }
+          : city ? { text: msg('No {vehicle} rate for {service} in {city}'), vars: { city } }
+          : { text: msg('No {vehicle} rate for {service} in this city') },
       })
     }
     if (day.in_transit) { out.push({ day: day.day, automatic: !day.transport_lines, lines }); continue }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       console.error('Error fetching variations:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch variations' },
+        { success: false, error: msg('Failed to fetch variations') },
         { status: 500 }
       )
     }
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error in variations GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
 
     if (variations.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'No variations provided' },
+        { success: false, error: msg('No variations provided') },
         { status: 400 }
       )
     }
@@ -85,19 +86,19 @@ export async function POST(request: NextRequest) {
     for (const v of variations) {
       if (!v.template_id) {
         return NextResponse.json(
-          { success: false, error: 'template_id is required for all variations' },
+          { success: false, error: msg('template_id is required for all variations') },
           { status: 400 }
         )
       }
       if (!v.variation_name) {
         return NextResponse.json(
-          { success: false, error: 'variation_name is required for all variations' },
+          { success: false, error: msg('variation_name is required for all variations') },
           { status: 400 }
         )
       }
       if (!v.tier) {
         return NextResponse.json(
-          { success: false, error: 'tier is required (budget, standard, or luxury)' },
+          { success: false, error: msg('tier is required (budget, standard, or luxury)') },
           { status: 400 }
         )
       }
@@ -111,14 +112,14 @@ export async function POST(request: NextRequest) {
 
       if (!template) {
         return NextResponse.json(
-          { success: false, error: 'Template not found or access denied' },
+          { success: false, error: msg('Template not found or access denied') },
           { status: 404 }
         )
       }
 
       if (template.tenant_id !== tenant_id) {
         return NextResponse.json(
-          { success: false, error: 'Cannot create variation for template from another tenant' },
+          { success: false, error: msg('Cannot create variation for template from another tenant') },
           { status: 403 }
         )
       }
@@ -248,7 +249,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error in variations POST:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
