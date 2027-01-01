@@ -16,6 +16,7 @@
 
 import { checkText } from '@/lib/trip-check/text'
 import { msg, type Words } from '@/lib/i18n/core'
+import { dayIn, mostFirst, pattern, type Pattern as Sentence } from '@/lib/i18n/sentences'
 import { TRIP_CHECK_TYPES } from '@/lib/trip-check/rules'
 
 export interface BellReader extends Words {
@@ -247,20 +248,7 @@ const NO_NAME: ReadonlySet<string> = new Set([
 ])
 
 /** `says`: the phrase to look up, when the sentence alone is too short to translate. */
-interface Pattern { text: string; says?: string; names: string[]; find: RegExp; weight: number; plural?: { one: string; other: string } }
-
-function pattern(text: string, plural?: Pattern['plural']): Pattern {
-  const names: string[] = []
-  const find = text.split(/(\{\w+\})/).map(part => {
-    const name = /^\{(\w+)\}$/.exec(part)?.[1]
-    if (!name) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    names.push(name)
-    return name === 'count' || name === 'all' ? '(\\d+|Some)' : '(.+?)'
-  }).join('')
-  return { text, names, find: new RegExp(`^${find}$`), weight: text.replace(/\{\w+\}/g, '').length, plural }
-}
-/** The one that says most first: "… accepted quote X: booked as Y" before "… accepted quote X". */
-const mostFirst = (list: Pattern[]) => list.sort((a, z) => z.weight - a.weight)
+interface Pattern extends Sentence { says?: string; plural?: { one: string; other: string } }
 
 /** The trip check's own sentences, taken from where they are written. */
 function checkPatterns(): Pattern[] {
@@ -268,7 +256,7 @@ function checkPatterns(): Pattern[] {
   const collect: Words = {
     t: text => { found.set(text, pattern(text)); return text },
     tn: (_count, forms) => {
-      for (const form of [forms.one, forms.other]) found.set(form, pattern(form, forms))
+      for (const form of [forms.one, forms.other]) found.set(form, { ...pattern(form), plural: forms })
       return forms.other
     },
   }
@@ -287,17 +275,6 @@ function patterns() {
     ready = { alerts: mostFirst([...alerts]), parts: mostFirst([...alerts, ...PIECES.map(text => pattern(text)), { ...pattern('{count} new'), says: msg('{count} new tasks') }, ...checkPatterns()]) }
   }
   return ready
-}
-
-/** "5 Jan", "5 January 2027" and 2027-01-05 in the reader's words; anything else as it is. */
-function dayIn(text: string, locale: string): string {
-  const iso = /^\d{4}-\d{2}-\d{2}$/.test(text)
-  const word = /[A-Za-z]{3,}/.exec(text)?.[0]
-  if (!iso && (!word || !/\d/.test(text))) return text
-  const hasYear = /\d{4}/.test(text)
-  const date = new Date(iso ? `${text}T12:00:00` : hasYear ? text : `${text} 2024`)
-  if (Number.isNaN(date.getTime())) return text
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: !iso && word!.length > 3 ? 'long' : 'short', ...(hasYear ? { year: 'numeric' } : {}) }).format(date)
 }
 
 /** "Friday 14:30" */

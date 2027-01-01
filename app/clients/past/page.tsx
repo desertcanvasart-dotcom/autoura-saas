@@ -51,7 +51,7 @@ export default function PastClientsPage() {
       if (!res.ok || !json.success) throw new Error(t(json.error || 'Could not save'))
       showToast('success', done)
       await load()
-    } catch (e) { showToast('error', e instanceof Error ? e.message : t('Could not save')) }
+    } catch (e) { showToast('error', e instanceof Error ? t(e.message) : t('Could not save')) }
     finally { setBusy(null) }
   }
 
@@ -67,7 +67,7 @@ export default function PastClientsPage() {
     try {
       const csv = await f.text()
       setUpload({ csv, name: f.name, preview: await send(csv, false) })
-    } catch (e) { showToast('error', e instanceof Error ? e.message : t('Could not read the file')) }
+    } catch (e) { showToast('error', e instanceof Error ? t(e.message) : t('Could not read the file')) }
     finally { setUploading(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
@@ -79,7 +79,7 @@ export default function PastClientsPage() {
       showToast('success', t('{added} added, {filled} filled in', { added: p.add, filled: p.update }))
       setUpload(null)
       await load()
-    } catch (e) { showToast('error', e instanceof Error ? e.message : t('Could not save')) }
+    } catch (e) { showToast('error', e instanceof Error ? t(e.message) : t('Could not save')) }
     finally { setUploading(false) }
   }
 

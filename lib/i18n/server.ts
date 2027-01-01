@@ -3,7 +3,7 @@
 // this: mark it with msg() and the screen translates it.
 
 import { formatAmount, formatDate } from './format'
-import { DICTIONARY_AREAS, ENGLISH, isUiLanguage, translate, translatePlural, type Dictionary, type LetterWords, type TripWords } from './core'
+import { DICTIONARY_AREAS, ENGLISH, isUiLanguage, joinLists, translate, translatePlural, type Dictionary, type LetterWords, type TripWords } from './core'
 
 /** The words a person's messages go out in: the language of their own screens. */
 export async function letterWords(language: unknown): Promise<LetterWords> {
@@ -17,7 +17,7 @@ export async function serverWords(language: unknown): Promise<TripWords> {
   const lists = await Promise.all(
     DICTIONARY_AREAS.map(area => import(`@/public/locales/${language}/${area}.json`).then(m => m.default as Dictionary)),
   )
-  const dict: Dictionary = Object.assign({}, ...lists)
+  const dict = joinLists(lists, language)
   return {
     t: (text, vars, context) => translate(dict, text, vars, context),
     tn: (count, forms, vars) => translatePlural(dict, language, count, forms, vars),

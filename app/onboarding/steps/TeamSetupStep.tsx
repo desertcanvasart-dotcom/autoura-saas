@@ -150,7 +150,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
       }
     } catch (error: any) {
       console.error('❌ Error sending invites:', error)
-      showToast('error', t('An error occurred: {reason}', { reason: error?.message || t('Unknown error') }))
+      showToast('error', t('An error occurred: {reason}', { reason: t(error?.message || 'Unknown error') }))
     } finally {
       setSending(false)
     }

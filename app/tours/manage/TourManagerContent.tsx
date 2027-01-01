@@ -2298,7 +2298,7 @@ export default function TourManagerContent() {
       document.body.removeChild(a)
       URL.revokeObjectURL(href)
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t(what))
+      showToast('error', e instanceof Error ? t(e.message) : t(what))
     }
   }
 
@@ -2332,7 +2332,7 @@ export default function TourManagerContent() {
       }
       {
         const skipped = dry.refusedRows
-          ? `\n\n${t('{count} row(s) will be skipped — {reason}.', { count: dry.refusedRows, reason: dry.refused?.[0]?.reason ?? t('see the result message') })}`
+          ? `\n\n${t('{count} row(s) will be skipped — {reason}.', { count: dry.refusedRows, reason: t(dry.refused?.[0]?.reason ?? 'see the result message') })}`
           : ''
         const ignoredCols = Array.isArray(dry.ignoredHeaders) && dry.ignoredHeaders.length
           ? `\n\n${t('Columns not imported: {columns}.', { columns: dry.ignoredHeaders.join(', ') })}`
@@ -2359,7 +2359,7 @@ export default function TourManagerContent() {
       })
       const json = await res.json()
       const firstReason = Array.isArray(json.refused) && json.refused.length
-        ? ` — ${json.refused[0].reason}` : ''
+        ? ` — ${t(json.refused[0].reason)}` : ''
       const landed = (json.updated || 0)
       const counts =
         t('{days} day(s) across {tours} tour(s)', { days: json.days || 0, tours: json.updated || 0 }) +
@@ -2374,7 +2374,7 @@ export default function TourManagerContent() {
       }
       if (landed > 0 || json.success) fetchTemplates()
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t('Day import failed'))
+      showToast('error', e instanceof Error ? t(e.message) : t('Day import failed'))
     } finally {
       if (daysFileRef.current) daysFileRef.current.value = ''
     }
@@ -2404,7 +2404,7 @@ export default function TourManagerContent() {
       // left every failed import as a bare "Import failed" — the reasons were
       // being computed and then thrown away.
       const firstReason = Array.isArray(json.refused) && json.refused.length
-        ? ` — ${json.refused[0].reason}`
+        ? ` — ${t(json.refused[0].reason)}`
         : ''
       // Columns the sheet carried that this importer does not read. Saying so
       // is the difference between "my inclusions did not import" and knowing

@@ -40,7 +40,7 @@ export default function NotOnTeamNotice({ onLinked }: { onLinked: () => void }) 
       setMe(null)
       onLinked()
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t('Could not link your login'))
+      showToast('error', e instanceof Error ? t(e.message) : t('Could not link your login'))
     } finally { setSaving(false) }
   }
 

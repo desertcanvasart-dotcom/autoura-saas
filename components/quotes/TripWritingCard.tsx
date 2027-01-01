@@ -79,7 +79,7 @@ export default function TripWritingCard({ quoteId, onChanged }: { quoteId: strin
       if (action === 'approve' || action === 'remove') onChanged?.()
       return data.writing as WritingView
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t('Something went wrong'))
+      showToast('error', e instanceof Error ? t(e.message) : t('Something went wrong'))
       return null
     } finally {
       setBusy(null)

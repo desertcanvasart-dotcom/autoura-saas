@@ -231,7 +231,7 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
         <div className="bg-red-50 border border-red-200 rounded-xl p-6 max-w-md">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-3" />
           <h3 className="text-lg font-bold text-red-800 text-center mb-2">{t('Error Loading Quote')}</h3>
-          <p className="text-sm text-red-600 text-center mb-4">{error}</p>
+          <p className="text-sm text-red-600 text-center mb-4">{t(error)}</p>
           <Link
             href="/quotes?tab=b2c"
             className="block w-full px-4 py-2 bg-red-600 text-white rounded-lg font-medium text-center hover:bg-red-700"
@@ -280,7 +280,7 @@ export default function EditB2CQuotePage({ params: paramsPromise }: { params: Pr
             <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
             <div>
               <p className="text-sm font-medium text-red-800">{t('Error updating quote')}</p>
-              <p className="text-xs text-red-600 mt-1">{error}</p>
+              <p className="text-xs text-red-600 mt-1">{t(error)}</p>
             </div>
           </div>
         )}

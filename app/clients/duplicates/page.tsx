@@ -95,7 +95,7 @@ function Group({ group, onDone }: { group: DuplicateGroup; onDone: () => Promise
   const run = async (work: () => Promise<void>, done: string) => {
     setBusy(true)
     try { await work(); showToast('success', done) }
-    catch (e) { showToast('error', e instanceof Error ? e.message : t('Could not save')) }
+    catch (e) { showToast('error', e instanceof Error ? t(e.message) : t('Could not save')) }
     finally { await onDone(); setBusy(false) }
   }
 

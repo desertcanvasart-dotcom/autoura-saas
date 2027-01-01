@@ -1127,7 +1127,7 @@ function DoNotContact({ client, onChange }: { client: { id: string; do_not_conta
       onChange(v)
       showToast('success', v ? t('Will not be contacted again about new trips') : t('May be contacted again'))
     } catch (e) {
-      showToast('error', e instanceof Error ? e.message : t('Could not save'))
+      showToast('error', e instanceof Error ? t(e.message) : t('Could not save'))
     } finally {
       setSaving(false)
     }

@@ -234,7 +234,7 @@ export default function EditClientPage() {
           {/* Error Message */}
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <p className="text-sm text-red-700">{error}</p>
+              <p className="text-sm text-red-700">{t(error)}</p>
             </div>
           )}
 

@@ -9,6 +9,7 @@ import {
   REMEMBERED_LANGUAGE as STORED,
   UI_LANGUAGES,
   isUiLanguage,
+  joinLists,
   resolveUiLanguage,
   translate,
   translatePlural,
@@ -66,7 +67,7 @@ function loadDictionary(language: UiLanguage): Promise<Dictionary> {
         if (!res.ok) throw new Error(`No ${language} ${area} list (${res.status})`)
         return (await res.json()) as Dictionary
       }),
-    ).then(lists => Object.assign({}, ...lists) as Dictionary)
+    ).then(lists => joinLists(lists, language))
     // A failed load is tried again next time, not remembered.
     pending.catch(() => loaded.delete(language))
     loaded.set(language, pending)

@@ -182,7 +182,6 @@
   "Activity of {name}": "Actividad de {name}",
   "Deactivate {name}": "Desactivar a {name}",
   "Reactivate {name}": "Reactivar a {name}",
-  "A department named \"{name}\" already exists": "Ya existe un departamento llamado «{name}»",
   "Name must be {count} characters or fewer": "El nombre puede tener {count} caracteres como máximo",
   "Name is required": "El nombre es obligatorio",
   "Description must be text": "La descripción debe ser texto",

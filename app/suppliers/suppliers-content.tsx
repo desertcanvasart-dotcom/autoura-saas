@@ -696,12 +696,12 @@ export default function SuppliersContent() {
       // Refusals are the point of this import: a row it could not place must be
       // named, not counted and forgotten.
       if (data.refused?.length) {
-        bits.push(tn(data.refused.length, { one: '{count} refused ({reasons})', other: '{count} refused ({reasons})' }, { reasons: `${data.refused.slice(0, 2).map((r: { row: number; reason: string }) => t('row {row}: {reason}', { row: r.row, reason: r.reason })).join('; ')}${data.refused.length > 2 ? '…' : ''}` }))
+        bits.push(tn(data.refused.length, { one: '{count} refused ({reasons})', other: '{count} refused ({reasons})' }, { reasons: `${data.refused.slice(0, 2).map((r: { row: number; reason: string }) => t('row {row}: {reason}', { row: r.row, reason: t(r.reason) })).join('; ')}${data.refused.length > 2 ? '…' : ''}` }))
       }
       // Write errors too (a batch the database refused): they were dropped,
       // and the toast said "nothing changed" over a failed save.
       const writeErrors = (data.errors ?? []).filter((e: { row: number }) => e.row === 0)
-      if (writeErrors.length) bits.push(t('{count} could not be saved ({reasons})', { count: writeErrors.length, reasons: writeErrors.slice(0, 2).map((e: { reason: string }) => e.reason).join('; ') }))
+      if (writeErrors.length) bits.push(t('{count} could not be saved ({reasons})', { count: writeErrors.length, reasons: writeErrors.slice(0, 2).map((e: { reason: string }) => t(e.reason)).join('; ') }))
       showToast(data.refused?.length || writeErrors.length ? 'warning' : 'success', t('Properties: {result}', { result: bits.join(' · ') }))
       if (selectedSupplier) void handleView(selectedSupplier, 'properties')
     } catch (err) {
@@ -1320,7 +1320,7 @@ export default function SuppliersContent() {
             <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
               {error && (
                 <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700 text-sm">
-                  <AlertCircle className="w-4 h-4" /> {error}
+                  <AlertCircle className="w-4 h-4" /> {t(error)}
                 </div>
               )}
 
@@ -1502,7 +1502,7 @@ export default function SuppliersContent() {
               <div><h3 className="text-lg font-semibold text-gray-900">{t('Delete Supplier')}</h3><p className="text-sm text-gray-500">{t('This action cannot be undone')}</p></div>
             </div>
             <p className="text-sm text-gray-600 mb-6">{t('Are you sure you want to delete {name}?', { name: selectedSupplier.name })}</p>
-            {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
+            {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{t(error)}</div>}
             <div className="flex items-center justify-end gap-3">
               <button onClick={() => { setShowDeleteModal(false); setError(null) }} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">{t('Cancel')}</button>
               <button onClick={handleDelete} disabled={saving} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2">

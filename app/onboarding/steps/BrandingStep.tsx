@@ -120,7 +120,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
         statusCode: error?.statusCode,
         name: error?.name
       })
-      showToast('error', t('Failed to upload logo: {reason}', { reason: error?.message || t('Unknown error') }))
+      showToast('error', t('Failed to upload logo: {reason}', { reason: t(error?.message || 'Unknown error') }))
       return null
     } finally {
       setUploading(false)

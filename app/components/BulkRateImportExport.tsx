@@ -83,7 +83,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
       URL.revokeObjectURL(url)
     } catch (err: any) {
       console.error('Export failed:', err)
-      showToast('error', t('Export failed: {reason}', { reason: err.message }))
+      showToast('error', t('Export failed: {reason}', { reason: t(err.message) }))
     } finally {
       setExporting(false)
     }
@@ -354,7 +354,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                       </div>
                       <div className="max-h-40 overflow-y-auto space-y-1">
                         {importState.preview.warnings!.map((w, i) => (
-                          <div key={i} className="text-xs text-amber-700">{w}</div>
+                          <div key={i} className="text-xs text-amber-700">{t(w)}</div>
                         ))}
                       </div>
                     </div>
@@ -408,7 +408,7 @@ export default function BulkRateImportExport({ tableName, onImportComplete }: Bu
                       <div className="text-sm font-medium text-amber-700 mb-1">{t('Some errors occurred:')}</div>
                       {importState.result.errors.slice(0, 5).map((err, i) => (
                         <div key={i} className="text-xs text-amber-600">
-                          {err.operation}: {err.message}
+                          {err.operation}: {t(err.message)}
                         </div>
                       ))}
                     </div>

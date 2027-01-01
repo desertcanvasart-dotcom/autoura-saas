@@ -726,7 +726,6 @@
   "Day {day} names {name}, but the cruise is priced at {priced}.": "El día {day} nombra {name}, pero el precio del crucero es el de {priced}.",
   "Day {day} names {name}, but the night is priced at {priced}.": "El día {day} nombra {name}, pero el precio de la noche es el de {priced}.",
   "{number} is a booking of this trip, so its costs stay as they were agreed. Save your changes as a new trip instead.": "{number} es una reserva de este viaje, así que sus costes se quedan como se acordaron. Guarda tus cambios como un viaje nuevo.",
-  "{number} was already sent. Say whether to change it or to make a new quote.": "{number} ya se envió. Indica si quieres cambiarlo o hacer un presupuesto nuevo.",
   "{ship}’s price includes the sightseeing, so {list} are not charged again.": "El precio de {ship} incluye las visitas, así que no se cobran otra vez: {list}.",
   "{ship}’s price includes the sightseeing, so {list} is not charged again.": "El precio de {ship} incluye las visitas, así que no se cobra otra vez: {list}.",
   "{ship} has no single supplement for day {days}, so one guest alone is charged half a cabin. Ask the ship for its single price and add it in Rates.": "{ship} no tiene suplemento individual para el día {days}, así que a quien viaja solo se le cobra media cabina. Pide al barco su precio individual y añádelo en Tarifas.",
