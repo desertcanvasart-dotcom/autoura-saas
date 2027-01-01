@@ -2,8 +2,9 @@
 // several parts (a trip's "needs attention" list). A whole phrase needs none of
 // this: mark it with msg() and the screen translates it.
 
+import { joinLists } from './lists'
 import { formatAmount, formatDate } from './format'
-import { DICTIONARY_AREAS, ENGLISH, isUiLanguage, joinLists, translate, translatePlural, type Dictionary, type LetterWords, type TripWords } from './core'
+import { DICTIONARY_AREAS, ENGLISH, isUiLanguage, translate, translatePlural, type Dictionary, type LetterWords, type TripWords } from './core'
 
 /** The words a person's messages go out in: the language of their own screens. */
 export async function letterWords(language: unknown): Promise<LetterWords> {

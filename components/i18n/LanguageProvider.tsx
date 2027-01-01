@@ -9,7 +9,6 @@ import {
   REMEMBERED_LANGUAGE as STORED,
   UI_LANGUAGES,
   isUiLanguage,
-  joinLists,
   resolveUiLanguage,
   translate,
   translatePlural,
@@ -17,6 +16,7 @@ import {
   type UiLanguage,
   type Vars,
 } from '@/lib/i18n/core'
+import { joinLists } from '@/lib/i18n/lists'
 import { formatDate, formatScreenMoney } from '@/lib/i18n/format'
 
 // Which language the staff screens are in, and their t(). The choice is kept
