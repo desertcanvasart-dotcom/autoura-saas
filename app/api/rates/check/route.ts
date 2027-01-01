@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { roleDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -45,6 +46,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error('GET /api/rates/check error:', error)
-    return NextResponse.json({ success: false, error: 'Could not check rates' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not check rates') }, { status: 500 })
   }
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -91,6 +92,6 @@ export async function GET() {
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('GET /api/rates/summary error:', error)
-    return NextResponse.json({ success: false, error: 'Could not count the rates' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not count the rates') }, { status: 500 })
   }
 }

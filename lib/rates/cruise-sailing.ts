@@ -27,8 +27,8 @@ const PLURAL_DAYS: Record<SailingDay, string> = {
   fri: msg('Fridays'), sat: msg('Saturdays'), sun: msg('Sundays'),
 }
 const DAY_NAMES: Record<SailingDay, string> = {
-  mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday',
-  fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
+  mon: msg('Monday'), tue: msg('Tuesday'), wed: msg('Wednesday'), thu: msg('Thursday'),
+  fri: msg('Friday'), sat: msg('Saturday'), sun: msg('Sunday'),
 }
 /** Date.getUTCDay() is 0=Sunday. */
 const BY_INDEX: readonly SailingDay[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']

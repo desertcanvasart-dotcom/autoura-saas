@@ -23,6 +23,8 @@
 //
 // Pure: the engine, the grid and the tests call it.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export type NightPlace = 'camp' | 'hotel' | 'other'
 export interface DayMeals { breakfast: boolean; lunch: boolean; dinner: boolean }
 
@@ -67,27 +69,28 @@ export function packagePricePerPerson(pkg: LandPackageRow, isEurPassport = true)
   return (isEurPassport ? null : pick(pkg.base_rate_non_eur)) ?? pick(pkg.base_rate_eur)
 }
 
-const NIGHT_WORD: Record<string, string> = { camp: 'desert camp', hotel: 'hotel', other: 'night' }
+const MEAL_WORD = { breakfast: msg('breakfast'), lunch: msg('lunch'), dinner: msg('dinner') }
+const NIGHT_WORD: Record<string, string> = { camp: msg('desert camp'), hotel: msg('hotel'), other: msg('night') }
 
 /** "2 days / 1 night" */
-export function packageLength(pkg: Pick<LandPackageRow, 'duration_days'>): string {
+export function packageLength(pkg: Pick<LandPackageRow, 'duration_days'>, { tn }: Words = ENGLISH): string {
   const d = pkg.duration_days, n = Math.max(0, d - 1)
-  return `${d} day${d === 1 ? '' : 's'}${n ? ` / ${n} night${n === 1 ? '' : 's'}` : ''}`
+  return `${tn(d, { one: '{count} day', other: '{count} days' })}${n ? ` / ${tn(n, { one: '{count} night', other: '{count} nights' })}` : ''}`
 }
 
 /** What the package includes, in words — the line a client reads on a quote. */
-export function packageInclusions(pkg: LandPackageRow): string[] {
+export function packageInclusions(pkg: LandPackageRow, { t, tn }: Words = ENGLISH): string[] {
   const out: string[] = []
-  if (pkg.includes_transport) out.push(pkg.start_city ? `Car from and back to ${pkg.start_city}` : 'Transport')
-  if (pkg.includes_local_vehicle) out.push(`4x4${pkg.vehicle_capacity ? ` (up to ${pkg.vehicle_capacity} per car)` : ''}`)
-  const nights = (pkg.night_places ?? []).map(p => NIGHT_WORD[p] ?? p)
-  if (nights.length) out.push(`${nights.length} night${nights.length === 1 ? '' : 's'}: ${nights.join(', then ')}`)
-  if (pkg.includes_guide) out.push('Guide')
+  if (pkg.includes_transport) out.push(pkg.start_city ? t('Car from and back to {city}', { city: pkg.start_city }) : t('Transport'))
+  if (pkg.includes_local_vehicle) out.push(pkg.vehicle_capacity ? t('4x4 (up to {n} per car)', { n: pkg.vehicle_capacity }) : '4x4')
+  const nights = (pkg.night_places ?? []).map(p => (NIGHT_WORD[p] ? t(NIGHT_WORD[p]) : p))
+  if (nights.length) out.push(`${tn(nights.length, { one: '{count} night', other: '{count} nights' })}: ${nights.reduce((first, next) => t('{first}, then {next}', { first, next }))}`)
+  if (pkg.includes_guide) out.push(t('Guide'))
   const meals = packageMeals(pkg).flatMap((m, i) =>
-    (['breakfast', 'lunch', 'dinner'] as const).filter(k => m[k]).map(k => `${k} day ${i + 1}`))
-  if (meals.length) out.push(`Meals: ${meals.join(', ')}`)
+    (['breakfast', 'lunch', 'dinner'] as const).filter(k => m[k]).map(k => t('{meal} day {n}', { meal: t(MEAL_WORD[k]), n: i + 1 })))
+  if (meals.length) out.push(`${t('Meals')}: ${meals.join(', ')}`)
   if (pkg.includes_entrance) {
-    out.push(pkg.covered_attractions?.length ? `Entrance: ${pkg.covered_attractions.join(', ')}` : 'Entrance fees')
+    out.push(pkg.covered_attractions?.length ? `${t('Entrance')}: ${pkg.covered_attractions.join(', ')}` : t('Entrance fees'))
   }
   return out
 }

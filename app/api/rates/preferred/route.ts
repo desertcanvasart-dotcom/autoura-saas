@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -35,19 +36,19 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json().catch(() => ({}))
     const { table, id, ids, preferred } = body as { table?: unknown; id?: unknown; ids?: unknown; preferred?: unknown }
-    if (!isPreferredTable(table)) return NextResponse.json({ success: false, error: 'Unknown rate table' }, { status: 400 })
+    if (!isPreferredTable(table)) return NextResponse.json({ success: false, error: msg('Unknown rate table') }, { status: 400 })
     // A transport route is one row per vehicle: its star is set on every row
     // (`ids`). Every other table stars one row (`id`).
     const targets: string[] = Array.isArray(ids)
       ? ids.filter((v): v is string => typeof v === 'string' && v !== '')
       : typeof id === 'string' && id ? [id] : []
-    if (targets.length === 0) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 })
-    if (targets.length > 50) return NextResponse.json({ success: false, error: 'Too many rows at once' }, { status: 400 })
-    if (typeof preferred !== 'boolean') return NextResponse.json({ success: false, error: 'preferred must be true or false' }, { status: 400 })
+    if (targets.length === 0) return NextResponse.json({ success: false, error: msg('id is required') }, { status: 400 })
+    if (targets.length > 50) return NextResponse.json({ success: false, error: msg('Too many rows at once') }, { status: 400 })
+    if (typeof preferred !== 'boolean') return NextResponse.json({ success: false, error: msg('preferred must be true or false') }, { status: 400 })
 
     const scope = PREFERRED_SCOPES[table]
     // The table is chosen at runtime from an allowlist, so the typed client's
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
       if (readError) return NextResponse.json({ success: false, error: readError.message }, { status: 500 })
       // Global catalog rows (tenant_id NULL) are read-only for tenants — a
       // preference on them is not the tenant's to set.
-      if (!row) return NextResponse.json({ success: false, error: 'Rate not found in your workspace' }, { status: 404 })
+      if (!row) return NextResponse.json({ success: false, error: msg('Rate not found in your workspace') }, { status: 404 })
       rows.push(row)
     }
 

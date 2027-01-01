@@ -1,6 +1,7 @@
 // /api/rates/land-packages/[id] — change or delete one land package.
 // Managers and up only. RLS keeps it to the caller's company.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -18,10 +19,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase } = auth
-  if (!supabase) return fail('Authentication failed', 401)
+  if (!supabase) return fail(msg('Authentication failed'), 401)
   const { id } = await params
   const { data } = await supabase.from('land_packages').select(LAND_PACKAGE_COLS).eq('id', id).maybeSingle()
-  if (!data) return fail('Package not found', 404)
+  if (!data) return fail(msg('Package not found'), 404)
   return NextResponse.json({ success: true, data })
 }
 
@@ -31,7 +32,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase } = auth
-  if (!supabase) return fail('Authentication failed', 401)
+  if (!supabase) return fail(msg('Authentication failed'), 401)
   const { id } = await params
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
@@ -48,9 +49,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .maybeSingle()
   if (error) {
     console.error('PUT land_packages error:', error.message)
-    return fail('Could not save the package.', 500)
+    return fail(msg('Could not save the package.'), 500)
   }
-  if (!data) return fail('Package not found', 404)
+  if (!data) return fail(msg('Package not found'), 404)
   return NextResponse.json({ success: true, data })
 }
 
@@ -60,7 +61,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase } = auth
-  if (!supabase) return fail('Authentication failed', 401)
+  if (!supabase) return fail(msg('Authentication failed'), 401)
   const { id } = await params
   // A trip or a day block pointing at it keeps working: the block's link is
   // cleared (ON DELETE SET NULL) and a trip naming it shows a gap, never a
@@ -68,8 +69,8 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   const { error, count } = await supabase.from('land_packages').delete({ count: 'exact' }).eq('id', id)
   if (error) {
     console.error('DELETE land_packages error:', error.message)
-    return fail('Could not delete the package.', 500)
+    return fail(msg('Could not delete the package.'), 500)
   }
-  if (!count) return fail('Package not found', 404)
+  if (!count) return fail(msg('Package not found'), 404)
   return NextResponse.json({ success: true })
 }

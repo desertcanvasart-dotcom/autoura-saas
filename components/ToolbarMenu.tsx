@@ -31,6 +31,13 @@ export interface ToolbarMenuGroup {
   items: ToolbarMenuItem[]
 }
 
+/** On a phone the button can sit at the left edge: slide the menu back onto the screen. */
+const keepOnScreen = (menu: HTMLDivElement | null) => {
+  if (!menu) return
+  const { left } = menu.getBoundingClientRect()
+  if (left < 8) menu.style.right = `${left - 8}px`
+}
+
 export default function ToolbarMenu({
   label,
   icon,
@@ -71,8 +78,9 @@ export default function ToolbarMenu({
 
       {open && (
         <div
+          ref={keepOnScreen}
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg py-2"
+          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1rem)] bg-white border border-gray-200 rounded-lg shadow-lg py-2"
         >
           {groups.map((group, gi) => (
             <div key={group.label} className={gi > 0 ? 'mt-1 pt-1 border-t border-gray-100' : ''}>

@@ -11,6 +11,7 @@
 
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 export const RATE_CURRENCIES = SUPPORTED_CURRENCIES
 
@@ -43,6 +44,7 @@ interface RateCurrencyFieldProps {
 }
 
 export default function RateCurrencyField({ value, onChange, className, compact }: RateCurrencyFieldProps) {
+  const { t } = useI18n()
   // The blank choice read "EUR (default)" and left EUR out of the list, while
   // blank means the AGENCY's currency: an EGP agency could not tag a EUR
   // contract as EUR, and picking "EUR (default)" stored it as EGP.
@@ -51,21 +53,21 @@ export default function RateCurrencyField({ value, onChange, className, compact 
   return (
     <div className={className}>
       <label className="block text-xs font-medium text-gray-600 mb-1">
-        Rate currency
+        {t('Rate currency')}
       </label>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white"
       >
-        <option value="">{agencyCurrency} (your rates currency)</option>
+        <option value="">{t('{currency} (your rates currency)', { currency: agencyCurrency })}</option>
         {RATE_CURRENCIES.filter(c => c !== agencyCurrency).map(c => (
           <option key={c} value={c}>{c}</option>
         ))}
       </select>
       {!compact && (
         <p className="mt-1 text-xs text-gray-400">
-          The currency these amounts are entered in. Stored as entered; pricing converts automatically.
+          {t('The currency these amounts are entered in. Stored as entered; pricing converts automatically.')}
         </p>
       )}
     </div>

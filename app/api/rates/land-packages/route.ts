@@ -2,6 +2,7 @@
 // GET every package of the caller's company; POST one new package.
 // Managers and up only: these are supplier costs (#797).
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -19,11 +20,11 @@ export async function GET() {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase } = auth
-  if (!supabase) return fail('Authentication failed', 401)
+  if (!supabase) return fail(msg('Authentication failed'), 401)
   const { data, error } = await supabase.from('land_packages').select(LAND_PACKAGE_COLS).order('package_name').order('id')
   if (error) {
     console.error('GET land_packages error:', error.message)
-    return fail('Could not load the land packages.', 500)
+    return fail(msg('Could not load the land packages.'), 500)
   }
   return NextResponse.json({ success: true, data: data ?? [] })
 }
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   const denied = roleDenied(auth.role, 'manage')
   if (denied) return denied
   const { supabase, tenant_id } = auth
-  if (!supabase || !tenant_id) return fail('Authentication failed', 401)
+  if (!supabase || !tenant_id) return fail(msg('Authentication failed'), 401)
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const check = validateLandPackage(body)
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
     .single()
   if (error) {
     console.error('POST land_packages error:', error.message)
-    return fail('Could not save the package.', 500)
+    return fail(msg('Could not save the package.'), 500)
   }
   return NextResponse.json({ success: true, data }, { status: 201 })
 }

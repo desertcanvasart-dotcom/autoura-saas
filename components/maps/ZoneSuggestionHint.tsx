@@ -6,8 +6,10 @@
 
 import { useEffect, useState } from 'react'
 import { MapPin } from 'lucide-react'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import { zoneLabel, type CityZone } from '@/lib/rates/city-zones'
 import type { ZoneSuggestion } from '@/lib/maps/zone-suggest'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 type Result = { data: ZoneSuggestion | null; reason?: 'no_position' | 'no_neighbours' }
 
@@ -19,6 +21,7 @@ export default function ZoneSuggestionHint({ propertyId, city, excludeRateId, cu
   zones: CityZone[]
   onUse: (zoneKey: string) => void
 }) {
+  const { t } = useI18n()
   const [result, setResult] = useState<Result | null>(null)
 
   useEffect(() => {
@@ -35,7 +38,7 @@ export default function ZoneSuggestionHint({ propertyId, city, excludeRateId, cu
 
   if (!result) return null
   if (result.reason === 'no_position') {
-    return <p className="mt-1 text-xs text-gray-400">Pin this hotel on the map (its supplier&apos;s Properties) to get an area suggestion from nearby hotels.</p>
+    return <p className="mt-1 text-xs text-gray-400">{t("Pin this hotel on the map (its supplier's Properties) to get an area suggestion from nearby hotels.")}</p>
   }
   const s = result.data
   if (!s || s.zone === current) return null
@@ -51,10 +54,10 @@ export default function ZoneSuggestionHint({ propertyId, city, excludeRateId, cu
         <span className="flex items-center gap-1">
           <MapPin className="h-3 w-3 shrink-0" />
           <span>{current
-            ? <>Nearby hotels are {s.agreement === 'mixed' ? 'mostly ' : ''}in <strong>{label}</strong>. Check this hotel&apos;s area.</>
-            : <>Nearby hotels suggest <strong>{label}</strong>{s.agreement === 'mixed' ? ' (not all agree)' : ''}.</>}</span>
+            ? <SentenceWith text={s.agreement === 'mixed' ? t("Nearby hotels are mostly in {area}. Check this hotel's area.") : t("Nearby hotels are in {area}. Check this hotel's area.")} parts={{ area: <strong>{label}</strong> }} />
+            : <SentenceWith text={s.agreement === 'mixed' ? t('Nearby hotels suggest {area} (not all agree).') : t('Nearby hotels suggest {area}.')} parts={{ area: <strong>{label}</strong> }} />}</span>
         </span>
-        <button type="button" onClick={() => onUse(s.zone)} className="shrink-0 rounded border border-current px-1.5 py-0.5 font-medium hover:bg-white">Use</button>
+        <button type="button" onClick={() => onUse(s.zone)} className="shrink-0 rounded border border-current px-1.5 py-0.5 font-medium hover:bg-white">{t('Use')}</button>
       </div>
       <p className="mt-0.5 opacity-75">{basis}</p>
     </div>

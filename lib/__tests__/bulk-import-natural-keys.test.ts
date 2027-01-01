@@ -119,6 +119,6 @@ describe('foreign supplier links (sibling-app files)', () => {
       path.join(__dirname, '..', '..', 'app', 'components', 'BulkRateImportExport.tsx'),
       'utf8'
     )
-    expect(src).toMatch(/Import failed: \$\{detail\}/)
+    expect(src).toMatch(/t\('Import failed: \{reason\}', \{ reason: detail \}\)/)
   })
 })

@@ -10,6 +10,7 @@
 // fix in Rates — nothing here changes a rate.
 
 import { isLayoverRoute } from './layover-route'
+import { msg, type Phrase } from '@/lib/i18n/core'
 
 export interface HotelCheckRow {
   id: string
@@ -38,6 +39,8 @@ export interface RateFinding {
   current: string
   expected: string
   reason: string
+  /** The reason for a screen in another language; `key` is the saved tier or type. */
+  reasonPhrase?: Phrase & { key: string }
 }
 
 const RANK: Record<string, number> = { budget: 1, standard: 2, deluxe: 3, luxury: 4 }
@@ -81,6 +84,7 @@ export function hotelTierFindings(rows: HotelCheckRow[]): RateFinding[] {
       current: tier,
       expected: expected.join(' or '),
       reason: `${stars}★ hotel saved as ${tier}`,
+      reasonPhrase: { text: msg('{stars}★ hotel saved as {saved}'), vars: { stars }, key: tier },
     })
   }
   return out.sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name))
@@ -113,15 +117,16 @@ export function transportTypeFindings(rows: TransportCheckRow[]): RateFinding[] 
     if (!type || isLayoverRoute(r)) continue
     const name = String(r.route_name || [r.origin_city || r.city, r.destination_city].filter(Boolean).join(' → ') || '').trim()
     const where = [r.origin_city, r.destination_city, r.city].filter(Boolean).join(' ')
-    const finding = (expected: string, reason: string) => out.push({
-      ids: g.map(x => x.id), name, city: String(r.city || r.origin_city || ''), current: pretty(type), expected, reason,
+    const finding = (expected: string, text: string) => out.push({
+      ids: g.map(x => x.id), name, city: String(r.city || r.origin_city || ''), current: pretty(type), expected,
+      reason: text.replace('{saved}', pretty(type)), reasonPhrase: { text, key: pretty(type) },
     })
     if (type !== 'airport_transfer' && (AIRPORT.test(where) || AIRPORT.test(r.route_name ?? ''))) {
-      finding('airport transfer', `airport route saved as ${pretty(type)}`)
+      finding('airport transfer', msg('airport route saved as {saved}'))
     } else if (FULL_DAY.test(r.route_name ?? '') && (type.includes('half') || !/full|day_tour|day_trip/.test(type))) {
-      finding('full day', `named "Full day" but saved as ${pretty(type)}`)
+      finding('full day', msg('named "Full day" but saved as {saved}'))
     } else if (HALF_DAY.test(r.route_name ?? '') && !type.includes('half')) {
-      finding('half day', `named "Half day" but saved as ${pretty(type)}`)
+      finding('half day', msg('named "Half day" but saved as {saved}'))
     }
   }
   return out.sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name))

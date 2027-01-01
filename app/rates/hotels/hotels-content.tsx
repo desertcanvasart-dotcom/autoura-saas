@@ -1,7 +1,9 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
+import { msg } from '@/lib/i18n/core'
 import RatePageHeader, { RateHeaderLink } from '@/components/rates/RatePageHeader'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
 import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
@@ -26,6 +28,7 @@ import { RatePeriodLines } from '@/components/rates/RatePeriodLines'
 import { seasonsForRow, type RateSeason } from '@/lib/rates/rate-seasons'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100]
 
@@ -156,6 +159,14 @@ interface Toast {
   message: string
 }
 
+const SLIDE_IN = `
+        @keyframes slide-in {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in { animation: slide-in 0.3s ease-out; }
+      `
+
 type ViewMode = 'table' | 'cards' | 'compact'
 
 // ============================================
@@ -216,15 +227,16 @@ function Pagination({
   onPageChange: (page: number) => void
   onItemsPerPageChange: (items: number) => void
 }) {
+  const { t } = useI18n()
   const goToPage = (page: number) => {
     onPageChange(Math.max(1, Math.min(page, totalPages)))
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
+    <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3 border-t border-gray-200 bg-gray-50">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">Show</span>
+          <span className="text-sm text-gray-500">{t('Show', undefined, 'pager')}</span>
           <select
             value={itemsPerPage}
             onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -234,10 +246,10 @@ function Pagination({
               <option key={option} value={option}>{option}</option>
             ))}
           </select>
-          <span className="text-sm text-gray-500">per page</span>
+          <span className="text-sm text-gray-500">{t('per page')}</span>
         </div>
         <span className="text-sm text-gray-500">
-          Showing {startIndex + 1}-{endIndex} of {totalItems} hotels
+          {t('Showing {from}-{to} of {total} hotels', { from: startIndex + 1, to: endIndex, total: totalItems })}
         </span>
       </div>
 
@@ -246,7 +258,7 @@ function Pagination({
           onClick={() => goToPage(1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-          title="First page"
+          title={t('First page')}
         >
           <ChevronsLeft className="h-4 w-4" />
         </button>
@@ -254,7 +266,7 @@ function Pagination({
           onClick={() => goToPage(currentPage - 1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Previous page"
+          title={t('Previous page')}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -292,7 +304,7 @@ function Pagination({
           onClick={() => goToPage(currentPage + 1)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Next page"
+          title={t('Next page')}
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -300,7 +312,7 @@ function Pagination({
           onClick={() => goToPage(totalPages)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Last page"
+          title={t('Last page')}
         >
           <ChevronsRight className="h-4 w-4" />
         </button>
@@ -314,6 +326,7 @@ function Pagination({
 // ============================================
 
 export default function HotelsContent() {
+  const { t, tn } = useI18n()
   // City vocabulary from the destination catalog (Egypt fallback pre-migration).
   const { cities: cityOptions } = useDestinationCities()
   const searchParams = useSearchParams()
@@ -444,7 +457,7 @@ export default function HotelsContent() {
   const [activeSupplementTab, setActiveSupplementTab] = useState<SupplementType | null>(null)
   const { items: supplementItems, all: supplementAll, labelFor: supplementLabelFor } = useVocabulary('hotel_supplement')
   // The vocabulary's word when the key is known; the stored snapshot otherwise.
-  const supplementLabel = (s: Supplement) => (supplementAll.some(i => i.key === s.type) ? supplementLabelFor(s.type) : s.name)
+  const supplementLabel = (s: Supplement) => (supplementAll.some(i => i.key === s.type) ? t(supplementLabelFor(s.type)) : s.name)
 
   // Toast helpers
   const showToast = (type: 'success' | 'error' | 'info', message: string) => {
@@ -453,7 +466,7 @@ export default function HotelsContent() {
   }
 
   const removeToast = (id: string) => {
-    setToasts(prev => prev.filter(t => t.id !== id))
+    setToasts(prev => prev.filter(x => x.id !== id))
   }
 
   // Generate service code based on city
@@ -469,8 +482,8 @@ export default function HotelsContent() {
   // The preferred star: the engine's default among several hotels in the
   // same city + tier (one per scope, migration 354).
   const onPreferredToggled = (r: PreferredToggleResult) => {
-    if (r.ok) showToast('success', r.preferred ? `${r.name || 'Hotel'} is now the preferred hotel for ${r.scope}` : `${r.name || 'Hotel'} is no longer preferred`)
-    else showToast('error', r.error || 'Could not update')
+    if (r.ok) showToast('success', r.preferred ? t('{name} is now the preferred hotel for {scope}', { name: r.name || t('Hotel'), scope: r.scope ?? '' }) : t('{name} is no longer preferred', { name: r.name || t('Hotel') }))
+    else showToast('error', t(r.error || 'Could not update'))
     fetchRates()
   }
 
@@ -483,7 +496,7 @@ export default function HotelsContent() {
       }
     } catch (error) {
       console.error('Error fetching rates:', error)
-      showToast('error', 'Failed to load accommodation rates')
+      showToast('error', t('Failed to load accommodation rates'))
     } finally {
       setLoading(false)
     }
@@ -800,7 +813,7 @@ export default function HotelsContent() {
     // A rate IS its dated periods (migration 379): there is no default price
     // for the dates in between, so a rate with no period prices nothing.
     if (periods.length === 0) {
-      showToast('error', 'Add at least one rate period — the dates this hotel rate covers, and its price.')
+      showToast('error', t('Add at least one rate period — the dates this hotel rate covers, and its price.'))
       return
     }
     guard(async () => {
@@ -861,7 +874,7 @@ export default function HotelsContent() {
         const data = await response.json()
 
         if (!response.ok || !data.success) {
-          const errorMsg = data.error || data.hint || `HTTP error ${response.status}`
+          const errorMsg = t(data.error || data.hint || msg('HTTP error {status}'), { status: response.status })
           console.error('API error:', data)
           showToast('error', errorMsg)
           return
@@ -879,29 +892,29 @@ export default function HotelsContent() {
                 body: JSON.stringify({ table: 'accommodation_rates', id: data.data.id, preferred }),
               })
               const pr = await pref.json()
-              if (!pr.success) showToast('error', pr.error || 'Saved, but could not update Preferred')
+              if (!pr.success) showToast('error', t(pr.error || 'Saved, but could not update Preferred'))
             } catch {
-              showToast('error', 'Saved, but could not update Preferred')
+              showToast('error', t('Saved, but could not update Preferred'))
             }
           }
-          showToast('success', editingRate ? `${formData.property_name} updated!` : `${formData.property_name} created!`)
+          showToast('success', editingRate ? t('{name} updated!', { name: formData.property_name }) : t('{name} created!', { name: formData.property_name }, 'hotel'))
           setShowModal(false)
           fetchRates()
         } else {
-          showToast('error', 'No data returned from server. Check console for details.')
+          showToast('error', t('No data returned from server. Check console for details.'))
           console.error('No data in response:', data)
         }
       } catch (error) {
         console.error('Error saving rate:', error)
-        showToast('error', 'Failed to save accommodation rate')
+        showToast('error', t('Failed to save accommodation rate'))
       }
   })
   }
 
   // Delete rate
   const handleDelete = async (id: string, name: string) => {
-    const confirmed = await dialog.confirmDelete('Hotel', 
-      `Are you sure you want to delete "${name}"? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Hotel', undefined, 'delete'), 
+      t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: name })
     )
 
     if (!confirmed) return
@@ -914,14 +927,14 @@ export default function HotelsContent() {
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', `${name} deleted!`)
+        showToast('success', t('{name} deleted!', { name }, 'hotel'))
         fetchRates()
       } else {
-        await dialog.alert('Error', data.error || 'Failed to delete', 'warning')
+        await dialog.alert(t('Error'), t(data.error || 'Failed to delete'), 'warning')
       }
     } catch (error) {
       console.error('Error deleting rate:', error)
-      await dialog.alert('Error', 'Failed to delete. Please try again.', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete. Please try again.'), 'warning')
     }
   }
 
@@ -996,7 +1009,7 @@ export default function HotelsContent() {
     setPreferred(false)
     setActiveSupplementTab(rate.supplements && rate.supplements.length > 0 ? rate.supplements[0].type : null)
     setShowModal(true)
-    showToast('success', 'Hotel rate duplicated - modify and save as new')
+    showToast('success', t('Hotel rate duplicated - modify and save as new'))
   }
 
   // Export to CSV - exports all filtered hotels with full details
@@ -1052,8 +1065,8 @@ export default function HotelsContent() {
 
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds)
-    const confirmed = await dialog.confirmDelete('Hotels',
-      `Delete ${ids.length} selected rate(s)? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Hotels', undefined, 'delete'),
+      tn(ids.length, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })
     )
 
     if (!confirmed) return
@@ -1077,13 +1090,13 @@ export default function HotelsContent() {
       })
 
       if (failed === 0) {
-        showToast('success', `Deleted ${succeededIds.length} rate(s)`)
+        showToast('success', tn(succeededIds.length, { one: 'Deleted {count} rate(s)', other: 'Deleted {count} rate(s)' }))
       } else {
-        showToast('error', `Deleted ${succeededIds.length} of ${ids.length} — ${failed} failed`)
+        showToast('error', t('Deleted {done} of {total} — {failed} failed', { done: succeededIds.length, total: ids.length, failed }))
       }
     } catch (error) {
       console.error('Error bulk deleting rates:', error)
-      showToast('error', 'Failed to delete selected rates')
+      showToast('error', t('Failed to delete selected rates'))
     } finally {
       setBulkDeleting(false)
     }
@@ -1107,7 +1120,7 @@ export default function HotelsContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading hotels...</p>
+          <p className="text-sm text-gray-600">{t('Loading hotels...')}</p>
         </div>
       </div>
     )
@@ -1124,34 +1137,34 @@ export default function HotelsContent() {
 
       <RatePageHeader
         icon={Building2}
-        title="Hotels"
-        subtitle={`${rates.length} ${rates.length === 1 ? 'hotel' : 'hotels'} · ${usedCities.length} ${usedCities.length === 1 ? 'city' : 'cities'}`}
+        title={t('Hotels')}
+        subtitle={`${tn(rates.length, { one: '{count} hotel', other: '{count} hotels' })} · ${tn(usedCities.length, { one: '{count} city', other: '{count} cities' })}`}
         table="accommodation_rates"
         onImported={fetchRates}
         extra={<>
-          <RateHeaderLink href="/rates/hotels/read-sheet" icon={FileText}>Read a rate sheet</RateHeaderLink>
-          <RateHeaderLink href="/suppliers?type=hotel" icon={Building2}>Hotel companies</RateHeaderLink>
+          <RateHeaderLink href="/rates/hotels/read-sheet" icon={FileText}>{t('Read a rate sheet')}</RateHeaderLink>
+          <RateHeaderLink href="/suppliers?type=hotel" icon={Building2}>{t('Hotel companies')}</RateHeaderLink>
         </>}
-        addLabel="Add hotel"
+        addLabel={t('Add hotel')}
         onAdd={handleAddNew}
       />
 
       <div className="container mx-auto px-4 lg:px-6 py-6">
         <RateStats stats={[
-          { label: 'Hotels', value: rates.length },
-          { label: 'Active', value: activeRates, tone: 'green' },
-          { label: 'Linked to a company', value: linkedRates },
-          { label: 'Avg. double (low season)', value: fmtAverage(avgRate) },
-          { label: 'Cities', value: usedCities.length },
+          { label: t('Hotels'), value: rates.length },
+          { label: t('Active', undefined, 'several'), value: activeRates, tone: 'green' },
+          { label: t('Linked to a company'), value: linkedRates },
+          { label: t('Avg. double (low season)'), value: fmtAverage(avgRate) },
+          { label: t('Cities'), value: usedCities.length },
         ]} />
 
         {/* Search, Filters & View Toggle */}
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-3 mb-4">
-          <div className="flex flex-col md:flex-row gap-3">
+          <div className="flex flex-col md:flex-row md:flex-wrap gap-3">
             <div className="flex-1 relative min-w-[14rem]">
               <input
                 type="text"
-                placeholder="Search by hotel name, code, company, or contact..."
+                placeholder={t('Search by hotel name, code, company, or contact...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
@@ -1165,7 +1178,7 @@ export default function HotelsContent() {
                 onChange={(e) => setSelectedCity(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none"
               >
-                <option value="all">All Cities</option>
+                <option value="all">{t('All Cities')}</option>
                 {usedCities.map(city => (
                   <option key={city} value={city}>{city}</option>
                 ))}
@@ -1176,7 +1189,7 @@ export default function HotelsContent() {
             {zones.length > 0 && (
               <label className="flex items-center gap-1.5 text-sm text-gray-600 whitespace-nowrap">
                 <input type="checkbox" checked={noAreaOnly} onChange={e => setNoAreaOnly(e.target.checked)} className="rounded border-gray-300" />
-                No area yet
+                {t('No area yet')}
               </label>
             )}
 
@@ -1187,7 +1200,7 @@ export default function HotelsContent() {
                 onChange={(e) => setSelectedSupplier(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none"
               >
-                <option value="all">All Companies</option>
+                <option value="all">{t('All Companies')}</option>
                 {suppliers.map(s => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
@@ -1197,7 +1210,7 @@ export default function HotelsContent() {
 
             {/* Tier Filter */}
             <div className="relative">
-              <VocabSelect kind="tier" value={filterTier || 'all'} onChange={v => setFilterTier(v === 'all' ? null : v)} emptyValue="all" placeholder="All Tiers" className="w-full md:w-36 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none pr-8" />
+              <VocabSelect kind="tier" value={filterTier || 'all'} onChange={v => setFilterTier(v === 'all' ? null : v)} emptyValue="all" placeholder={t('All Tiers')} className="w-full md:w-36 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none pr-8" />
               <Crown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             </div>
 
@@ -1210,7 +1223,7 @@ export default function HotelsContent() {
                   : 'bg-white border border-green-300 text-green-700'
               }`}
             >
-              {showInactive ? 'Show All' : 'Active Only'}
+              {showInactive ? t('Show All') : t('Active Only')}
             </button>
 
             {/* View Toggle */}
@@ -1218,21 +1231,21 @@ export default function HotelsContent() {
               <button
                 onClick={() => setViewMode('table')}
                 className={`p-1.5 rounded ${viewMode === 'table' ? 'bg-white shadow text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Table View"
+                title={t('Table View')}
               >
                 <Table2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode('cards')}
                 className={`p-1.5 rounded ${viewMode === 'cards' ? 'bg-white shadow text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Card View"
+                title={t('Card View')}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode('compact')}
                 className={`p-1.5 rounded ${viewMode === 'compact' ? 'bg-white shadow text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Compact View"
+                title={t('Compact View')}
               >
                 <List className="w-4 h-4" />
               </button>
@@ -1241,7 +1254,7 @@ export default function HotelsContent() {
 
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
-              Showing <span className="font-bold text-gray-900">{filteredRates.length}</span> of {rates.length} hotels
+              <SentenceWith text={t('Showing {shown} of {total} hotels', { total: rates.length })} parts={{ shown: <span className="font-bold text-gray-900">{filteredRates.length}</span> }} />
             </p>
           </div>
         </div>
@@ -1249,13 +1262,13 @@ export default function HotelsContent() {
         {/* Bulk Action Bar */}
         {selectedIds.size > 0 && (
           <div className="bg-white rounded-lg shadow-md border border-gray-200 p-3 mb-4 flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-700">{selectedIds.size} selected</span>
+            <span className="text-sm font-medium text-gray-700">{t('{count} selected', { count: selectedIds.size })}</span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSelectedIds(new Set())}
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium"
               >
-                Clear selection
+                {t('Clear selection')}
               </button>
               <button
                 onClick={handleBulkDelete}
@@ -1263,7 +1276,7 @@ export default function HotelsContent() {
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Trash2 className="w-4 h-4" />
-                {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+                {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
               </button>
             </div>
           </div>
@@ -1282,18 +1295,18 @@ export default function HotelsContent() {
                         checked={allFilteredSelected}
                         onChange={toggleSelectAll}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-600"
-                        aria-label="Select all hotels"
+                        aria-label={t('Select all hotels')}
                       />
                     </th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 min-w-[13rem]">Hotel</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Company</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Tier</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Board</th>
-                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">PP Dbl</th>
-                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Peak PP Dbl</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 min-w-[13rem]">{t('Hotel')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Company')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Tier')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Board', undefined, 'hotel')}</th>
+                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('PP Dbl')}</th>
+                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Peak PP Dbl')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -1306,7 +1319,7 @@ export default function HotelsContent() {
                           onChange={() => toggleSelect(rate.id)}
                           onClick={(e) => e.stopPropagation()}
                           className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-600"
-                          aria-label={`Select ${rate.property_name}`}
+                          aria-label={t('Select {name}', { name: rate.property_name })}
                         />
                       </td>
                       <td className="px-4 py-3">
@@ -1339,7 +1352,7 @@ export default function HotelsContent() {
                         </span>
                         {rate.zone
                           ? <span className="block mt-1 text-xs text-gray-500">{zoneLabel(zones, rate.city, rate.zone)}</span>
-                          : zonesOfCity(zones, rate.city).length > 0 && <span className="block mt-1 text-xs text-amber-700">No area yet</span>}
+                          : zonesOfCity(zones, rate.city).length > 0 && <span className="block mt-1 text-xs text-amber-700">{t('No area yet')}</span>}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">
@@ -1362,7 +1375,7 @@ export default function HotelsContent() {
                             ? 'bg-green-100 text-green-800' 
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {rate.is_active ? 'Active' : 'Inactive'}
+                          {rate.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -1371,21 +1384,21 @@ export default function HotelsContent() {
                           <button
                             onClick={() => handleEdit(rate)}
                             className="p-1.5 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded transition-colors"
-                            title="Edit"
+                            title={t('Edit')}
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleClone(rate)}
                             className="p-1.5 text-gray-500 hover:text-green-600 hover:bg-green-50 rounded transition-colors"
-                            title="Duplicate"
+                            title={t('Duplicate')}
                           >
                             <Copy className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(rate.id, rate.property_name)}
                             className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                            title="Delete"
+                            title={t('Delete')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1397,12 +1410,12 @@ export default function HotelsContent() {
                     <tr>
                       <td colSpan={10} className="px-4 py-12 text-center text-gray-500">
                         <Building2 className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm font-medium">No hotels found</p>
+                        <p className="text-sm font-medium">{t('No hotels found')}</p>
                         <button
                           onClick={handleAddNew}
                           className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
                         >
-                          Add Your First Hotel
+                          {t('Add Your First Hotel')}
                         </button>
                       </td>
                     </tr>
@@ -1441,7 +1454,7 @@ export default function HotelsContent() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </div>
 
@@ -1484,11 +1497,11 @@ export default function HotelsContent() {
                     <div className="pt-3 border-t border-gray-100 space-y-2">
                       <div className="grid grid-cols-2 gap-2">
                         <div className="text-center">
-                          <p className="text-xs text-blue-600 font-medium">PP Dbl now</p>
+                          <p className="text-xs text-blue-600 font-medium">{t('PP Dbl now')}</p>
                           <p className="text-sm font-bold text-gray-700">{ppdCell(rate, 'current')}</p>
                         </div>
                         <div className="text-center">
-                          <p className="text-xs text-red-600 font-medium">Peak</p>
+                          <p className="text-xs text-red-600 font-medium">{t('Peak')}</p>
                           <p className="text-sm font-bold text-gray-700">{ppdCell(rate, 'top')}</p>
                         </div>
                       </div>
@@ -1512,21 +1525,21 @@ export default function HotelsContent() {
                       className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
                     >
                       <Edit className="w-4 h-4" />
-                      Edit
+                      {t('Edit')}
                     </button>
                     <button
                       onClick={() => handleClone(rate)}
                       className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-green-600 hover:bg-green-50 transition-colors"
                     >
                       <Copy className="w-4 h-4" />
-                      Clone
+                      {t('Clone')}
                     </button>
                     <button
                       onClick={() => handleDelete(rate.id, rate.property_name)}
                       className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 </div>
@@ -1577,21 +1590,21 @@ export default function HotelsContent() {
                       <button
                         onClick={() => handleEdit(rate)}
                         className="p-1 text-gray-400 hover:text-primary-600 transition-colors"
-                        title="Edit"
+                        title={t('Edit')}
                       >
                         <Edit className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleClone(rate)}
                         className="p-1 text-gray-400 hover:text-green-600 transition-colors"
-                        title="Duplicate"
+                        title={t('Duplicate')}
                       >
                         <Copy className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(rate.id, rate.property_name)}
                         className="p-1 text-gray-400 hover:text-red-600 transition-colors"
-                        title="Delete"
+                        title={t('Delete')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1623,7 +1636,7 @@ export default function HotelsContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between z-10">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingRate ? 'Edit Hotel' : 'Add New Hotel'}
+                {editingRate ? t('Edit Hotel') : t('Add New Hotel')}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -1638,40 +1651,40 @@ export default function HotelsContent() {
               <div className="mb-6">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">1</span>
-                  Hotel Information
+                  {t('Hotel Information')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Company / Supplier</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Company / Supplier')}</label>
                     <select
                       value={formData.supplier_id}
                       onChange={(e) => handleSupplierSelect(e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     >
-                      <option value="">Select company (optional)...</option>
+                      <option value="">{t('Select company (optional)...')}</option>
                       {suppliers.map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
                     <p className="text-xs text-gray-500 mt-1">
                       <Link href="/suppliers?type=hotel" className="text-primary-600 hover:underline flex items-center gap-1 inline">
-                        <Plus className="w-3 h-3" /> Add new company
+                        <Plus className="w-3 h-3" /> {t('Add new company')}
                       </Link>
                     </p>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                     <input
                       type="text"
                       name="service_code"
                       value={formData.service_code}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm bg-gray-50"
-                      placeholder="Auto-generated"
+                      placeholder={t('Auto-generated')}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Hotel Name *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Hotel Name *')}</label>
                     {/* Supplier-HAS-properties: with a supplier chosen, the
                         hotel comes from that supplier's properties (Suppliers →
                         Properties). Typing a new name still works — the API
@@ -1683,7 +1696,7 @@ export default function HotelsContent() {
                           onChange={(e) => handleHotelPick(e.target.value)}
                           className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                         >
-                          <option value={NEW_PROPERTY}>+ New hotel…</option>
+                          <option value={NEW_PROPERTY}>{t('+ New hotel…')}</option>
                           {hotelProps.map(hp => (
                             <option key={hp.id} value={hp.id}>{hp.name}{hp.city ? ` (${hp.city})` : ''}</option>
                           ))}
@@ -1695,7 +1708,7 @@ export default function HotelsContent() {
                             value={formData.property_name}
                             onChange={handleChange}
                             required
-                            placeholder="e.g., Hilton Cairo Heliopolis"
+                            placeholder={t('e.g., Hilton Cairo Heliopolis')}
                             className="w-full px-3 py-2 mt-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                           />
                         )}
@@ -1707,13 +1720,13 @@ export default function HotelsContent() {
                         value={formData.property_name}
                         onChange={handleChange}
                         required
-                        placeholder="e.g., Hilton Cairo Heliopolis"
+                        placeholder={t('e.g., Hilton Cairo Heliopolis')}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       />
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">City *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('City *')}</label>
                     <select
                       name="city"
                       value={formData.city}
@@ -1721,7 +1734,7 @@ export default function HotelsContent() {
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     >
-                      <option value="">Select City...</option>
+                      <option value="">{t('Select City...')}</option>
                       {cityOptionsFor(cityOptions, formData.city || '').map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
@@ -1729,7 +1742,7 @@ export default function HotelsContent() {
                   </div>
                   {zonesOfCity(zones, formData.city).length > 0 && (
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Area *</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Area *')}</label>
                       <select
                         name="zone"
                         value={formData.zone}
@@ -1737,12 +1750,12 @@ export default function HotelsContent() {
                         required
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       >
-                        <option value="">Select area…</option>
+                        <option value="">{t('Select area…')}</option>
                         {zonesOfCity(zones, formData.city).sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.rank - b.rank).map(z => (
-                          <option key={z.key} value={z.key}>{z.label}{z.is_default ? ' (default)' : ''}</option>
+                          <option key={z.key} value={z.key}>{z.label}{z.is_default ? t(' (default)') : ''}</option>
                         ))}
                       </select>
-                      <p className="mt-1 text-xs text-gray-500">Where in {formData.city} the hotel is. Transfers to it are priced for this area.</p>
+                      <p className="mt-1 text-xs text-gray-500">{t('Where in {city} the hotel is. Transfers to it are priced for this area.', { city: formData.city })}</p>
                       <ZoneSuggestionHint
                         propertyId={formData.property_id}
                         city={formData.city}
@@ -1754,13 +1767,13 @@ export default function HotelsContent() {
                     </div>
                   )}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Property Type *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Property Type *')}</label>
                     <VocabSelect kind="hotel_property_type" name="property_type" value={formData.property_type} onChange={v => setFormData({ ...formData, property_type: v })} required placeholder={null}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
                   </div>
                   <RateCurrencyField compact value={rateCurrency} onChange={setRateCurrency} />
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Board Basis</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Board Basis')}</label>
                     <VocabSelect kind="board_basis" name="board_basis" value={formData.board_basis} onChange={v => setFormData({ ...formData, board_basis: v })} placeholder={null}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
                   </div>
@@ -1771,77 +1784,77 @@ export default function HotelsContent() {
               <div className="mb-6">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">2</span>
-                  Hotel Contacts
+                  {t('Hotel Contacts')}
                 </h3>
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
                         <User className="w-3 h-3 inline mr-1" />
-                        Sales Contact Name
+                        {t('Sales Contact Name')}
                       </label>
                       <input
                         type="text"
                         name="contact_name"
                         value={formData.contact_name}
                         onChange={handleChange}
-                        placeholder="e.g., Ahmed Hassan"
+                        placeholder={t('e.g., Ahmed Hassan')}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
                         <Mail className="w-3 h-3 inline mr-1" />
-                        Sales Email
+                        {t('Sales Email')}
                       </label>
                       <input
                         type="email"
                         name="contact_email"
                         value={formData.contact_email}
                         onChange={handleChange}
-                        placeholder="sales@hotel.com"
+                        placeholder={t('sales@hotel.com')}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
                         <Phone className="w-3 h-3 inline mr-1" />
-                        Sales Phone
+                        {t('Sales Phone')}
                       </label>
                       <input
                         type="tel"
                         name="contact_phone"
                         value={formData.contact_phone}
                         onChange={handleChange}
-                        placeholder="+20 xxx xxx xxxx"
+                        placeholder={t('+20 xxx xxx xxxx')}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
                         <AtSign className="w-3 h-3 inline mr-1" />
-                        Reservations Email
+                        {t('Reservations Email')}
                       </label>
                       <input
                         type="email"
                         name="reservations_email"
                         value={formData.reservations_email}
                         onChange={handleChange}
-                        placeholder="reservations@hotel.com"
+                        placeholder={t('reservations@hotel.com')}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       />
                     </div>
                     <div className="md:col-span-2">
                       <label className="block text-xs font-medium text-gray-600 mb-1">
                         <Phone className="w-3 h-3 inline mr-1" />
-                        Reservations Phone
+                        {t('Reservations Phone')}
                       </label>
                       <input
                         type="tel"
                         name="reservations_phone"
                         value={formData.reservations_phone}
                         onChange={handleChange}
-                        placeholder="+20 xxx xxx xxxx"
+                        placeholder={t('+20 xxx xxx xxxx')}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                       />
                     </div>
@@ -1853,7 +1866,7 @@ export default function HotelsContent() {
               <div className="mb-6">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-xs font-bold">3</span>
-                  Service Tier
+                  {t('Service Tier')}
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   <TierPicker value={formData.tier} onChange={tier => setFormData({ ...formData, tier })} />
@@ -1882,16 +1895,16 @@ export default function HotelsContent() {
               <div className="mb-6">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">7</span>
-                  Supplements
-                  <span className="text-xs font-normal text-gray-500 ml-2">(Optional add-ons per night)</span>
+                  {t('Supplements')}
+                  <span className="text-xs font-normal text-gray-500 ml-2">{t('(Optional add-ons per night)')}</span>
                 </h3>
                 <p className="text-xs text-gray-500 -mt-2 mb-3">
-                  Offered in the Quote Builder under Hotel Services on nights at this hotel, per person per night — the low, high or peak price by the season of the hotel&apos;s rate period. Never added on their own.
+                  {t("Offered in the Quote Builder under Hotel Services on nights at this hotel, per person per night — the low, high or peak price by the season of the hotel's rate period. Never added on their own.")}
                 </p>
                 <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
                   {/* Add Supplement Dropdown */}
                   <div className="mb-4">
-                    <label className="block text-xs font-medium text-primary-700 mb-2">Add Supplement</label>
+                    <label className="block text-xs font-medium text-primary-700 mb-2">{t('Add Supplement')}</label>
                     <div className="relative">
                       <select
                         value=""
@@ -1900,15 +1913,15 @@ export default function HotelsContent() {
                             handleAddSupplement(e.target.value as SupplementType)
                           }
                         }}
-                        title="Select a supplement to add"
+                        title={t('Select a supplement to add')}
                         className="w-full md:w-64 px-3 py-2 text-sm border border-primary-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white appearance-none"
                       >
-                        <option value="">Select a supplement to add...</option>
+                        <option value="">{t('Select a supplement to add...')}</option>
                         {/* The agency's list (Settings → Your vocabulary → Hotel
                             supplements); an entry's note is its group. */}
                         {supplementItems.filter(opt => !formData.supplements.some(s => s.type === opt.key)).map(opt => (
                           <option key={opt.key} value={opt.key}>
-                            {opt.description ? `${opt.description}: ` : ''}{opt.label}
+                            {opt.description ? `${t(opt.description)}: ` : ''}{t(opt.label)}
                           </option>
                         ))}
                       </select>
@@ -1951,14 +1964,14 @@ export default function HotelsContent() {
                             if (!activeSupplement) return null
                             return (
                               <>
-                                <h4 className="text-sm font-semibold text-primary-800 mb-3">{supplementLabel(activeSupplement)} Rates (per person per night)</h4>
+                                <h4 className="text-sm font-semibold text-primary-800 mb-3">{t('{supplement} Rates (per person per night)', { supplement: supplementLabel(activeSupplement) })}</h4>
 
                                 {/* Low Season Supplement */}
                                 <div className="mb-3">
-                                  <p className="text-xs font-medium text-blue-700 mb-2">Low Season</p>
+                                  <p className="text-xs font-medium text-blue-700 mb-2">{t('Low Season')}</p>
                                   <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                      <label className="block text-xs text-gray-500 mb-1">EU ({rateSymbol})</label>
+                                      <label className="block text-xs text-gray-500 mb-1">{t('EU ({currency})', { currency: rateSymbol })}</label>
                                       <input
                                         type="number"
                                         value={activeSupplement.low_season.eur}
@@ -1970,7 +1983,7 @@ export default function HotelsContent() {
                                       />
                                     </div>
                                     <div>
-                                      <label className="block text-xs text-gray-500 mb-1">Non-EU ({rateSymbol})</label>
+                                      <label className="block text-xs text-gray-500 mb-1">{t('Non-EU ({currency})', { currency: rateSymbol })}</label>
                                       <input
                                         type="number"
                                         value={activeSupplement.low_season.non_eur}
@@ -1986,10 +1999,10 @@ export default function HotelsContent() {
 
                                 {/* High Season Supplement */}
                                 <div className="mb-3">
-                                  <p className="text-xs font-medium text-amber-700 mb-2">High Season</p>
+                                  <p className="text-xs font-medium text-amber-700 mb-2">{t('High Season')}</p>
                                   <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                      <label className="block text-xs text-gray-500 mb-1">EU ({rateSymbol})</label>
+                                      <label className="block text-xs text-gray-500 mb-1">{t('EU ({currency})', { currency: rateSymbol })}</label>
                                       <input
                                         type="number"
                                         value={activeSupplement.high_season.eur}
@@ -2001,7 +2014,7 @@ export default function HotelsContent() {
                                       />
                                     </div>
                                     <div>
-                                      <label className="block text-xs text-gray-500 mb-1">Non-EU ({rateSymbol})</label>
+                                      <label className="block text-xs text-gray-500 mb-1">{t('Non-EU ({currency})', { currency: rateSymbol })}</label>
                                       <input
                                         type="number"
                                         value={activeSupplement.high_season.non_eur}
@@ -2017,10 +2030,10 @@ export default function HotelsContent() {
 
                                 {/* Peak Season Supplement */}
                                 <div>
-                                  <p className="text-xs font-medium text-red-700 mb-2">Peak Season</p>
+                                  <p className="text-xs font-medium text-red-700 mb-2">{t('Peak Season')}</p>
                                   <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                      <label className="block text-xs text-gray-500 mb-1">EU ({rateSymbol})</label>
+                                      <label className="block text-xs text-gray-500 mb-1">{t('EU ({currency})', { currency: rateSymbol })}</label>
                                       <input
                                         type="number"
                                         value={activeSupplement.peak_season.eur}
@@ -2032,7 +2045,7 @@ export default function HotelsContent() {
                                       />
                                     </div>
                                     <div>
-                                      <label className="block text-xs text-gray-500 mb-1">Non-EU ({rateSymbol})</label>
+                                      <label className="block text-xs text-gray-500 mb-1">{t('Non-EU ({currency})', { currency: rateSymbol })}</label>
                                       <input
                                         type="number"
                                         value={activeSupplement.peak_season.non_eur}
@@ -2054,7 +2067,7 @@ export default function HotelsContent() {
                   )}
 
                   {formData.supplements.length === 0 && (
-                    <p className="text-sm text-primary-600 italic">No supplements added. Use the dropdown above to add view supplements, meal plans, or room upgrades.</p>
+                    <p className="text-sm text-primary-600 italic">{t('No supplements added. Use the dropdown above to add view supplements, meal plans, or room upgrades.')}</p>
                   )}
                 </div>
               </div>
@@ -2063,29 +2076,29 @@ export default function HotelsContent() {
               <div className="mb-6">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">8</span>
-                  Rate Card Validity
-                  <span className="text-xs font-normal text-gray-500 ml-2">(When this rate sheet expires)</span>
+                  {t('Rate Card Validity')}
+                  <span className="text-xs font-normal text-gray-500 ml-2">{t('(When this rate sheet expires)')}</span>
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid From')}</label>
                     <input
                       type="date"
                       name="rate_valid_from"
                       value={formData.rate_valid_from}
                       onChange={handleChange}
-                      title="Rate card valid from date"
+                      title={t('Rate card valid from date')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid To')}</label>
                     <input
                       type="date"
                       name="rate_valid_to"
                       value={formData.rate_valid_to}
                       onChange={handleChange}
-                      title="Rate card valid to date"
+                      title={t('Rate card valid to date')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     />
                   </div>
@@ -2094,14 +2107,14 @@ export default function HotelsContent() {
 
               {/* Notes & Status */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea
                   name="notes"
                   value={formData.notes}
                   onChange={handleChange}
                   rows={2}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                  placeholder="Additional information..."
+                  placeholder={t('Additional information...')}
                 />
               </div>
 
@@ -2114,7 +2127,7 @@ export default function HotelsContent() {
                     onChange={handleCheckboxChange}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                   />
-                  <span className="text-sm font-medium text-gray-700">Active (available for bookings)</span>
+                  <span className="text-sm font-medium text-gray-700">{t('Active (available for bookings)')}</span>
                 </label>
               </div>
 
@@ -2128,10 +2141,10 @@ export default function HotelsContent() {
                   />
                   <span className="text-sm">
                     <span className="inline-flex items-center gap-1 font-medium text-gray-700">
-                      <Star className="w-4 h-4 text-amber-500" /> Preferred hotel for this city &amp; tier
+                      <Star className="w-4 h-4 text-amber-500" /> {t('Preferred hotel for this city & tier')}
                     </span>
                     <span className="block text-xs text-gray-500">
-                      The engine picks this hotel when several fit the same city and tier. Setting it clears the star on the others.
+                      {t('The engine picks this hotel when several fit the same city and tier. Setting it clears the star on the others.')}
                     </span>
                   </span>
                 </label>
@@ -2144,14 +2157,14 @@ export default function HotelsContent() {
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit" disabled={submitting}
                   className="flex-1 px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium transition-colors flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  {editingRate ? 'Update Hotel' : 'Create Hotel'}
+                  {editingRate ? t('Update Hotel') : t('Create Hotel')}
                 </button>
               </div>
             </form>
@@ -2159,13 +2172,7 @@ export default function HotelsContent() {
         </div>
       )}
 
-      <style jsx>{`
-        @keyframes slide-in {
-          from { transform: translateX(100%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-        .animate-slide-in { animation: slide-in 0.3s ease-out; }
-      `}</style>
+      <style jsx>{SLIDE_IN}</style>
     </div>
   )
 }

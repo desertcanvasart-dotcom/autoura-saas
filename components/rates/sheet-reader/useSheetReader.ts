@@ -5,6 +5,7 @@
 // the original. The pages add what a ship or a hotel needs.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { msg } from '@/lib/i18n/core'
 import type { OfferAnswers, Place } from '@/lib/rates/sheet-reader/cruise-sheet'
 import { acceptedPeriods, isAccepted, tooManyPeriods, type PlannedCore } from '@/lib/rates/sheet-reader/plan-core'
 import { periodKey, type AcceptedPeriod } from '@/lib/rates/sheet-reader/merge-periods'
@@ -16,9 +17,9 @@ export interface Result { key: string; label: string; error: string }
 export interface SavedRate { id: string; created: boolean; ship_name?: string }
 
 async function answer<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init).catch(() => { throw new Error('No connection. Please try again.') })
+  const res = await fetch(url, init).catch(() => { throw new Error(msg('No connection. Please try again.')) })
   const body = await res.json().catch(() => null)
-  if (!res.ok || !body?.success) throw new Error(body?.error || 'Something went wrong. Please try again.')
+  if (!res.ok || !body?.success) throw new Error(body?.error || msg('Something went wrong. Please try again.'))
   return body.data as T
 }
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -89,7 +90,7 @@ export function useSheetReader<Sheet extends { currency: string }, Rate>(place: 
       setOriginal(from); setSheet(got)
       toTop()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'This sheet could not be read.')
+      setError(e instanceof Error ? e.message : msg('This sheet could not be read.'))
     } finally { setBusy('') }
   }
 
@@ -132,14 +133,14 @@ export function useSheetReader<Sheet extends { currency: string }, Rate>(place: 
           for (const p of r.periods) if (!isAccepted(p, choices, today)) nextChoices[`${key}|${periodKey(p.offer)}`] = false
         }
       } catch (e) {
-        done.push({ key: r.key, label: how.label(r), error: e instanceof Error ? e.message : 'Not saved.' })
+        done.push({ key: r.key, label: how.label(r), error: e instanceof Error ? e.message : msg('Not saved.') })
       }
     }
     setResults(done)
     try {
       await loadRates()
       setChoices(nextChoices); how.reloaded()
-    } catch { setError('Your rates could not be loaded again. Reload this page before saving more.') }
+    } catch { setError(msg('Your rates could not be loaded again. Reload this page before saving more.')) }
     if (done.some(d => !d.error) && kept !== 'kept') await keepOriginal()
     // The request then says its prices are in the rates. Only a note: no error if it fails.
     if (reply && done.some(d => !d.error)) {

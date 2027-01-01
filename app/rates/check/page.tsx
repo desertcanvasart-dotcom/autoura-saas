@@ -11,7 +11,16 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, CheckCircle2, Hotel, Truck } from 'lucide-react'
+import { msg } from '@/lib/i18n/core'
 import type { RateFinding } from '@/lib/rates/rate-checks'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+
+// The tiers and transport types a finding names, as the check writes them.
+const CHECKED_WORDS: Record<string, string> = {
+  budget: msg('Budget'), standard: msg('Standard'), deluxe: msg('Deluxe'), luxury: msg('Luxury'),
+  'airport transfer': msg('Airport Transfer'), 'full day': msg('Full Day'), 'half day': msg('Half Day'), 'day tour': msg('Day Tour'),
+  'day tour half': msg('Half Day'), 'day tour full': msg('Full Day'), 'intercity transfer': msg('Intercity Transfer'), 'sound light': msg('Sound & Light'),
+}
 
 interface CheckData { hotels: RateFinding[]; transport: RateFinding[] }
 
@@ -23,6 +32,8 @@ function Section({ title, icon, empty, items, href, fix }: {
   href: string
   fix: string
 }) {
+  const { t, language } = useI18n()
+  const keyWord = (key: string) => (language === 'en' ? key : t(CHECKED_WORDS[key] ?? key))
   return (
     <section className="bg-white rounded-lg border border-gray-200">
       <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
@@ -42,10 +53,10 @@ function Section({ title, icon, empty, items, href, fix }: {
             <li key={f.ids[0]} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-gray-900 truncate">{f.name}</p>
-                <p className="text-xs text-gray-500">{[f.city, f.reason].filter(Boolean).join(' · ')}</p>
+                <p className="text-xs text-gray-500">{[f.city, language === 'en' || !f.reasonPhrase ? f.reason : t(f.reasonPhrase.text, { ...f.reasonPhrase.vars, saved: keyWord(f.reasonPhrase.key) })].filter(Boolean).join(' · ')}</p>
               </div>
               <p className="text-xs text-gray-700">
-                <span className="capitalize">{f.current}</span> → <span className="capitalize font-medium">{f.expected}</span>?
+                <span className="capitalize">{keyWord(f.current)}</span> → <span className={`font-medium ${language === 'en' ? 'capitalize' : ''}`}>{f.expected.split(' or ').map(keyWord).join(` ${t('or')} `)}</span>?
               </p>
               <Link href={`${href}?q=${encodeURIComponent(f.name)}`} className="text-xs font-medium text-primary-700 hover:underline">
                 {fix}
@@ -59,55 +70,53 @@ function Section({ title, icon, empty, items, href, fix }: {
 }
 
 export default function RatesCheckPage() {
+  const { t } = useI18n()
   const [data, setData] = useState<CheckData | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/rates/check')
       .then(r => r.json())
-      .then(j => (j.success ? setData(j.data) : setError(j.error || 'Could not check rates')))
-      .catch(() => setError('Could not check rates'))
+      .then(j => (j.success ? setData(j.data) : setError(j.error || msg('Could not check rates'))))
+      .catch(() => setError(msg('Could not check rates')))
   }, [])
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Rates check</h1>
+        <h1 className="text-2xl font-semibold text-gray-900">{t('Rates check')}</h1>
         <p className="text-sm text-gray-600 mt-1">
-          Rates that look saved under the wrong category. The pricing grid and the itinerary parser go by a
-          hotel&apos;s tier and a transport rate&apos;s type, so these give the wrong hotel or the wrong transport
-          until they are fixed. Nothing here is changed for you.
+          {t("Rates that look saved under the wrong category. The pricing grid and the itinerary parser go by a hotel's tier and a transport rate's type, so these give the wrong hotel or the wrong transport until they are fixed. Nothing here is changed for you.")}
         </p>
       </div>
 
       {error && (
         <p className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          <AlertTriangle className="w-4 h-4" /> {error}
+          <AlertTriangle className="w-4 h-4" /> {t(error)}
         </p>
       )}
-      {!data && !error && <p className="text-sm text-gray-500">Checking rates…</p>}
+      {!data && !error && <p className="text-sm text-gray-500">{t('Checking rates…')}</p>}
 
       {data && (
         <>
           <Section
-            title="Hotels whose tier doesn't fit their stars"
+            title={t("Hotels whose tier doesn't fit their stars")}
             icon={<Hotel className="w-4 h-4 text-gray-500" />}
-            empty="Every hotel with a star rating sits in a tier that fits it."
+            empty={t('Every hotel with a star rating sits in a tier that fits it.')}
             items={data.hotels}
             href="/rates/hotels"
-            fix="Fix in Hotels"
+            fix={t('Fix in Hotels')}
           />
           <Section
-            title="Transport whose type contradicts its route"
+            title={t('Transport whose type contradicts its route')}
             icon={<Truck className="w-4 h-4 text-gray-500" />}
-            empty="No airport route or Full/Half day route is saved under another type."
+            empty={t('No airport route or Full/Half day route is saved under another type.')}
             items={data.transport}
             href="/rates/transportation"
-            fix="Fix in Transportation"
+            fix={t('Fix in Transportation')}
           />
           <p className="text-xs text-gray-500">
-            Hotels without a star rating can&apos;t be checked: new hotels default to Standard, so give each its stars
-            and the right tier in Rates → Hotels.
+            {t("Hotels without a star rating can't be checked: new hotels default to Standard, so give each its stars and the right tier in Rates → Hotels.")}
           </p>
         </>
       )}

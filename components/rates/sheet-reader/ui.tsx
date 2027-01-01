@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // py-0: the app's own padding for selects would cut the text at this height.
 export const INPUT = 'h-9 min-w-0 rounded-lg border border-gray-300 bg-white px-2.5 !py-0 text-sm focus:border-transparent focus:ring-2 focus:ring-primary-500 disabled:bg-gray-50'
@@ -26,8 +27,9 @@ export function Field({ label, children, className = '' }: { label: string; chil
 
 /** The words on the sheet a value came from. */
 export function Printed({ children }: { children: string }) {
+  const { t } = useI18n()
   if (!children) return null
-  return <p className="mt-1 break-words text-xs text-gray-500">On the sheet: “{children}”</p>
+  return <p className="mt-1 break-words text-xs text-gray-500">{t('On the sheet: “{words}”', { words: children })}</p>
 }
 
 export function Notice({ tone, children }: { tone: 'amber' | 'red' | 'green'; children: ReactNode }) {

@@ -12,6 +12,7 @@ import { seasonsForRow } from '@/lib/rates/rate-seasons'
 import { datedOffers, matchName, type CruiseSheet, type OfferAnswers, type SheetLine, type SheetPeriod } from './cruise-sheet'
 import { shift, type AcceptedPeriod } from './merge-periods'
 import { otherCurrency, planPeriods, type PlannedCore } from './plan-core'
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 
 /** Units and times are the cruise ones: a room is a cabin, a stay a cruise. */
 export interface HotelLine extends Omit<SheetLine, 'ship' | 'cabin' | 'nights'> {
@@ -84,10 +85,10 @@ export const daysIn = (r: Dates) =>
 /** A printed number of days that the dates, as printed, do not add up to:
  *  usually a date range read into the wrong season. Counted with or without
  *  the last day of each range. */
-export function wrongDays(p: Pick<HotelPeriod, 'ranges' | 'daysPrinted'>): string | null {
+export function wrongDays(p: Pick<HotelPeriod, 'ranges' | 'daysPrinted'>, { t }: Words = ENGLISH): string | null {
   const counted = p.ranges.reduce((n, r) => n + daysIn(r), 0)
   if (!p.daysPrinted || !counted || p.daysPrinted === counted || p.daysPrinted === counted - p.ranges.length) return null
-  return `The sheet says ${p.daysPrinted} days, and these dates are ${counted}.`
+  return t('The sheet says {printed} days, and these dates are {counted}.', { printed: p.daysPrinted, counted })
 }
 
 /** The periods by their nights: without the day of departure. */
@@ -151,7 +152,10 @@ export function planHotels(args: {
   answers: OfferAnswers
   companyCurrency: string
   boardLabel: (key: string) => string
+  words?: Words
 }): PlannedHotel[] {
+  const words = args.words ?? ENGLISH
+  const { t } = words
   const { sheet, links, answers } = args
   const periods = nightPeriods(sheet.periods)
   const out: PlannedHotel[] = []
@@ -160,30 +164,30 @@ export function planHotels(args: {
     const room = link && roomsOf(sheet, hotel).find(r => r.key === link.room)
     const rate = link?.isNew ? null : args.rates.find(r => r.id === link?.rateId) ?? null
     if (!room || (!link.isNew && !rate)) continue
-    const offers = datedOffers(periods, room.lines.map(i => sheet.lines[i]), l => l.nights, answers, 'hotel')
+    const offers = datedOffers(periods, room.lines.map(i => sheet.lines[i]), l => l.nights, answers, 'hotel', words)
     if (!offers.length) continue
     const priced = new Set(room.lines.flatMap(i => sheet.lines[i].prices.map(p => p.period)))
     sheet.periods.forEach((p, i) => {
-      const wrong = priced.has(p.id) && !p.datesConfirmed && wrongDays(p)
+      const wrong = priced.has(p.id) && !p.datesConfirmed && wrongDays(p, words)
       if (!wrong) return
-      for (const o of offers) if (periods[i].ranges.some(r => r.from === o.from && r.to === o.to)) o.problems.push(`${wrong} Correct them under Dates, or confirm them there.`)
+      for (const o of offers) if (periods[i].ranges.some(r => r.from === o.from && r.to === o.to)) o.problems.push(`${wrong} ${t('Correct them under Dates, or confirm them there.')}`)
     })
 
     const currency = rate?.rate_currency || args.companyCurrency
     const sameRate = hotelsOn(sheet).filter(h => rate && !links[h]?.isNew && links[h]?.rateId === rate.id)
     const blocked = (): string | null => {
-      if (!link.board) return 'Choose the meal plan of these prices.'
+      if (!link.board) return t('Choose the meal plan of these prices.')
       if (!rate) {
-        return !link.name.trim() ? 'Enter the name of the new hotel.' : !link.city ? 'Choose the city of the new hotel.'
-          : zonesOfCity(args.zones, link.city).length > 0 && !link.zone ? 'Choose the area of the new hotel.' : !link.tier ? 'Choose the tier of the new hotel.' : null
+        return !link.name.trim() ? t('Enter the name of the new hotel.') : !link.city ? t('Choose the city of the new hotel.')
+          : zonesOfCity(args.zones, link.city).length > 0 && !link.zone ? t('Choose the area of the new hotel.') : !link.tier ? t('Choose the tier of the new hotel.') : null
       }
-      if (sameRate.length > 1) return `${sameRate.join(' and ')} are both linked to this rate. Link only one of them.`
-      if (answers.currency && currency !== answers.currency) return otherCurrency(currency, answers.currency)
-      if (boardOf(rate) !== link.board) return `Your rate is ${args.boardLabel(boardOf(rate))} and these prices are ${args.boardLabel(link.board)}. One rate holds one meal plan. Choose another room or meal plan, or change the rate on the Hotels page first.`
+      if (sameRate.length > 1) return t('{names} are both linked to this rate. Link only one of them.', { names: sameRate.join(` ${t('and')} `) })
+      if (answers.currency && currency !== answers.currency) return otherCurrency(currency, answers.currency, words)
+      if (boardOf(rate) !== link.board) return t('Your rate is {saved} and these prices are {read}. One rate holds one meal plan. Choose another room or meal plan, or change the rate on the Hotels page first.', { saved: args.boardLabel(boardOf(rate)), read: args.boardLabel(link.board) })
       return null
     }
     out.push({
-      ...planPeriods(rate ? `${rate.id}|${hotel}` : `new|${hotel}`, rate ? seasonsForRow(rate, 'accommodation') : [], offers),
+      ...planPeriods(rate ? `${rate.id}|${hotel}` : `new|${hotel}`, rate ? seasonsForRow(rate, 'accommodation') : [], offers, words),
       hotel, rate, link, room: room.room, name: rate ? hotelName(rate) : link.name.trim(), city: rate ? rate.city ?? '' : link.city, blocked: blocked(),
     })
   }
