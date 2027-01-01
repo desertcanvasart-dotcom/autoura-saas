@@ -10,9 +10,9 @@ import { RELEASED_LANGUAGES, UI_LANGUAGES, isUiLanguage, type UiLanguage } from 
 const PREVIEW = 'autoura.language.preview'
 
 /**
- * The person's own language, on Profile. While only English is released the
- * card shows to platform staff, to anyone who has already chosen, and on a
- * browser that opened /settings/profile?languages=preview.
+ * The person's own language, on Profile: the released languages. One still
+ * being built is also offered to platform staff, to anyone who has already
+ * chosen it, and on a browser that opened /settings/profile?languages=preview.
  */
 export default function LanguageSetting() {
   const { user, isSuperAdmin } = useAuth()
@@ -28,7 +28,9 @@ export default function LanguageSetting() {
   }, [])
 
   const chosen: unknown = user?.user_metadata?.ui_language
-  if (!(RELEASED_LANGUAGES.length > 1 || isSuperAdmin || preview || isUiLanguage(chosen))) return null
+  const all = isSuperAdmin || preview
+  const offered = (Object.keys(UI_LANGUAGES) as UiLanguage[]).filter(code => all || RELEASED_LANGUAGES.includes(code) || code === chosen)
+  if (offered.length < 2) return null
 
   const choose = async (next: UiLanguage) => {
     setSaving(true)
@@ -48,7 +50,7 @@ export default function LanguageSetting() {
         {t('Language')}
       </label>
       <p className="text-xs text-gray-500 mt-1">
-        {t('The language of your own screens. It does not change what your clients receive. Some screens are still in English.')}
+        {t('The language of your own screens. It does not change what your clients receive.')}
       </p>
       <select
         id="ui-language"
@@ -57,8 +59,8 @@ export default function LanguageSetting() {
         onChange={e => void choose(e.target.value as UiLanguage)}
         className="mt-3 w-full max-w-xs px-3 py-2 text-sm border border-gray-200 rounded-md bg-white"
       >
-        {Object.entries(UI_LANGUAGES).map(([code, info]) => (
-          <option key={code} value={code}>{info.name}</option>
+        {offered.map(code => (
+          <option key={code} value={code}>{UI_LANGUAGES[code].name}</option>
         ))}
       </select>
     </div>

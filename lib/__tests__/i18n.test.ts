@@ -566,9 +566,10 @@ describe('choosing and writing a language', () => {
   it('follows the person, then a released company language, then English', () => {
     expect(resolveUiLanguage('es', 'en')).toBe('es')
     expect(resolveUiLanguage('en', 'es')).toBe('en')
-    // Spanish is not released: a company that asked for it at sign-up stays
-    // English until the daily screens are translated.
-    expect(resolveUiLanguage(undefined, 'es')).toBe('en')
+    // Spanish is released: a company that chose it has its team in Spanish.
+    expect(resolveUiLanguage(undefined, 'es')).toBe('es')
+    // French is not built: a company that asked for it at sign-up stays English.
+    expect(resolveUiLanguage(undefined, 'fr')).toBe('en')
     expect(resolveUiLanguage('xx', null)).toBe('en')
   })
 

@@ -60,6 +60,8 @@ interface Tenant {
   /** The company's IANA timezone (Settings → Organization). Server-side
    *  "today" follows it (lib/tenant-today). NULL / 'UTC' by default. */
   timezone?: string | null
+  /** The language the team's screens start in (migration 229); each person can choose their own. */
+  locale?: string | null
   created_at: string | null
   updated_at: string | null
 }
