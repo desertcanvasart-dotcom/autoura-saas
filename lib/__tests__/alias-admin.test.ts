@@ -159,13 +159,19 @@ describe('canonicalParts', () => {
 describe('the screen only loads what a browser can hold', () => {
   const read = async (p: string) => (await import('node:fs')).readFileSync((await import('node:path')).join(process.cwd(), p), 'utf8')
   const imports = (src: string) => [...src.matchAll(/^import\s[^'"]*['"]([^'"]+)['"]/gm)].map(m => m[1])
+  // Marking a phrase for translation is safe in a browser: that file imports nothing itself.
+  const WORDS = '@/lib/i18n/core'
 
-  it('alias-shared imports nothing at all', async () => {
-    expect(imports(await read('lib/pricing/alias-shared.ts'))).toEqual([])
+  it('the phrase marker imports nothing at all', async () => {
+    expect(imports(await read('lib/i18n/core.ts'))).toEqual([])
   })
 
-  it('alias-admin-access imports nothing at all', async () => {
-    expect(imports(await read('lib/pricing/alias-admin-access.ts'))).toEqual([])
+  it('alias-shared imports nothing but the phrase marker', async () => {
+    expect(imports(await read('lib/pricing/alias-shared.ts')).filter(i => i !== WORDS)).toEqual([])
+  })
+
+  it('alias-admin-access imports nothing but the phrase marker', async () => {
+    expect(imports(await read('lib/pricing/alias-admin-access.ts')).filter(i => i !== WORDS)).toEqual([])
   })
 
   it('the page takes its alias helpers from those two, never from the server-side module', async () => {

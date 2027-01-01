@@ -108,7 +108,7 @@ export default function ContentLibraryPage() {
   async function fetchCategories() {
     try {
       const response = await fetch('/api/content-library/categories?include_count=true')
-      if (!response.ok) throw new Error(t('Failed to fetch categories'))
+      if (!response.ok) throw new Error(msg('Failed to fetch categories'))
       const data = await response.json()
       setCategories(data)
     } catch (err) {

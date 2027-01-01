@@ -113,7 +113,7 @@ export default function WritingRulesPage() {
   async function fetchRules() {
     try {
       const response = await fetch('/api/content-library/writing-rules')
-      if (!response.ok) throw new Error(t('Failed to fetch rules'))
+      if (!response.ok) throw new Error(msg('Failed to fetch rules'))
       const data = await response.json()
       setRules(data)
     } catch (err) {

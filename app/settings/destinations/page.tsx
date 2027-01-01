@@ -55,7 +55,7 @@ export default function DestinationSettingsPage() {
       if (json?.success) setCatalog(json.data)
       else setNotice({ kind: 'error', text: json?.error || msg('Failed to load destinations') })
     } catch {
-      setNotice({ kind: 'error', text: t('Failed to load destinations') })
+      setNotice({ kind: 'error', text: msg('Failed to load destinations') })
     } finally {
       setLoading(false)
     }
