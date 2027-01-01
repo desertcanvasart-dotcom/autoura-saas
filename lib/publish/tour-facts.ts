@@ -16,6 +16,7 @@
 // assembleTourFacts() is pure (tested without a database or the engine);
 // loadTourFacts() gathers its inputs.
 
+import { msg } from '@/lib/i18n/core'
 import type { TourFacts } from './contract'
 import { fromPriceOf, rateForLanguage, runEngine, type SavedRate, type TierResults } from './public-rate'
 
@@ -256,10 +257,10 @@ export function assembleTourFacts(input: FactsInput): TourFacts {
 
   // ----- the thin-page rule (D7) -----
   const reasons: string[] = []
-  if (days.length === 0) reasons.push('The tour has no days.')
-  if (inclusions.length === 0) reasons.push('The tour lists nothing it includes.')
-  if (price.status !== 'available') reasons.push(input.publicRate ? 'The public price was approved in another currency — review it and publish it again.' : noRateReason(languageNames([input.language], 'en')[0] ?? input.language))
-  if (t.is_active === false) reasons.push('The tour is switched off.')
+  if (days.length === 0) reasons.push(msg('The tour has no days.'))
+  if (inclusions.length === 0) reasons.push(msg('The tour lists nothing it includes.'))
+  if (price.status !== 'available') reasons.push(input.publicRate ? msg('The public price was approved in another currency — review it and publish it again.') : noRateReason(languageNames([input.language], 'en')[0] ?? input.language))
+  if (t.is_active === false) reasons.push(msg('The tour is switched off.'))
 
   return {
     durationDays: Math.max(1, t.duration_days || days.length || 1),

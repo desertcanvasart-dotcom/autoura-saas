@@ -15,6 +15,8 @@
 //     reviews (the renderer's Reviews block).
 // Env: GOOGLE_MAPS_API_KEY (web service). Without it, nothing shows.
 
+import { msg } from '@/lib/i18n/core'
+
 const API = 'https://places.googleapis.com/v1'
 /** How long fetched reviews are held (memory only). Google's Maps Service
  *  Terms govern caching; one constant to change if they say otherwise. */
@@ -115,7 +117,7 @@ export async function placeReviews(placeId: string, language: string, opts: { ap
 /** Find the agency's business on Google, to pick its place. */
 export async function searchPlaces(query: string, opts: { apiKey?: string; fetchImpl?: typeof fetch } = {}): Promise<PlaceHit[]> {
   const apiKey = opts.apiKey ?? process.env.GOOGLE_MAPS_API_KEY
-  if (!apiKey) throw new Error('Google reviews are not switched on yet — contact Autoura.')
+  if (!apiKey) throw new Error(msg('Google reviews are not switched on yet — contact Autoura.'))
   const res = await (opts.fetchImpl ?? fetch)(`${API}/places:searchText`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress' },

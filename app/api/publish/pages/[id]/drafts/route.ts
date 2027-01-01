@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { withActor, jsonBody } from '@/lib/publish/admin-route'
 import { draftWithEngine, PublishError } from '@/lib/publish/admin'
 import { checkSharedRateLimit } from '@/lib/rate-limit-shared'
@@ -15,9 +16,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   return withActor('staff', async (db, actor) => {
     const kind = KINDS.find(k => k === body.kind) ?? null
     if (!kind) throw new PublishError(`Say which part: one of ${KINDS.join(', ')}.`, 400)
-    if (typeof body.language !== 'string') throw new PublishError('Say which language.', 400)
+    if (typeof body.language !== 'string') throw new PublishError(msg('Say which language.'), 400)
     const limit = await checkSharedRateLimit(`publish-draft:${actor.tenantId}`, 'publishDraftCompany')
-    if (!limit.success) throw new PublishError('Your company has asked for many drafts this hour — try again later.', 429)
+    if (!limit.success) throw new PublishError(msg('Your company has asked for many drafts this hour — try again later.'), 429)
     return draftWithEngine(db, actor, id, {
       language: body.language, kind,
       instruction: typeof body.instruction === 'string' ? body.instruction.slice(0, 1000) : null,

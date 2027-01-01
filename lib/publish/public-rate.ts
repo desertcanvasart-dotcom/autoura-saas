@@ -25,6 +25,7 @@
 //
 // Everything here is pure; loadRateProposal() gathers the engine's answer.
 
+import { msg } from '@/lib/i18n/core'
 import { z } from 'zod'
 import { calculateMultiTierPricing, type PricingResult } from '@/lib/auto-pricing-service'
 import type { MarkupByType } from '@/lib/pricing/markup'
@@ -221,9 +222,9 @@ export function proposePublicRate(input: {
   const empty = (reasons: string[]): RateProposal =>
     ({ currency: input.currency, tier: null, tierLabel: null, range: null, bands: [], missing: [], reasons })
   if (!input.groupSizes.some(s => usable(s.min) && usable(s.max))) {
-    return empty(['Set the tour’s group size — the fewest and the most travellers — so every count can be priced.'])
+    return empty([msg('Set the tour’s group size — the fewest and the most travellers — so every count can be priced.')])
   }
-  if (!candidates.length) return empty(['No tier of the tour could be priced — every rate it needs must be entered.'])
+  if (!candidates.length) return empty([msg('No tier of the tour could be priced — every rate it needs must be entered.')])
 
   const head = (c: Candidate) => c.perPax[0]?.perPerson ?? Infinity
   const best = candidates.reduce((a, b) => {

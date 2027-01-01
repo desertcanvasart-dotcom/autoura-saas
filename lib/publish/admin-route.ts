@@ -6,6 +6,7 @@
 // and edit; managers add pages, approve, reject and publish — PLAN §4), and a
 // broken rule comes back as its own message and status, not a 500.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied, type RoleLevel } from '@/lib/api-role-gate'
@@ -32,7 +33,7 @@ export async function withActor(level: RoleLevel | 'read', run: (db: Db, actor: 
     if (e instanceof PublishError && e.status !== 500) return NextResponse.json({ success: false, error: e.message }, { status: e.status })
     console.error('[publish admin]', e)
     if (e instanceof PublishError) return NextResponse.json({ success: false, error: failureSaid(e.message) }, { status: e.status })
-    return NextResponse.json({ success: false, error: 'Something went wrong' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Something went wrong') }, { status: 500 })
   }
 }
 
@@ -42,7 +43,7 @@ export async function withActor(level: RoleLevel | 'read', run: (db: Db, actor: 
  *  wrong reading the site."). */
 export function failureSaid(message: string): string {
   const what = message.split(': ')[0].trim().replace(/[.:]+$/, '')
-  if (!what) return 'Something went wrong'
+  if (!what) return msg('Something went wrong')
   return /^reading /.test(what) ? `Something went wrong ${what}.` : `${what}.`
 }
 

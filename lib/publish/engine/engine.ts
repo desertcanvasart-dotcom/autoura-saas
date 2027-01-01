@@ -18,6 +18,7 @@
 // Engine output is always a DRAFT: publishing needs a person's approval
 // (step 7), except the fact-only rule, which concerns facts, not this text.
 
+import { msg } from '@/lib/i18n/core'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { TourFacts } from '../contract'
 import { checkSegments, describeViolations, SUPPORTED_LANGUAGES, type CheckResult, type Segment } from './fact-check'
@@ -285,12 +286,12 @@ export async function draftNarrative(input: DraftInput, callModel: ModelCall): P
     try {
       json = JSON.parse(reply.text)
     } catch {
-      problems.push('The model\'s reply was not valid JSON.')
+      problems.push(msg('The model\'s reply was not valid JSON.'))
       break
     }
     const read = readReply(input.kind, json, slots, new Set(sourceIds), dayNumbers)
     if (!read) {
-      problems.push('The model\'s reply had no usable text.')
+      problems.push(msg('The model\'s reply had no usable text.'))
       break
     }
     const check = checkSegments(segmentsOf(read.content), checkOpts)
