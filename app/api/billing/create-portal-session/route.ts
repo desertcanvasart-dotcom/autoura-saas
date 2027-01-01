@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { createPortalSession } from '@/lib/stripe'
@@ -19,13 +20,13 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id, user } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
     if (!supabase || !user) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     if (!member || member.role !== 'owner') {
       return NextResponse.json({
         success: false,
-        error: 'Only tenant owners can manage billing'
+        error: msg('Only tenant owners can manage billing')
       }, { status: 403 })
     }
 
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
     if (subError || !subscription) {
       return NextResponse.json({
         success: false,
-        error: 'No active subscription found. Please subscribe to a plan first.'
+        error: msg('No active subscription found. Please subscribe to a plan first.')
       }, { status: 404 })
     }
 

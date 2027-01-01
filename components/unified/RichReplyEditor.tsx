@@ -1,5 +1,6 @@
 'use client'
 
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { useEffect, useRef } from 'react'
 import { Bold, Italic, Underline, Link as LinkIcon, List, ListOrdered, Undo2, Redo2 } from 'lucide-react'
 
@@ -16,6 +17,7 @@ interface Props {
  * pasted HTML from Gmail/Word (browsers handle cleanup).
  */
 export default function RichReplyEditor({ html, onChange, placeholder, minHeight = 160 }: Props) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
   const lastExternalHtml = useRef<string>('')
 
@@ -38,7 +40,7 @@ export default function RichReplyEditor({ html, onChange, placeholder, minHeight
   }
 
   const insertLink = () => {
-    const url = window.prompt('Enter URL')
+    const url = window.prompt(t('Enter URL'))
     if (!url) return
     const href = url.startsWith('http') ? url : `https://${url}`
     cmd('createLink', href)
@@ -47,16 +49,16 @@ export default function RichReplyEditor({ html, onChange, placeholder, minHeight
   return (
     <div className="border border-gray-200 rounded-lg bg-white">
       <div className="flex items-center gap-0.5 px-2 py-1 border-b border-gray-100 bg-gray-50">
-        <ToolbarButton onClick={() => cmd('bold')}        title="Bold"><Bold className="w-3.5 h-3.5" /></ToolbarButton>
-        <ToolbarButton onClick={() => cmd('italic')}      title="Italic"><Italic className="w-3.5 h-3.5" /></ToolbarButton>
-        <ToolbarButton onClick={() => cmd('underline')}   title="Underline"><Underline className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('bold')}        title={t('Bold')}><Bold className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('italic')}      title={t('Italic')}><Italic className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('underline')}   title={t('Underline')}><Underline className="w-3.5 h-3.5" /></ToolbarButton>
         <span className="w-px h-4 bg-gray-200 mx-1" />
-        <ToolbarButton onClick={insertLink}               title="Link"><LinkIcon className="w-3.5 h-3.5" /></ToolbarButton>
-        <ToolbarButton onClick={() => cmd('insertUnorderedList')} title="Bulleted list"><List className="w-3.5 h-3.5" /></ToolbarButton>
-        <ToolbarButton onClick={() => cmd('insertOrderedList')}   title="Numbered list"><ListOrdered className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={insertLink}               title={t('Link')}><LinkIcon className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('insertUnorderedList')} title={t('Bulleted list')}><List className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('insertOrderedList')}   title={t('Numbered list')}><ListOrdered className="w-3.5 h-3.5" /></ToolbarButton>
         <span className="w-px h-4 bg-gray-200 mx-1" />
-        <ToolbarButton onClick={() => cmd('undo')} title="Undo"><Undo2 className="w-3.5 h-3.5" /></ToolbarButton>
-        <ToolbarButton onClick={() => cmd('redo')} title="Redo"><Redo2 className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('undo')} title={t('Undo')}><Undo2 className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={() => cmd('redo')} title={t('Redo')}><Redo2 className="w-3.5 h-3.5" /></ToolbarButton>
       </div>
       <div
         ref={ref}

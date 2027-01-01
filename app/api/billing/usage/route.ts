@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import {
@@ -49,11 +50,11 @@ export async function GET() {
     const { supabase, tenant_id } = authResult
 
     if (!tenant_id) {
-      return NextResponse.json({ success: false, error: 'Tenant not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Tenant not found') }, { status: 404 })
     }
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Database connection failed' },
+        { success: false, error: msg('Database connection failed') },
         { status: 500 }
       )
     }
@@ -99,10 +100,10 @@ export async function GET() {
     }
 
     const metrics: ReportedMetric[] = [
-      report('seats', 'Team members', seats),
-      report('b2b_partners', 'B2B partners', partners),
-      report('ai_generations', 'AI generations this month', aiGenerations),
-      report('itineraries', 'Itineraries this year', itineraries),
+      report('seats', msg('Team members'), seats),
+      report('b2b_partners', msg('B2B partners'), partners),
+      report('ai_generations', msg('AI generations this month'), aiGenerations),
+      report('itineraries', msg('Itineraries this year'), itineraries),
     ]
 
     // A warning is worth showing only when we actually know the limit. An
@@ -123,7 +124,7 @@ export async function GET() {
   } catch (error: unknown) {
     console.error('Error fetching usage:', error)
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Unknown error' },
+      { success: false, error: error instanceof Error ? error.message : msg('Unknown error') },
       { status: 500 }
     )
   }

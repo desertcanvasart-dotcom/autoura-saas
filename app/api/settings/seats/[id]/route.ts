@@ -1,6 +1,7 @@
 // Settings › Seats: change a seat (name, department, holder, generated tasks,
 // order) or remove it. Changing the holder moves the seat's open tasks to the
 // new holder unless `move_open_tasks: false`. Removing a seat keeps its tasks.
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { seatAdmin, notEnabled, bad, checkHolder, checkDepartment, releaseGenerated, releaseOthers, moveOpenTasks } from '@/lib/seats/admin'
 import { createNotification } from '@/lib/notifications'
@@ -19,7 +20,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!ctx.enabled) return notEnabled()
   const { id } = await params
   const current = await loadSeat(ctx, id)
-  if (!current) return bad('Seat not found.', 404)
+  if (!current) return bad(msg('Seat not found.'), 404)
 
   const body = await req.json().catch(() => null)
   const v = validateSeat(body, false)
@@ -103,6 +104,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params
   const { data, error } = await ctx.db.from('seats').delete().eq('id', id).eq('tenant_id', ctx.tenantId).select('id')
   if (error) return bad(error.message, 500)
-  if (!data?.length) return bad('Seat not found.', 404)
+  if (!data?.length) return bad(msg('Seat not found.'), 404)
   return NextResponse.json({ success: true })
 }

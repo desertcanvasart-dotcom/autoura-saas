@@ -1,8 +1,10 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { SettingsCard, SettingsRow, SaveBar, useUnsavedGuard } from '@/components/settings/SettingsUI'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // Settings › Notifications: what you are told about, and where. Your own
 // preferences (/api/settings/notifications), saved with the one sticky bar.
@@ -26,12 +28,12 @@ const DEFAULTS: Prefs = {
 }
 
 const ROWS: { key: keyof Prefs; label: string; description: string }[] = [
-  { key: 'email_enabled', label: 'Email', description: 'Receive notifications by email.' },
-  { key: 'in_app_enabled', label: 'In the app', description: 'Show notifications under the bell.' },
-  { key: 'task_assigned', label: 'Task assigned', description: 'When a task is assigned to you.' },
-  { key: 'task_due_soon', label: 'Task due soon', description: 'A reminder 24 hours before the due date.' },
-  { key: 'task_overdue', label: 'Task overdue', description: 'When a task passes its due date.' },
-  { key: 'task_completed', label: 'Task completed', description: 'When a task you created is completed.' },
+  { key: 'email_enabled', label: msg('Email'), description: msg('Receive notifications by email.') },
+  { key: 'in_app_enabled', label: msg('In the app'), description: msg('Show notifications under the bell.') },
+  { key: 'task_assigned', label: msg('Task assigned'), description: msg('When a task is assigned to you.') },
+  { key: 'task_due_soon', label: msg('Task due soon'), description: msg('A reminder 24 hours before the due date.') },
+  { key: 'task_overdue', label: msg('Task overdue'), description: msg('When a task passes its due date.') },
+  { key: 'task_completed', label: msg('Task completed'), description: msg('When a task you created is completed.') },
 ]
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -50,6 +52,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 export default function NotificationsSettingsPage() {
+  const { t } = useI18n()
   const [saved, setSaved] = useState<Prefs | null>(null)
   const [draft, setDraft] = useState<Prefs | null>(null)
   const [saving, setSaving] = useState(false)
@@ -83,10 +86,10 @@ export default function NotificationsSettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(draft),
       })
-      if (!res.ok) throw new Error('Could not save your notification preferences')
+      if (!res.ok) throw new Error(t('Could not save your notification preferences'))
       setSaved(draft)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save')
+      setError(e instanceof Error ? e.message : t('Could not save'))
     } finally {
       setSaving(false)
     }
@@ -96,12 +99,12 @@ export default function NotificationsSettingsPage() {
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-6">
       {[ROWS.slice(0, 2), ROWS.slice(2)].map((group, i) => (
         <div key={i}>
-          <h2 className="mb-2 text-sm font-semibold text-gray-900">{i === 0 ? 'Where' : 'Tasks'}</h2>
+          <h2 className="mb-2 text-sm font-semibold text-gray-900">{i === 0 ? t('Where') : t('Tasks')}</h2>
           <SettingsCard>
             {group.map(r => (
-              <SettingsRow key={r.key} label={r.label} description={r.description}>
+              <SettingsRow key={r.key} label={t(r.label)} description={t(r.description)}>
                 <div className="min-[720px]:text-right">
-                  <Toggle label={r.label} on={draft[r.key]} onChange={v => setDraft(d => (d ? { ...d, [r.key]: v } : d))} />
+                  <Toggle label={t(r.label)} on={draft[r.key]} onChange={v => setDraft(d => (d ? { ...d, [r.key]: v } : d))} />
                 </div>
               </SettingsRow>
             ))}

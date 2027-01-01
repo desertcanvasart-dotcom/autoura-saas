@@ -18,6 +18,7 @@ import {
   Lock,
   Camera
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // INTERFACES
@@ -72,9 +73,13 @@ const ACTIVITY_STRIP_DAYS = 7
 // ============================================
 
 export default function ProfilePage() {
+  const { date } = useI18n()
+  const { t } = useI18n()
   const { user, profile } = useAuth()
   // Membership role, not user_profiles.role — see lib/roles.ts.
   const { tenantMember } = useTenant()
+  const role = tenantMember?.role || ''
+  const roleName = role && t(role[0].toUpperCase() + role.slice(1))
   const supabase = createClient()
   const [activeTab, setActiveTab] = useState<'profile' | 'password'>('profile')
   const [loading, setLoading] = useState(false)
@@ -141,16 +146,16 @@ export default function ProfilePage() {
 
   const fmtDate = (iso?: string | null) => {
     if (!iso) return '—'
-    const t = new Date(iso).getTime()
-    return Number.isFinite(t)
-      ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    const time = new Date(iso).getTime()
+    return Number.isFinite(time)
+      ? date(time)
       : '—'
   }
   const fmtDateTime = (iso?: string | null) => {
     if (!iso) return '—'
-    const t = new Date(iso).getTime()
-    return Number.isFinite(t)
-      ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    const time = new Date(iso).getTime()
+    return Number.isFinite(time)
+      ? date(time, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
       : '—'
   }
 
@@ -168,7 +173,7 @@ export default function ProfilePage() {
     const file = e.target.files?.[0]
     if (!file) return
     if (!user?.id) {
-      showToast('error', 'You need to be signed in to change your photo.')
+      showToast('error', t('You need to be signed in to change your photo.'))
       return
     }
 
@@ -185,14 +190,14 @@ export default function ProfilePage() {
       const res = await fetch('/api/avatar/upload', { method: 'POST', body: form })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Upload failed')
+        throw new Error(t(data.error || 'Upload failed'))
       }
       setProfileData(prev => ({ ...prev, avatar: data.url }))
-      showToast('success', 'Profile photo updated.')
+      showToast('success', t('Profile photo updated.'))
     } catch (err) {
       // Roll the preview back so the UI does not imply a save that failed.
       setProfileData(prev => ({ ...prev, avatar: profile?.avatar_url || '' }))
-      showToast('error', err instanceof Error ? err.message : 'Could not upload your photo.')
+      showToast('error', err instanceof Error ? err.message : t('Could not upload your photo.'))
     } finally {
       URL.revokeObjectURL(preview)
     }
@@ -200,7 +205,7 @@ export default function ProfilePage() {
 
   const saveProfile = async () => {
     if (!profileData.name.trim()) {
-      setProfileError('Full name is required.')
+      setProfileError(t('Full name is required.'))
       return
     }
     setSavingProfile(true)
@@ -220,13 +225,13 @@ export default function ProfilePage() {
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Could not save your profile')
+        throw new Error(t(data.error || 'Could not save your profile'))
       }
       const next = { name: profileData.name.trim(), phone: profileData.phone.trim(), company: profileData.company.trim() }
       setSavedProfile(next)
       setProfileData(prev => ({ ...prev, ...next }))
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : 'Could not save your profile.')
+      setProfileError(err instanceof Error ? err.message : t('Could not save your profile.'))
     } finally {
       setSavingProfile(false)
     }
@@ -240,15 +245,15 @@ export default function ProfilePage() {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      showToast('error', 'New passwords do not match!')
+      showToast('error', t('New passwords do not match!'))
       return
     }
     if (passwordData.newPassword.length < 8) {
-      showToast('error', 'Password must be at least 8 characters long!')
+      showToast('error', t('Password must be at least 8 characters long!'))
       return
     }
     if (!profileData.email) {
-      showToast('error', 'Your account email is missing — please reload and try again.')
+      showToast('error', t('Your account email is missing — please reload and try again.'))
       return
     }
     setLoading(true)
@@ -262,7 +267,7 @@ export default function ProfilePage() {
         password: passwordData.currentPassword,
       })
       if (reauthError) {
-        showToast('error', 'Your current password is incorrect.')
+        showToast('error', t('Your current password is incorrect.'))
         return
       }
 
@@ -273,10 +278,10 @@ export default function ProfilePage() {
         throw new Error(updateError.message)
       }
 
-      showToast('success', 'Password changed.')
+      showToast('success', t('Password changed.'))
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Could not change your password.')
+      showToast('error', err instanceof Error ? err.message : t('Could not change your password.'))
     } finally {
       setLoading(false)
     }
@@ -297,7 +302,7 @@ export default function ProfilePage() {
                 <div className="relative">
                   <div className="w-20 h-20 rounded-full bg-white border-2 border-gray-200 shadow-sm p-0.5">
                     {profileData.avatar ? (
-                      <img src={profileData.avatar} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                      <img src={profileData.avatar} alt={t('Profile')} className="w-full h-full rounded-full object-cover" />
                     ) : (
                       <div className="w-full h-full rounded-full bg-gray-100 flex items-center justify-center">
                         <User className="w-10 h-10 text-gray-400" />
@@ -315,7 +320,7 @@ export default function ProfilePage() {
                 
                 <div>
                   <h2 className="text-base font-semibold text-gray-900">{profileData.name}</h2>
-                  <p className="text-xs text-primary-600 font-medium capitalize">{tenantMember?.role || ''}</p>
+                  <p className="text-xs text-primary-600 font-medium capitalize">{roleName}</p>
                   <p className="text-xs text-gray-500 mt-0.5">{profileData.company}</p>
                 </div>
               </div>
@@ -333,7 +338,7 @@ export default function ProfilePage() {
                   }`}
                 >
                   <User className="w-3.5 h-3.5" />
-                  Profile Information
+                  {t('Profile Information')}
                 </button>
                 <button
                   onClick={() => setActiveTab('password')}
@@ -344,7 +349,7 @@ export default function ProfilePage() {
                   }`}
                 >
                   <Lock className="w-3.5 h-3.5" />
-                  Change Password
+                  {t('Change Password')}
                 </button>
               </div>
             </div>
@@ -358,11 +363,11 @@ export default function ProfilePage() {
                     <div>
                       <h3 className="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-1.5">
                         <User className="w-4 h-4 text-primary-600" />
-                        Personal Information
+                        {t('Personal Information')}
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Full Name *</label>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">{t('Full Name *')}</label>
                           <input
                             type="text"
                             name="name"
@@ -375,21 +380,21 @@ export default function ProfilePage() {
                         <div>
                           <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 mb-1">
                             <Mail className="w-3.5 h-3.5" />
-                            Email Address *
+                            {t('Email Address *')}
                           </label>
                           <input
                             type="email"
                             name="email"
                             value={profileData.email}
                             readOnly
-                            title="Your sign-in email is managed by your account and cannot be changed here."
+                            title={t('Your sign-in email is managed by your account and cannot be changed here.')}
                             className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm bg-gray-50 text-gray-500 outline-none cursor-not-allowed"
                           />
                         </div>
                         <div>
                           <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 mb-1">
                             <Phone className="w-3.5 h-3.5" />
-                            Phone Number
+                            {t('Phone Number')}
                           </label>
                           <input
                             type="tel"
@@ -400,13 +405,13 @@ export default function ProfilePage() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Role</label>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">{t('Role')}</label>
                           <input
                             type="text"
                             name="role"
-                            value={tenantMember?.role || ''}
+                            value={roleName}
                             readOnly
-                            title="Your role is set by an administrator."
+                            title={t('Your role is set by an administrator.')}
                             className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm bg-gray-50 text-gray-500 outline-none cursor-not-allowed capitalize"
                           />
                         </div>
@@ -417,11 +422,11 @@ export default function ProfilePage() {
                     <div className="pt-4 border-t border-gray-100">
                       <h3 className="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-1.5">
                         <Building2 className="w-4 h-4 text-primary-600" />
-                        Company Information
+                        {t('Company Information')}
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Company Name</label>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">{t('Company Name')}</label>
                           <input
                             type="text"
                             name="company"
@@ -442,14 +447,14 @@ export default function ProfilePage() {
                     <div>
                       <h3 className="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-1.5">
                         <Lock className="w-4 h-4 text-primary-600" />
-                        Change Password
+                        {t('Change Password')}
                       </h3>
                       <p className="text-xs text-gray-500 mb-4">
-                        Password must be at least 8 characters long.
+                        {t('Password must be at least 8 characters long.')}
                       </p>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Current Password *</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Current Password *')}</label>
                       <input
                         type="password"
                         name="currentPassword"
@@ -457,11 +462,11 @@ export default function ProfilePage() {
                         onChange={handlePasswordChange}
                         required
                         className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
-                        placeholder="Enter current password"
+                        placeholder={t('Enter current password')}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">New Password *</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('New Password *')}</label>
                       <input
                         type="password"
                         name="newPassword"
@@ -470,11 +475,11 @@ export default function ProfilePage() {
                         required
                         minLength={8}
                         className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
-                        placeholder="Enter new password"
+                        placeholder={t('Enter new password')}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Confirm New Password *</label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">{t('Confirm New Password *')}</label>
                       <input
                         type="password"
                         name="confirmPassword"
@@ -483,7 +488,7 @@ export default function ProfilePage() {
                         required
                         minLength={8}
                         className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
-                        placeholder="Confirm new password"
+                        placeholder={t('Confirm new password')}
                       />
                     </div>
                     <div className="pt-2">
@@ -493,7 +498,7 @@ export default function ProfilePage() {
                         className="px-4 py-2 text-xs font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        {loading ? 'Changing...' : 'Change Password'}
+                        {loading ? t('Changing...') : t('Change Password')}
                       </button>
                     </div>
                   </div>
@@ -510,14 +515,14 @@ export default function ProfilePage() {
                 from the auth session, and the fabricated counts were removed
                 rather than shown as invented numbers. */}
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-              <h3 className="text-sm font-semibold text-gray-800 mb-3">Account Activity</h3>
+              <h3 className="text-sm font-semibold text-gray-800 mb-3">{t('Account Activity')}</h3>
               <div className="space-y-2">
                 <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                  <span className="text-xs text-gray-500">Account Created</span>
+                  <span className="text-xs text-gray-500">{t('Account Created')}</span>
                   <span className="text-xs font-medium text-gray-700">{fmtDate(user?.created_at)}</span>
                 </div>
                 <div className="flex items-center justify-between py-1.5">
-                  <span className="text-xs text-gray-500">Last Sign-In</span>
+                  <span className="text-xs text-gray-500">{t('Last Sign-In')}</span>
                   <span className="text-xs font-medium text-gray-700">{fmtDateTime(user?.last_sign_in_at)}</span>
                 </div>
               </div>
@@ -525,15 +530,15 @@ export default function ProfilePage() {
 
             {/* Quick Actions */}
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-              <h3 className="text-sm font-semibold text-gray-800 mb-3">Quick Actions</h3>
+              <h3 className="text-sm font-semibold text-gray-800 mb-3">{t('Quick Actions')}</h3>
               <div className="space-y-2">
                 <Link href="/clients/new" className="flex items-center gap-2.5 p-2 rounded-md hover:bg-gray-50 transition-colors group">
                   <div className="w-8 h-8 bg-blue-50 rounded-md flex items-center justify-center group-hover:bg-blue-100 border border-blue-100">
                     <User className="w-4 h-4 text-blue-600" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-700">Add New Client</p>
-                    <p className="text-xs text-gray-400">Create a new client profile</p>
+                    <p className="text-xs font-medium text-gray-700">{t('Add New Client')}</p>
+                    <p className="text-xs text-gray-400">{t('Create a new client profile')}</p>
                   </div>
                 </Link>
                 <Link href="/itineraries" className="flex items-center gap-2.5 p-2 rounded-md hover:bg-gray-50 transition-colors group">
@@ -541,8 +546,8 @@ export default function ProfilePage() {
                     <MapPin className="w-4 h-4 text-green-600" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-700">View Itineraries</p>
-                    <p className="text-xs text-gray-400">Manage tour schedules</p>
+                    <p className="text-xs font-medium text-gray-700">{t('View Itineraries')}</p>
+                    <p className="text-xs text-gray-400">{t('Manage tour schedules')}</p>
                   </div>
                 </Link>
                 <Link href="/resources" className="flex items-center gap-2.5 p-2 rounded-md hover:bg-gray-50 transition-colors group">
@@ -550,8 +555,8 @@ export default function ProfilePage() {
                     <Building2 className="w-4 h-4 text-primary-600" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-700">Manage Resources</p>
-                    <p className="text-xs text-gray-400">Hotels, guides & more</p>
+                    <p className="text-xs font-medium text-gray-700">{t('Manage Resources')}</p>
+                    <p className="text-xs text-gray-400">{t('Hotels, guides & more')}</p>
                   </div>
                 </Link>
               </div>
@@ -576,28 +581,28 @@ export default function ProfilePage() {
               0
             )
             const tiles: Array<[string, number | null]> = [
-              ['Tasks completed', activity.output.tasks_completed],
-              ['Itineraries touched', activity.output.itineraries_touched],
-              ['Messages sent', activity.output.messages_sent],
-              ['Quotes created', activity.output.quotes_created],
-              ['Invoices issued', activity.output.invoices_issued],
-              ['Copilot reviewed', activity.output.copilot_reviewed],
-              ['Copilot sent', activity.output.copilot_sent],
+              [t('Tasks completed'), activity.output.tasks_completed],
+              [t('Itineraries touched'), activity.output.itineraries_touched],
+              [t('Messages sent'), activity.output.messages_sent],
+              [t('Quotes created'), activity.output.quotes_created],
+              [t('Invoices issued'), activity.output.invoices_issued],
+              [t('Copilot reviewed'), activity.output.copilot_reviewed],
+              [t('Copilot sent'), activity.output.copilot_sent],
             ]
             return (
               <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-gray-800">Your Activity</h3>
-                  <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">Last 7 days</span>
+                  <h3 className="text-sm font-semibold text-gray-800">{t('Your Activity')}</h3>
+                  <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{t('Last 7 days')}</span>
                 </div>
 
                 <div className="space-y-2 mb-3">
                   <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                    <span className="text-xs text-gray-500">Last Login</span>
+                    <span className="text-xs text-gray-500">{t('Last Login')}</span>
                     <span className="text-xs font-medium text-gray-700">{fmtDateTime(activity.presence.last_login_at)}</span>
                   </div>
                   <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                    <span className="text-xs text-gray-500">Last Seen</span>
+                    <span className="text-xs text-gray-500">{t('Last Seen')}</span>
                     <span className="text-xs font-medium text-gray-700">{fmtDateTime(activity.presence.last_seen_at)}</span>
                   </div>
                 </div>
@@ -608,7 +613,7 @@ export default function ProfilePage() {
                       <div
                         key={cell.day}
                         className="flex-1 flex flex-col justify-end h-full"
-                        title={`${cell.day}: ${cell.minutes}m`}
+                        title={`${date(cell.day)}: ${cell.minutes}m`}
                       >
                         <div
                           className="w-full rounded-sm bg-primary-600"
@@ -628,7 +633,7 @@ export default function ProfilePage() {
                     ))}
                   </div>
                   <p className="text-xs text-gray-500 mt-1.5">
-                    ~{Math.floor(total / 60)}h {total % 60}m focused time
+                    {t('~{hours}h {minutes}m focused time', { hours: Math.floor(total / 60), minutes: total % 60 })}
                   </p>
                 </div>
 
@@ -642,7 +647,7 @@ export default function ProfilePage() {
                 </div>
 
                 <p className="text-xs text-gray-400">
-                  Activity reflects work inside Autoura only. Phone calls, meetings, and off-app work are not captured.
+                  {t('Activity reflects work inside Autoura only. Phone calls, meetings, and off-app work are not captured.')}
                 </p>
               </div>
             )

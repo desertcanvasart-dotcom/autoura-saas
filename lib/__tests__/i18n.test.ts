@@ -20,6 +20,24 @@ const ROOT = join(__dirname, '../..')
  * on English typed straight into it fails this test.
  */
 const TRANSLATED = [
+  'app/settings/seats/page.tsx',
+  'app/settings/agents/page.tsx',
+  'app/settings/profile/page.tsx',
+  'app/settings/email/page.tsx',
+  'app/settings/notifications/page.tsx',
+  'app/settings/company/page.tsx',
+  'app/settings/customer-page/page.tsx',
+  'app/settings/billing/page.tsx',
+  'app/settings/approvals/page.tsx',
+  'app/settings/email/_views/SignaturesView.tsx',
+  'app/settings/billing/invoices/page.tsx',
+  'app/settings/billing/plans/page.tsx',
+  'app/settings/billing/usage/page.tsx',
+  'components/account/CompanyDataCard.tsx',
+  'components/account/YourDataCard.tsx',
+  'components/settings/SendingDomainCard.tsx',
+  'components/settings/SettingsUI.tsx',
+  'components/unified/RichReplyEditor.tsx',
   'app/rates/activities/activity-rates-content.tsx',
   'app/rates/activities/page.tsx',
   'app/rates/airport-services/page.tsx',
@@ -269,7 +287,8 @@ const TRANSLATED = [
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo'])
+const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo',
+  'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [

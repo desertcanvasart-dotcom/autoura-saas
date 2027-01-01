@@ -5,6 +5,7 @@
 // (tenants.my_company_enabled). Seats are closed to browser writes (489), so
 // these routes use the service role and ALWAYS filter by the caller's company.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -29,7 +30,7 @@ export async function seatAdmin(): Promise<SeatAdmin | NextResponse> {
 
 export function notEnabled(): NextResponse {
   return NextResponse.json(
-    { success: false, error: 'My Company is not switched on for your company yet. Ask your Autoura administrator.' },
+    { success: false, error: msg('My Company is not switched on for your company yet. Ask your Autoura administrator.') },
     { status: 403 },
   )
 }
@@ -43,16 +44,16 @@ export async function checkHolder(ctx: SeatAdmin, holder: Holder): Promise<strin
   if (holder.kind === 'vacant') return null
   if (holder.kind === 'person') {
     const { data } = await ctx.db.from('team_members').select('id').eq('id', holder.id).eq('tenant_id', ctx.tenantId).eq('is_active', true).maybeSingle()
-    return data ? null : 'Choose an active person from your Staff directory.'
+    return data ? null : msg('Choose an active person from your Staff directory.')
   }
   const { data } = await ctx.db.from('agents').select('id').eq('id', holder.id).eq('tenant_id', ctx.tenantId).eq('status', 'active').maybeSingle()
-  return data ? null : 'Choose one of your active AI agents.'
+  return data ? null : msg('Choose one of your active AI agents.')
 }
 
 /** The department must be the company's own. */
 export async function checkDepartment(ctx: SeatAdmin, departmentId: string): Promise<string | null> {
   const { data } = await ctx.db.from('departments').select('id').eq('id', departmentId).eq('tenant_id', ctx.tenantId).maybeSingle()
-  return data ? null : 'Choose one of your departments.'
+  return data ? null : msg('Choose one of your departments.')
 }
 
 /** Only one seat per department takes its generated tasks: the others stop. */

@@ -1,4 +1,5 @@
 // The person deciding, and the store and actions they decide with (lib/approvals/decide.ts).
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { appRedirectBase } from '@/lib/oauth-config'
@@ -11,7 +12,7 @@ export async function approvalSession(request: Request): Promise<
 > {
   const auth = await requireAuth()
   if (auth.error !== null || !auth.supabase || !auth.user || !auth.tenant_id) {
-    return { ok: false, res: NextResponse.json({ success: false, error: auth.error ?? 'Authentication failed' }, { status: auth.status ?? 401 }) }
+    return { ok: false, res: NextResponse.json({ success: false, error: auth.error ?? msg('Authentication failed') }, { status: auth.status ?? 401 }) }
   }
   const admin = createAdminClient()
   const { data: profile } = await admin.from('user_profiles').select('full_name').eq('id', auth.user.id).maybeSingle()

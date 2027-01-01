@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
     console.error('Email templates GET error:', error)
     return NextResponse.json({ 
       success: false, 
-      error: 'Internal server error',
+      error: msg('Internal server error'),
       templates: [] 
     }, { status: 500 })
   }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
     if (!name || !content) {
       return NextResponse.json({
         success: false,
-        error: 'Name and content are required'
+        error: msg('Name and content are required')
       }, { status: 400 })
     }
 
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
       console.error('Error creating template:', error)
       return NextResponse.json({ 
         success: false, 
-        error: 'Failed to create template' 
+        error: msg('Failed to create template') 
       }, { status: 500 })
     }
 
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
     console.error('Email templates POST error:', error)
     return NextResponse.json({ 
       success: false, 
-      error: 'Internal server error' 
+      error: msg('Internal server error') 
     }, { status: 500 })
   }
 }
@@ -160,7 +161,7 @@ export async function PUT(request: NextRequest) {
     const { id, name, subject, content, category } = body ?? {}
     if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 })
     if (!String(name ?? '').trim() || !String(content ?? '').trim()) {
-      return NextResponse.json({ success: false, error: 'Name and content are required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Name and content are required') }, { status: 400 })
     }
     const placeholders = [...new Set((String(content).match(/\{\{[^}]+\}\}/g) || []))]
     const { data, error } = await (createAdminClient() as any)
@@ -171,13 +172,13 @@ export async function PUT(request: NextRequest) {
       .select('id')
     if (error) {
       console.error('Error updating template:', error)
-      return NextResponse.json({ success: false, error: 'Failed to update template' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to update template') }, { status: 500 })
     }
-    if (!data?.length) return NextResponse.json({ success: false, error: 'Template not found' }, { status: 404 })
+    if (!data?.length) return NextResponse.json({ success: false, error: msg('Template not found') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Email templates PUT error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -200,12 +201,12 @@ export async function DELETE(request: NextRequest) {
       .select('id')
     if (error) {
       console.error('Error deleting template:', error)
-      return NextResponse.json({ success: false, error: 'Failed to delete template' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to delete template') }, { status: 500 })
     }
-    if (!data?.length) return NextResponse.json({ success: false, error: 'Template not found' }, { status: 404 })
+    if (!data?.length) return NextResponse.json({ success: false, error: msg('Template not found') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Email templates DELETE error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { createNotification } from '@/lib/notifications'
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     }
     if (!['owner', 'admin'].includes(authResult.role || '')) {
       return NextResponse.json(
-        { success: false, error: 'Admin access required' },
+        { success: false, error: msg('Admin access required') },
         { status: 403 }
       )
     }
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     const enabled = body?.enabled === true
     if (enabled && body?.confirmed_informed !== true) {
       return NextResponse.json(
-        { success: false, error: 'Confirm that your team has been informed' },
+        { success: false, error: msg('Confirm that your team has been informed') },
         { status: 400 }
       )
     }
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     if (error) throw error
     // A company with no features row changed nothing, and was told it had.
     if (!changed || changed.length === 0) {
-      return NextResponse.json({ success: false, error: 'This company has no feature settings yet — contact Autoura support' }, { status: 409 })
+      return NextResponse.json({ success: false, error: msg('This company has no feature settings yet — contact Autoura support') }, { status: 409 })
     }
 
     // In-app notice to every active directory member on enable (fail-soft:
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error toggling activity summary:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to update setting' },
+      { success: false, error: msg('Failed to update setting') },
       { status: 500 }
     )
   }

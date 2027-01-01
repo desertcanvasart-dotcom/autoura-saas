@@ -1,5 +1,7 @@
 'use client'
 
+import { describeBand } from '@/lib/usage-grace'
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect, useCallback } from 'react'
 import { useTenant } from '@/app/contexts/TenantContext'
 import Link from 'next/link'
@@ -14,6 +16,7 @@ import {
   XCircle,
   HelpCircle,
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 /**
  * Usage against plan.
@@ -61,29 +64,34 @@ const BAND_STYLE: Record<Band, { bar: string; text: string; border: string; bg: 
 }
 
 function bandStatus(m: Metric): { icon: typeof CheckCircle2; text: string; color: string } {
-  if (m.undetermined) return { icon: HelpCircle, text: 'Not determined', color: 'text-gray-500' }
-  if (m.limit === null) return { icon: CheckCircle2, text: 'Unlimited', color: 'text-green-600' }
+  if (m.undetermined) return { icon: HelpCircle, text: msg('Not determined'), color: 'text-gray-500' }
+  if (m.limit === null) return { icon: CheckCircle2, text: msg('Unlimited'), color: 'text-green-600' }
   switch (m.band) {
     case 'blocked':
-      return { icon: XCircle, text: 'Limit reached', color: 'text-red-600' }
+      return { icon: XCircle, text: msg('Limit reached'), color: 'text-red-600' }
     case 'overage':
-      return { icon: AlertCircle, text: 'Over plan', color: 'text-amber-600' }
+      return { icon: AlertCircle, text: msg('Over plan'), color: 'text-amber-600' }
     case 'warning':
-      return { icon: AlertCircle, text: 'Approaching', color: 'text-amber-600' }
+      return { icon: AlertCircle, text: msg('Approaching'), color: 'text-amber-600' }
     default:
-      return { icon: CheckCircle2, text: 'Good', color: 'text-green-600' }
+      return { icon: CheckCircle2, text: msg('Good'), color: 'text-green-600' }
   }
 }
 
-function formatWindow(w: { start: string; end: string }): string {
+function formatWindow(w: { start: string; end: string }, locale: string): string {
   const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
   // `end` is exclusive — show the last day inside the window, not the next
   // window's first day, which reads as an off-by-one to an operator.
   const lastDay = new Date(new Date(w.end).getTime() - 86_400_000)
-  return `${new Date(w.start).toLocaleDateString('en-US', opts)} – ${lastDay.toLocaleDateString('en-US', opts)}`
+  return `${new Date(w.start).toLocaleDateString(locale, opts)} – ${lastDay.toLocaleDateString(locale, opts)}`
 }
 
 export default function BillingUsagePage() {
+  const { t, language, locale } = useI18n()
+  // The server's sentence about a limit, in the reader's language.
+  const usageMessage = (m: Metric) =>
+    describeBand({ band: m.band }, { metricLabel: language === 'en' ? m.label.toLowerCase() : t(m.label), current: m.used, limit: m.limit }, t)
+
   const { tenant, tenantMember, isAdmin } = useTenant()
   const [usage, setUsage] = useState<UsageResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -96,10 +104,10 @@ export default function BillingUsagePage() {
       const response = await fetch('/api/billing/usage')
       const data = await response.json()
       if (data.success) setUsage(data)
-      else setError(data.error || 'Failed to load usage data')
+      else setError(data.error || msg('Failed to load usage data'))
     } catch (err) {
       console.error('Error fetching usage:', err)
-      setError('Failed to load usage data')
+      setError(msg('Failed to load usage data'))
     } finally {
       setLoading(false)
     }
@@ -128,9 +136,9 @@ export default function BillingUsagePage() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-semibold text-amber-900">Access Denied</h3>
+              <h3 className="font-semibold text-amber-900">{t('Access Denied')}</h3>
               <p className="text-sm text-amber-700 mt-1">
-                Only owners and admins can access usage information.
+                {t('Only owners and admins can access usage information.')}
               </p>
             </div>
           </div>
@@ -146,8 +154,8 @@ export default function BillingUsagePage() {
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-semibold text-red-900">Error</h3>
-              <p className="text-sm text-red-700 mt-1">{error || 'Failed to load usage data'}</p>
+              <h3 className="font-semibold text-red-900">{t('Error')}</h3>
+              <p className="text-sm text-red-700 mt-1">{t(error || 'Failed to load usage data')}</p>
             </div>
           </div>
         </div>
@@ -159,11 +167,11 @@ export default function BillingUsagePage() {
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-6xl">
       <div className="space-y-6">
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Usage details</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('Usage details')}</h2>
           <p className="text-sm text-gray-600 mt-1">
             {usage.plan
-              ? `What you are using on the ${usage.plan.name} plan.`
-              : 'What you are using. No active plan is attached, so nothing is being enforced.'}
+              ? t('What you are using on the {name} plan.', { name: usage.plan.name })
+              : t('What you are using. No active plan is attached, so nothing is being enforced.')}
           </p>
         </div>
 
@@ -172,10 +180,10 @@ export default function BillingUsagePage() {
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div className="flex-1">
-                <h3 className="font-semibold text-amber-900">Worth a look</h3>
+                <h3 className="font-semibold text-amber-900">{t('Worth a look')}</h3>
                 <ul className="mt-2 space-y-1">
-                  {usage.warnings.map((warning, i) => (
-                    <li key={i} className="text-sm text-amber-800">• {warning}</li>
+                  {usage.metrics.filter(m => !m.undetermined && m.band !== 'ok').map((m, i) => (
+                    <li key={i} className="text-sm text-amber-800">• {usageMessage(m)}</li>
                   ))}
                 </ul>
                 {usage.needs_upgrade && (
@@ -183,7 +191,7 @@ export default function BillingUsagePage() {
                     href={usage.upgrade_url}
                     className="inline-block mt-3 px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
                   >
-                    View plans
+                    {t('View plans')}
                   </Link>
                 )}
               </div>
@@ -207,21 +215,21 @@ export default function BillingUsagePage() {
                       <Icon className="w-6 h-6 text-gray-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{m.label}</h3>
+                      <h3 className="text-lg font-semibold text-gray-900">{t(m.label)}</h3>
                       <p className="text-sm text-gray-600">
                         {m.undetermined
-                          ? 'Could not be determined — nothing is being blocked.'
-                          : `${m.used.toLocaleString()} of ${m.limit === null ? 'unlimited' : m.limit.toLocaleString()} used`}
+                          ? t('Could not be determined — nothing is being blocked.')
+                          : m.limit === null ? t('{used} of unlimited used', { used: m.used.toLocaleString(locale) }) : t('{used} of {limit} used', { used: m.used.toLocaleString(locale), limit: m.limit.toLocaleString(locale) })}
                       </p>
                       {m.window && (
-                        <p className="text-xs text-gray-500 mt-0.5">{formatWindow(m.window)}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">{formatWindow(m.window, language === 'en' ? 'en-US' : locale)}</p>
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <StatusIcon className={`w-5 h-5 ${status.color}`} />
-                    <span className={`text-sm font-medium ${status.color}`}>{status.text}</span>
+                    <span className={`text-sm font-medium ${status.color}`}>{t(status.text)}</span>
                   </div>
                 </div>
 
@@ -234,11 +242,11 @@ export default function BillingUsagePage() {
                       />
                     </div>
                     <div className="flex items-center justify-between text-sm text-gray-600">
-                      <span>{m.percentage}% used</span>
+                      <span>{t('{percent}% used', { percent: m.percentage ?? 0 })}</span>
                       <span>
                         {m.limit !== null && m.limit - m.used > 0
-                          ? `${(m.limit - m.used).toLocaleString()} remaining`
-                          : 'Over plan'}
+                          ? t('{count} remaining', { count: (m.limit - m.used).toLocaleString(locale) })
+                          : t('Over plan')}
                       </span>
                     </div>
                   </>
@@ -246,7 +254,7 @@ export default function BillingUsagePage() {
 
                 {m.message && (
                   <div className={`mt-3 p-3 ${style.bg} border ${style.border} rounded-lg`}>
-                    <p className={`text-sm ${style.text}`}>{m.message}</p>
+                    <p className={`text-sm ${style.text}`}>{usageMessage(m)}</p>
                   </div>
                 )}
               </div>
@@ -258,16 +266,16 @@ export default function BillingUsagePage() {
           <div className="bg-gradient-to-r from-blue-50 to-primary-50 border border-blue-200 rounded-lg p-6">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Need more room?</h3>
+                <h3 className="text-lg font-bold text-gray-900">{t('Need more room?')}</h3>
                 <p className="text-sm text-gray-600 mt-1">
-                  Nothing stops working the moment you pass a limit — but a bigger plan will fit better.
+                  {t('Nothing stops working the moment you pass a limit — but a bigger plan will fit better.')}
                 </p>
               </div>
               <Link
                 href={usage.upgrade_url}
                 className="px-6 py-3 bg-gradient-to-r from-blue-600 to-primary-600 text-white font-medium rounded-lg hover:from-blue-700 hover:to-primary-700 transition-all whitespace-nowrap"
               >
-                View plans
+                {t('View plans')}
               </Link>
             </div>
           </div>

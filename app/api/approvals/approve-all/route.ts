@@ -3,6 +3,7 @@
 // Body: { task_id, ids }: the proposals the person saw, never "whatever is
 // waiting now". PUT answers with every email, not sent; POST sends them one by
 // one, each with all the checks of approving it alone.
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { approveIntent, checkDecidable, previewIntent, type IntentRow } from '@/lib/approvals/decide'
 import { approvalSession } from '@/lib/approvals/session'
@@ -27,7 +28,7 @@ async function handle(request: NextRequest, preview: boolean) {
     const ready = await checkDecidable(s.store, s.person, id)
     const intent: IntentRow | null = ready.ok ? ready.intent : null
     if (!ready.ok || !intent || !TOGETHER.includes(intent.kind) || intent.task_id !== body.task_id) {
-      failed.push({ id, what: 'A proposal', error: ready.ok ? 'This one has to be approved on its own' : String(ready.outcome.body.error) })
+      failed.push({ id, what: 'A proposal', error: ready.ok ? msg('This one has to be approved on its own') : String(ready.outcome.body.error) })
       continue
     }
     const outcome = preview
@@ -40,10 +41,10 @@ async function handle(request: NextRequest, preview: boolean) {
   if (preview) {
     return emails.length
       ? NextResponse.json({ success: true, preview: emails, failed })
-      : NextResponse.json({ success: false, error: failed[0]?.error ?? 'There is nothing to send' }, { status: 409 })
+      : NextResponse.json({ success: false, error: failed[0]?.error ?? msg('There is nothing to send') }, { status: 409 })
   }
   await s.settled()
-  return NextResponse.json({ success: sent > 0, sent, failed, ...(sent ? {} : { error: failed[0]?.error ?? 'Nothing was sent' }) }, { status: sent > 0 ? 200 : 409 })
+  return NextResponse.json({ success: sent > 0, sent, failed, ...(sent ? {} : { error: failed[0]?.error ?? msg('Nothing was sent') }) }, { status: sent > 0 ? 200 : 409 })
 }
 
 export const POST = (request: NextRequest) => handle(request, false)

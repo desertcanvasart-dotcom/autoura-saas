@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
     
     if (authError || !user) {
       return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
+        { success: false, error: msg('Not authenticated') },
         { status: 401 }
       )
     }
@@ -75,7 +76,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       console.error('Error fetching profile:', error)
       return NextResponse.json(
-        { success: false, error: 'Profile not found' },
+        { success: false, error: msg('Profile not found') },
         { status: 404 }
       )
     }
@@ -87,7 +88,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Profile GET error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -106,7 +107,7 @@ export async function PUT(request: NextRequest) {
     
     if (authError || !user) {
       return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
+        { success: false, error: msg('Not authenticated') },
         { status: 401 }
       )
     }
@@ -119,7 +120,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Validation failed',
+          error: msg('Validation failed'),
           details: validation.error.issues
         },
         { status: 400 }
@@ -135,7 +136,7 @@ export async function PUT(request: NextRequest) {
     
     if (Object.keys(cleanData).length === 0) {
       return NextResponse.json(
-        { success: false, error: 'No valid fields to update' },
+        { success: false, error: msg('No valid fields to update') },
         { status: 400 }
       )
     }
@@ -151,7 +152,7 @@ export async function PUT(request: NextRequest) {
     if (error) {
       console.error('Error updating profile:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to update profile' },
+        { success: false, error: msg('Failed to update profile') },
         { status: 500 }
       )
     }
@@ -166,7 +167,7 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     console.error('Profile PUT error:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

@@ -18,6 +18,8 @@
 // peak month cannot wall someone, small enough that it cannot quietly become
 // a free tier. The sales conversation triggers at 100%, not at the stop.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+
 export type UsageBand = 'ok' | 'warning' | 'overage' | 'blocked'
 
 /** Fraction of the limit at which the operator is warned. */
@@ -85,20 +87,21 @@ export function classifyUsage(current: number, limit: number | null): BandAssess
  * conversation, not an error, and a stop must say what to do next.
  */
 export function describeBand(
-  assessment: BandAssessment,
-  opts: { metricLabel: string; current: number; limit: number | null }
+  assessment: Pick<BandAssessment, 'band'>,
+  opts: { metricLabel: string; current: number; limit: number | null },
+  t: Words['t'] = ENGLISH.t
 ): string | null {
-  const { metricLabel, current, limit } = opts
+  const values = { metric: opts.metricLabel, current: opts.current, limit: String(opts.limit) }
 
   switch (assessment.band) {
     case 'ok':
       return null
     case 'warning':
-      return `You have used ${current} of ${limit} ${metricLabel} on your plan.`
+      return t('You have used {current} of {limit} {metric} on your plan.', values)
     case 'overage':
-      return `You are over your plan's ${metricLabel} (${current} of ${limit}). Everything still works — let's talk about the right plan.`
+      return t("You are over your plan's {metric} ({current} of {limit}). Everything still works — let's talk about the right plan.", values)
     case 'blocked':
-      return `You have reached the limit for ${metricLabel} (${current}, plan allows ${limit}). Existing records stay available; upgrade to create more.`
+      return t('You have reached the limit for {metric} ({current}, plan allows {limit}). Existing records stay available; upgrade to create more.', values)
   }
 }
 

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { isLive } from '@/lib/billing/subscription-sync'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -21,13 +22,13 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id, user } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
     if (!supabase || !user) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     if (!member || member.role !== 'owner') {
       return NextResponse.json({
         success: false,
-        error: 'Only tenant owners can manage billing'
+        error: msg('Only tenant owners can manage billing')
       }, { status: 403 })
     }
 
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
     if (tenantError || !tenant) {
       return NextResponse.json({
         success: false,
-        error: 'Tenant not found'
+        error: msg('Tenant not found')
       }, { status: 404 })
     }
 
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
     if (planError || !plan) {
       return NextResponse.json({
         success: false,
-        error: 'Invalid plan selected'
+        error: msg('Invalid plan selected')
       }, { status: 404 })
     }
 
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
     if (!priceId) {
       return NextResponse.json({
         success: false,
-        error: 'Stripe price ID not configured for this plan and billing cycle'
+        error: msg('Stripe price ID not configured for this plan and billing cycle')
       }, { status: 500 })
     }
 
@@ -118,8 +119,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: false,
         error: existingSub.status === 'active' || existingSub.status === 'trialing'
-          ? 'Tenant already has an active subscription. Use the billing portal to change plans.'
-          : 'This company already has a subscription that needs attention. Open the billing portal to update the payment method.'
+          ? msg('Tenant already has an active subscription. Use the billing portal to change plans.')
+          : msg('This company already has a subscription that needs attention. Open the billing portal to update the payment method.')
       }, { status: 400 })
     }
     // The free trial is for a company's first subscription only: every
