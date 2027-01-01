@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -48,6 +49,6 @@ export async function GET() {
   } catch (e) {
     if (e instanceof NoSiteToExport) return NextResponse.json({ success: false, error: e.message }, { status: 404 })
     console.error('[publish export]', e)
-    return NextResponse.json({ success: false, error: 'The export failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The export failed') }, { status: 500 })
   }
 }

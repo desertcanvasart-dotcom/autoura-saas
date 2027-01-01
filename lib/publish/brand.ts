@@ -12,6 +12,7 @@
 // the archetype's default, and the reasons are returned for the admin to show.
 
 import { z } from 'zod'
+import { msg } from '@/lib/i18n/core'
 
 export const ARCHETYPES = ['private_journeys', 'transparent_value', 'modern'] as const
 export type Archetype = typeof ARCHETYPES[number]
@@ -27,13 +28,13 @@ export type Tone = typeof TONES[number]
  * German, Italian); right-to-left scripts are out of scope (PLAN D14).
  */
 export const FONT_PAIRS = {
-  classic: { label: 'Classic — Cormorant Garamond & Inter', display: 'Cormorant Garamond', text: 'Inter' },
-  editorial: { label: 'Editorial — Playfair Display & Source Sans 3', display: 'Playfair Display', text: 'Source Sans 3' },
-  modern: { label: 'Modern — DM Serif Display & DM Sans', display: 'DM Serif Display', text: 'DM Sans' },
-  clean: { label: 'Clean — Poppins & Inter', display: 'Poppins', text: 'Inter' },
-  friendly: { label: 'Friendly — Nunito & Nunito Sans', display: 'Nunito', text: 'Nunito Sans' },
-  sleek: { label: 'Sleek — Outfit & Inter', display: 'Outfit', text: 'Inter' },
-  manrope: { label: 'Template — Manrope & Inter', display: 'Manrope', text: 'Inter' },
+  classic: { label: msg('Classic — Cormorant Garamond & Inter'), display: 'Cormorant Garamond', text: 'Inter' },
+  editorial: { label: msg('Editorial — Playfair Display & Source Sans 3'), display: 'Playfair Display', text: 'Source Sans 3' },
+  modern: { label: msg('Modern — DM Serif Display & DM Sans'), display: 'DM Serif Display', text: 'DM Sans' },
+  clean: { label: msg('Clean — Poppins & Inter'), display: 'Poppins', text: 'Inter' },
+  friendly: { label: msg('Friendly — Nunito & Nunito Sans'), display: 'Nunito', text: 'Nunito Sans' },
+  sleek: { label: msg('Sleek — Outfit & Inter'), display: 'Outfit', text: 'Inter' },
+  manrope: { label: msg('Template — Manrope & Inter'), display: 'Manrope', text: 'Inter' },
 } as const
 export type FontPairKey = keyof typeof FONT_PAIRS
 
@@ -85,14 +86,14 @@ export const ARCHETYPE_DEFAULTS: Record<Archetype, Brand> = {
  *  one passes the contrast rules below (tested); an agency may also enter
  *  its own colours, held to the same rules. */
 export const PALETTE_PRESETS: Array<{ key: string; label: string; palette: Palette }> = [
-  { key: 'teal', label: 'Teal and mint', palette: { primary: '#1d6b64', accent: '#38d9a9', ink: '#0f1720', surface: '#ffffff' } },
-  { key: 'navy', label: 'Navy and coral', palette: { primary: '#1e2a78', accent: '#ff6b5b', ink: '#111827', surface: '#ffffff' } },
-  { key: 'mono', label: 'Charcoal and lime', palette: { primary: '#161616', accent: '#c6f432', ink: '#161616', surface: '#ffffff' } },
-  { key: 'ocean', label: 'Ocean and sky', palette: { primary: '#0b5fa5', accent: '#7dd3fc', ink: '#0f172a', surface: '#ffffff' } },
-  { key: 'forest', label: 'Forest and lemon', palette: { primary: '#2f5d3a', accent: '#e9f26b', ink: '#13201a', surface: '#ffffff' } },
-  { key: 'plum', label: 'Plum and peach', palette: { primary: '#5b2a6e', accent: '#ffb38a', ink: '#1c1222', surface: '#ffffff' } },
-  { key: 'red', label: 'Nile red and white', palette: { primary: '#b42318', accent: '#fecdca', ink: '#1a1a1a', surface: '#ffffff' } },
-  { key: 'night', label: 'Midnight and violet', palette: { primary: '#111c44', accent: '#a78bfa', ink: '#0b1020', surface: '#ffffff' } },
+  { key: 'teal', label: msg('Teal and mint'), palette: { primary: '#1d6b64', accent: '#38d9a9', ink: '#0f1720', surface: '#ffffff' } },
+  { key: 'navy', label: msg('Navy and coral'), palette: { primary: '#1e2a78', accent: '#ff6b5b', ink: '#111827', surface: '#ffffff' } },
+  { key: 'mono', label: msg('Charcoal and lime'), palette: { primary: '#161616', accent: '#c6f432', ink: '#161616', surface: '#ffffff' } },
+  { key: 'ocean', label: msg('Ocean and sky'), palette: { primary: '#0b5fa5', accent: '#7dd3fc', ink: '#0f172a', surface: '#ffffff' } },
+  { key: 'forest', label: msg('Forest and lemon'), palette: { primary: '#2f5d3a', accent: '#e9f26b', ink: '#13201a', surface: '#ffffff' } },
+  { key: 'plum', label: msg('Plum and peach'), palette: { primary: '#5b2a6e', accent: '#ffb38a', ink: '#1c1222', surface: '#ffffff' } },
+  { key: 'red', label: msg('Nile red and white'), palette: { primary: '#b42318', accent: '#fecdca', ink: '#1a1a1a', surface: '#ffffff' } },
+  { key: 'night', label: msg('Midnight and violet'), palette: { primary: '#111c44', accent: '#a78bfa', ink: '#0b1020', surface: '#ffffff' } },
 ]
 
 // ---------- contrast (WCAG 2.1) ----------

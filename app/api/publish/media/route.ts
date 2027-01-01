@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { withActor } from '@/lib/publish/admin-route'
 import { MEDIA_MAX_BYTES, PublishError, uploadPublishMedia } from '@/lib/publish/admin'
 
@@ -11,10 +12,10 @@ const FORM_OVERHEAD_BYTES = 64 * 1024
 export async function POST(request: Request) {
   return withActor('manage', async (db, actor) => {
     const declared = Number(request.headers.get('content-length'))
-    if (Number.isFinite(declared) && declared > MEDIA_MAX_BYTES + FORM_OVERHEAD_BYTES) throw new PublishError('Photos must be under 10 MB.', 413)
+    if (Number.isFinite(declared) && declared > MEDIA_MAX_BYTES + FORM_OVERHEAD_BYTES) throw new PublishError(msg('Photos must be under 10 MB.'), 413)
     const form = await request.formData().catch(() => null)
     const file = form?.get('file')
-    if (!(file instanceof File)) throw new PublishError('Choose a photo to upload.', 400)
+    if (!(file instanceof File)) throw new PublishError(msg('Choose a photo to upload.'), 400)
     const bytes = await file.arrayBuffer()
     return uploadPublishMedia(db, actor, { type: file.type, size: file.size, bytes })
   })

@@ -12,6 +12,7 @@
 // RAILWAY_PUBLISH_PROJECT_ID / RAILWAY_PUBLISH_ENVIRONMENT_ID /
 // RAILWAY_PUBLISH_SERVICE_ID. Limit: 20 custom domains per service (Pro).
 
+import { msg } from '@/lib/i18n/core'
 import { DomainProviderError, type DnsRecord, type DomainProvider, type DomainState } from './provider'
 
 const API = 'https://backboard.railway.com/graphql/v2'
@@ -77,7 +78,7 @@ export function stateOf(d: RawDomain): DomainState {
   let error: string | null = null
   if (cert === 'CERTIFICATE_STATUS_TYPE_ISSUE_FAILED') {
     status = 'failed'
-    error = st?.certificateErrorMessage || 'The security certificate could not be issued. Check the DNS records, then check again.'
+    error = st?.certificateErrorMessage || msg('The security certificate could not be issued. Check the DNS records, then check again.')
   } else if (cert === 'CERTIFICATE_STATUS_TYPE_VALID' && records.filter(r => r.purpose === 'route').every(r => r.ok)) {
     status = 'active'
   } else if (records.length > 0 && records.filter(r => r.purpose === 'route').every(r => r.ok)) {
@@ -100,7 +101,7 @@ export function railwayProvider(config: RailwayConfig, fetchImpl: typeof fetch =
     if (!res.ok || !json || json.errors?.length || !json.data) {
       const message = json?.errors?.map(e => e.message).join('; ') || `HTTP ${res.status}`
       throw new DomainProviderError(/limit/i.test(message)
-        ? 'The domain limit on our hosting is reached — contact Autoura to connect more domains.'
+        ? msg('The domain limit on our hosting is reached — contact Autoura to connect more domains.')
         : `The hosting provider refused: ${message}`)
     }
     return json.data
@@ -119,7 +120,7 @@ export function railwayProvider(config: RailwayConfig, fetchImpl: typeof fetch =
         `query($id: String!, $projectId: String!) { customDomain(id: $id, projectId: $projectId) { ${STATUS_FIELDS} } }`,
         { id: ref, projectId: config.projectId },
       )
-      if (!data.customDomain) throw new DomainProviderError('The hosting provider no longer has this domain — remove it and add it again.')
+      if (!data.customDomain) throw new DomainProviderError(msg('The hosting provider no longer has this domain — remove it and add it again.'))
       return stateOf(data.customDomain)
     },
     async remove(ref) {

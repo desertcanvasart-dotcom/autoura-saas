@@ -19,6 +19,7 @@
 //   · a tour shows ONE public price: the engine proposes it, a manager
 //     approves it, and only the approved bands reach the website.
 
+import { msg } from '@/lib/i18n/core'
 import type { TourFacts } from './contract'
 import { checkSegments, type CheckResult, type Segment } from './engine/fact-check'
 import { namesFromFacts } from './engine/slots'
@@ -133,15 +134,15 @@ export function slugify(name: string): string {
 }
 
 export async function createTourPage(db: Db, actor: Actor, templateId: string) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const { data: tour, error } = await db.from('tour_templates').select('id, template_name')
     .eq('id', templateId).eq('tenant_id', actor.tenantId).maybeSingle()
   check('the tour', error)
-  if (!tour) fail('No such tour in this company.', 404)
+  if (!tour) fail(msg('No such tour in this company.'), 404)
 
   const { data: page, error: pErr } = await db.from('publish_pages')
     .insert({ tenant_id: actor.tenantId, site_id: site!.id, kind: 'tour', tour_template_id: tour.id }).select('id').single()
-  if (pErr) fail(/publish_pages_one_per_tour/.test(pErr.message) ? 'This tour already has a page.' : `Could not add the page: ${pErr.message}`, /one_per_tour/.test(pErr.message) ? 409 : 500)
+  if (pErr) fail(/publish_pages_one_per_tour/.test(pErr.message) ? msg('This tour already has a page.') : `Could not add the page: ${pErr.message}`, /one_per_tour/.test(pErr.message) ? 409 : 500)
 
   // One slug per language, made unique within the site.
   const { data: taken, error: tErr } = await db.from('publish_page_locales').select('language, slug').eq('site_id', site!.id)
@@ -163,7 +164,7 @@ async function pageOf(db: Db, tenantId: string, pageId: string) {
     .select('id, site_id, kind, tour_template_id, public_rates, faq, tour_templates(template_name), publish_page_locales(id, language, slug, is_published, current_version_id, published_at)')
     .eq('id', pageId).eq('tenant_id', tenantId).maybeSingle()
   check('the page', error)
-  if (!data) fail('No such page in this company.', 404)
+  if (!data) fail(msg('No such page in this company.'), 404)
   return data as {
     id: string; site_id: string; kind: string; tour_template_id: string | null; tour_templates: { template_name: string } | null
     public_rates: unknown
@@ -185,7 +186,7 @@ async function currentBundle(db: Db, tenantId: string, versionId: string | null)
 }
 
 export async function pageDetail(db: Db, actor: Actor, pageId: string, language: string, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const page = await pageOf(db, actor.tenantId, pageId)
   const locale = page.publish_page_locales.find(l => l.language === language) ?? fail(`This page has no ${language} version.`, 404)
   const [facts, rate, details, drafts, versions] = await Promise.all([
@@ -259,16 +260,16 @@ async function tourDetailsOf(db: Db, tenantId: string, page: Awaited<ReturnType<
  */
 export async function saveTourDetails(db: Db, actor: Actor, pageId: string, input: Record<string, unknown>, deps: AdminDeps = defaultDeps) {
   const page = await pageOf(db, actor.tenantId, pageId)
-  if (!page.tour_template_id) fail('Only a tour page has tour details.', 409)
+  if (!page.tour_template_id) fail(msg('Only a tour page has tour details.'), 409)
   const { data: tour, error } = await db.from('tour_templates').select('id, duration_days, itinerary')
     .eq('id', page.tour_template_id!).eq('tenant_id', actor.tenantId).maybeSingle()
   check('the tour', error)
-  if (!tour) fail('The tour no longer exists.', 404)
+  if (!tour) fail(msg('The tour no longer exists.'), 404)
 
   const patch: Record<string, unknown> = {}
   if ('meetingPoint' in input) {
     const v = input.meetingPoint
-    if (v !== null && typeof v !== 'string') fail('Say where the tour meets, or leave it empty.')
+    if (v !== null && typeof v !== 'string') fail(msg('Say where the tour meets, or leave it empty.'))
     patch.meeting_point = typeof v === 'string' && v.trim() ? v.trim().slice(0, 500) : null
   }
   if ('guideLanguages' in input) {
@@ -278,18 +279,18 @@ export async function saveTourDetails(db: Db, actor: Actor, pageId: string, inpu
   }
   if ('durationHours' in input) {
     const v = input.durationHours
-    if (v !== null && !(typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 24)) fail('A day tour lasts between 1 and 24 hours.')
+    if (v !== null && !(typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 24)) fail(msg('A day tour lasts between 1 and 24 hours.'))
     // Whole hours, as the tour sheet carries them (a round trip stays exact).
     patch.duration_hours = v === null ? null : Math.round(v as number)
   }
   if ('stops' in input) {
     const days = Array.isArray(tour!.itinerary) ? [...tour!.itinerary as Record<string, unknown>[]] : []
-    if ((tour!.duration_days ?? days.length) !== 1 || days.length > 1) fail('Stops with times are for a one-day tour.', 409)
+    if ((tour!.duration_days ?? days.length) !== 1 || days.length > 1) fail(msg('Stops with times are for a one-day tour.'), 409)
     const raw = input.stops
-    if (!Array.isArray(raw) || raw.length > 20) fail('List up to 20 stops.')
+    if (!Array.isArray(raw) || raw.length > 20) fail(msg('List up to 20 stops.'))
     for (const x of raw as unknown[]) {
       const r = (x ?? {}) as { time?: unknown; name?: unknown }
-      if (typeof r.name !== 'string' || !r.name.trim()) fail('Every stop needs a name.')
+      if (typeof r.name !== 'string' || !r.name.trim()) fail(msg('Every stop needs a name.'))
       if (r.time !== null && r.time !== undefined && r.time !== '' && !(typeof r.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))) fail(`"${r.time}" is not a time — use HH:MM, or leave it empty.`)
     }
     const stops = stopsOf(raw).map(x => ({ time: x.time, name: x.name.slice(0, 200) }))
@@ -297,7 +298,7 @@ export async function saveTourDetails(db: Db, actor: Actor, pageId: string, inpu
     days[0] = { ...(days[0] ?? { day: 1 }), stops }
     patch.itinerary = days
   }
-  if (Object.keys(patch).length === 0) fail('Nothing to save.')
+  if (Object.keys(patch).length === 0) fail(msg('Nothing to save.'))
   const { error: uErr } = await db.from('tour_templates').update(patch).eq('id', tour!.id).eq('tenant_id', actor.tenantId)
   if (uErr) fail(`Could not save the tour details: ${uErr.message}`, 500)
   return { saved: true, warning: await refresh(deps, actor.tenantId) }
@@ -306,16 +307,16 @@ export async function saveTourDetails(db: Db, actor: Actor, pageId: string, inpu
 /** A manager saves the page's questions and answers in one language. What
  *  they save is what the page shows — nothing is written for them. */
 export async function savePageFaq(db: Db, actor: Actor, pageId: string, language: unknown, items: unknown, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  if (typeof language !== 'string' || !site!.languages.includes(language)) fail('Choose one of the website\'s languages.')
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  if (typeof language !== 'string' || !site!.languages.includes(language)) fail(msg('Choose one of the website\'s languages.'))
   const page = await pageOf(db, actor.tenantId, pageId)
   if (!Array.isArray(items) || items.length > MAX_FAQ) fail(`Up to ${MAX_FAQ} questions.`)
   const clean = (items as unknown[]).map(x => {
     const r = (x ?? {}) as { question?: unknown; answer?: unknown }
     const q = typeof r.question === 'string' ? r.question.trim() : ''
     const a = typeof r.answer === 'string' ? r.answer.trim() : ''
-    if (!q || !a) fail('Every question needs its answer (and every answer its question).')
-    if (q.length > 200 || a.length > 2000) fail('Keep a question under 200 characters and an answer under 2,000.')
+    if (!q || !a) fail(msg('Every question needs its answer (and every answer its question).'))
+    if (q.length > 200 || a.length > 2000) fail(msg('Keep a question under 200 characters and an answer under 2,000.'))
     return { question: q, answer: a }
   })
   const faq = { ...((page.faq ?? {}) as Record<string, unknown>), [language as string]: clean }
@@ -369,18 +370,18 @@ export async function approvePublicRate(db: Db, actor: Actor, pageId: string, sh
   // A caller from before per-language rates sends no language: it meant the
   // one rate, which was priced with an English guide.
   const lang = language === undefined || language === null ? 'en' : language
-  if (typeof lang !== 'string' || !/^[a-z]{2}$/.test(lang)) fail('Say which language the price is for.')
+  if (typeof lang !== 'string' || !/^[a-z]{2}$/.test(lang)) fail(msg('Say which language the price is for.'))
   const page = await pageOf(db, actor.tenantId, pageId)
-  if (!page.tour_template_id) fail('Only a tour page has a price.', 409)
+  if (!page.tour_template_id) fail(msg('Only a tour page has a price.'), 409)
   const site = await siteOf(db, actor.tenantId)
   if (!site || !(site.languages as string[]).includes(lang as string)) fail(`The website is not in ${guideLanguageFor(lang as string)}.`, 409)
   const parsed = bandSchema.array().safeParse(shown)
-  if (!parsed.success) fail('Say which price you approve.')
+  if (!parsed.success) fail(msg('Say which price you approve.'))
   const proposal = await deps.proposal(db, actor.tenantId, page.tour_template_id!, lang as string)
   if (proposal.reasons.length || !proposal.tier || !proposal.bands.length) {
     fail(`This price cannot be published yet: ${proposal.reasons.join(' ')}`, 409)
   }
-  if (!sameBands(parsed.data!, proposal.bands)) fail('The price has changed since you opened this page — look at the new figures and approve again.', 409)
+  if (!sameBands(parsed.data!, proposal.bands)) fail(msg('The price has changed since you opened this page — look at the new figures and approve again.'), 409)
   const at = deps.now().toISOString()
   const rate = { tier: proposal.tier!, currency: proposal.currency, bands: proposal.bands }
   const current = (page.public_rates && typeof page.public_rates === 'object' && !Array.isArray(page.public_rates)) ? page.public_rates as Record<string, unknown> : {}
@@ -412,11 +413,11 @@ async function supersedeOpen(db: Db, tenantId: string, pageId: string, language:
 }
 
 export async function draftWithEngine(db: Db, actor: Actor, pageId: string, input: { language: string; kind: PartKind; instruction?: string | null }, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const page = await pageOf(db, actor.tenantId, pageId)
-  if (page.kind !== 'tour') fail('The engine writes tour pages.')
+  if (page.kind !== 'tour') fail(msg('The engine writes tour pages.'))
   if (!page.publish_page_locales.some(l => l.language === input.language)) fail(`This page has no ${input.language} version.`, 404)
-  if (input.kind === 'labels' && input.language === 'en') fail('The tour\'s records are already in English — there is nothing to translate.')
+  if (input.kind === 'labels' && input.language === 'en') fail(msg('The tour\'s records are already in English — there is nothing to translate.'))
   if (!isWrittenLanguage(input.language)) fail(`Autoura does not write ${languageLabel(input.language)} text yet. The page shows its facts and price in ${languageLabel(input.language)}; its text is yours to add.`, 409)
 
   const ask = { siteId: site!.id, pageId, language: input.language, instruction: input.instruction ?? null }
@@ -447,7 +448,7 @@ async function draftOf(db: Db, tenantId: string, draftId: string): Promise<Draft
   const { data, error } = await db.from('publish_drafts').select('id, page_id, language, kind, status, content, fact_fingerprint')
     .eq('id', draftId).eq('tenant_id', tenantId).maybeSingle()
   check('the draft', error)
-  if (!data) fail('No such draft in this company.', 404)
+  if (!data) fail(msg('No such draft in this company.'), 404)
   return data as DraftRow
 }
 
@@ -511,9 +512,9 @@ async function glossaryOf(db: Db, tenantId: string, language: string): Promise<s
 
 export async function editDraft(db: Db, actor: Actor, draftId: string, content: unknown, deps: AdminDeps = defaultDeps) {
   const draft = await draftOf(db, actor.tenantId, draftId)
-  if (!['draft', 'in_review', 'failed_check'].includes(draft.status)) fail('Only an open draft can be edited — approved, rejected and replaced drafts stay as they were.', 409)
-  const edited = validEditedContent(draft.kind, content) ?? fail('That is not a draft of this kind (or it is empty).')
-  if (draft.content && 'kind' in draft.content && draft.content.kind !== edited!.kind) fail('An edit cannot change which part of the page a draft is.')
+  if (!['draft', 'in_review', 'failed_check'].includes(draft.status)) fail(msg('Only an open draft can be edited — approved, rejected and replaced drafts stay as they were.'), 409)
+  const edited = validEditedContent(draft.kind, content) ?? fail(msg('That is not a draft of this kind (or it is empty).'))
+  if (draft.content && 'kind' in draft.content && draft.content.kind !== edited!.kind) fail(msg('An edit cannot change which part of the page a draft is.'))
 
   const site = (await siteOf(db, actor.tenantId))!
   const page = await pageOf(db, actor.tenantId, draft.page_id)
@@ -534,16 +535,16 @@ export async function approveDraft(db: Db, actor: Actor, draftId: string, deps: 
   const draft = await draftOf(db, actor.tenantId, draftId)
   if (draft.status !== 'in_review') fail(draft.status === 'failed_check'
     ? (draft.content && 'kind' in draft.content && draft.content.kind === 'labels'
-      ? 'A translation here changes a number, price or date — fix the ones the check names, then approve.'
-      : 'This draft still states a fact outside a slot — fix the words the check names, then approve.')
+      ? msg('A translation here changes a number, price or date — fix the ones the check names, then approve.')
+      : msg('This draft still states a fact outside a slot — fix the words the check names, then approve.'))
     : `A draft that is ${draft.status.replace('_', ' ')} cannot be approved.`, 409)
-  const content = (draft.content && 'kind' in draft.content && !('empty' in draft.content)) ? draft.content as EngineContent : fail('The draft has no text.', 409)
+  const content = (draft.content && 'kind' in draft.content && !('empty' in draft.content)) ? draft.content as EngineContent : fail(msg('The draft has no text.'), 409)
 
   const site = (await siteOf(db, actor.tenantId))!
   const page = await pageOf(db, actor.tenantId, draft.page_id)
-  const locale = page.publish_page_locales.find(l => l.language === draft.language) ?? fail('The page has no version in this language.', 404)
+  const locale = page.publish_page_locales.find(l => l.language === draft.language) ?? fail(msg('The page has no version in this language.'), 404)
   const tourName = page.tour_templates?.template_name ?? ''
-  const facts = await factsFor(db, deps, actor.tenantId, page, draft.language, site.settings) ?? fail('Only tour pages have narrative to approve.')
+  const facts = await factsFor(db, deps, actor.tenantId, page, draft.language, site.settings) ?? fail(msg('Only tour pages have narrative to approve.'))
 
   // The text as it stands now must pass — whoever last touched it.
   const result = checkFor(content!, facts, draft.language, tourName, site.tenants?.company_name ?? '',
@@ -551,13 +552,13 @@ export async function approveDraft(db: Db, actor: Actor, draftId: string, deps: 
   if (!result.ok) {
     await db.from('publish_drafts').update({ status: 'failed_check', check_result: { ...result, notes: [] } }).eq('id', draftId).eq('tenant_id', actor.tenantId)
     fail(content!.kind === 'labels'
-      ? 'A translation here changes a number, price or date — it has been sent back for a fix.'
-      : 'This draft states a fact outside a slot — it has been sent back for a fix.', 409)
+      ? msg('A translation here changes a number, price or date — it has been sent back for a fix.')
+      : msg('This draft states a fact outside a slot — it has been sent back for a fix.'), 409)
   }
   // Written about a tour that has since changed: it may describe days, sights
   // or hotels that are no longer there.
   if (draft.fact_fingerprint && draft.fact_fingerprint !== tourFingerprint(facts!, tourName)) {
-    fail('The tour has changed since this draft was written (its days, sights or where it stays). Draft it again from the tour as it is now.', 409)
+    fail(msg('The tour has changed since this draft was written (its days, sights or where it stays). Draft it again from the tour as it is now.'), 409)
   }
 
   const previous = await currentBundle(db, actor.tenantId, locale!.current_version_id)
@@ -601,7 +602,7 @@ export async function approveDraft(db: Db, actor: Actor, draftId: string, deps: 
 
 export async function rejectDraft(db: Db, actor: Actor, draftId: string, note: string, deps: AdminDeps = defaultDeps) {
   const trimmed = (note ?? '').trim()
-  if (trimmed.length < 3) fail('Say what should change — the note becomes the instruction for the next draft.')
+  if (trimmed.length < 3) fail(msg('Say what should change — the note becomes the instruction for the next draft.'))
   const draft = await draftOf(db, actor.tenantId, draftId)
   if (!['draft', 'in_review', 'failed_check'].includes(draft.status)) fail(`A draft that is ${draft.status} cannot be rejected.`, 409)
   const { error } = await db.from('publish_drafts').update({
@@ -617,7 +618,7 @@ export async function setPublished(db: Db, actor: Actor, localeId: string, publi
   const { data: locale, error } = await db.from('publish_page_locales').select('id, page_id, language, is_published')
     .eq('id', localeId).eq('tenant_id', actor.tenantId).maybeSingle()
   check('the page language', error)
-  if (!locale) fail('No such page in this company.', 404)
+  if (!locale) fail(msg('No such page in this company.'), 404)
   if (published) {
     const site = (await siteOf(db, actor.tenantId))!
     const page = await pageOf(db, actor.tenantId, locale.page_id)
@@ -664,7 +665,7 @@ export function footerMissing(f: FooterDetails): string[] {
 /** The site's look as stored, as it resolves (what the website shows), and
  *  the choices a manager can make. */
 export async function lookOf(db: Db, actor: Actor) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const stored = (site!.brand ?? {}) as Record<string, unknown>
   const resolved = resolveBrand(site!.archetype, stored)
   return {
@@ -693,14 +694,14 @@ export async function lookOf(db: Db, actor: Actor) {
  *  are refused with the reason — the website never gets them. The rest of
  *  the stored brand (tone, claims, words to avoid) is kept. */
 export async function saveLook(db: Db, actor: Actor, input: { archetype: unknown; palette: unknown; fontPair: unknown; website?: unknown; legal?: unknown; about?: unknown; headline?: unknown; foundedYear?: unknown; aboutHeadline?: unknown; teamPhoto?: unknown; people?: unknown; hours?: unknown }, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   if (typeof input.archetype !== 'string' || !(ARCHETYPES as readonly string[]).includes(input.archetype)) fail(`Choose a theme: one of ${ARCHETYPES.join(', ')}.`)
   const archetype = input.archetype as Archetype
   // The agency's main website, for the header's link back (empty = none).
   let website: string | undefined
   if (typeof input.website === 'string' && input.website.trim()) {
     const origin = normalizeOrigin(input.website)
-    if (!origin || origin.startsWith('http:')) fail('Your main website must be an https:// address.')
+    if (!origin || origin.startsWith('http:')) fail(msg('Your main website must be an https:// address.'))
     website = origin!
   }
   const { website: _old, ...rest } = (site!.brand ?? {}) as Record<string, unknown>
@@ -729,7 +730,7 @@ export async function saveLook(db: Db, actor: Actor, input: { archetype: unknown
     for (const lang of site!.languages) {
       const v = raw[lang]
       if (typeof v === 'string' && v.trim()) {
-        if (v.length > 6000) fail('Keep the About text under 6,000 characters.')
+        if (v.length > 6000) fail(msg('Keep the About text under 6,000 characters.'))
         about[lang] = v.trim()
       }
     }
@@ -742,7 +743,7 @@ export async function saveLook(db: Db, actor: Actor, input: { archetype: unknown
     for (const lang of site!.languages) {
       const v = raw[lang]
       if (typeof v === 'string' && v.trim()) {
-        if (v.trim().length > 120) fail('Keep the headline under 120 characters.')
+        if (v.trim().length > 120) fail(msg('Keep the headline under 120 characters.'))
         headline[lang] = v.trim()
       }
     }
@@ -756,7 +757,7 @@ export async function saveLook(db: Db, actor: Actor, input: { archetype: unknown
     for (const lang of site!.languages) {
       const v = raw[lang]
       if (typeof v === 'string' && v.trim()) {
-        if (v.trim().length > 140) fail('Keep the About headline under 140 characters.')
+        if (v.trim().length > 140) fail(msg('Keep the About headline under 140 characters.'))
         aboutHeadline[lang] = v.trim()
       }
     }
@@ -766,12 +767,12 @@ export async function saveLook(db: Db, actor: Actor, input: { archetype: unknown
   // uploaded (publishMediaUrl), so the website never shows someone else's file.
   if (input.teamPhoto !== undefined) {
     const v = typeof input.teamPhoto === 'string' && input.teamPhoto.trim() ? input.teamPhoto.trim() : null
-    if (v && !isOwnMedia(v, actor.tenantId)) fail('Upload the team photo here; links to other websites are not used.')
+    if (v && !isOwnMedia(v, actor.tenantId)) fail(msg('Upload the team photo here; links to other websites are not used.'))
     settings = { ...base(), teamPhoto: v }
   }
   if (input.people !== undefined) {
-    if (!Array.isArray(input.people)) fail('List the people as name, role, languages and photo.')
-    if ((input.people as unknown[]).length > 12) fail('At most 12 people on the About page.')
+    if (!Array.isArray(input.people)) fail(msg('List the people as name, role, languages and photo.'))
+    if ((input.people as unknown[]).length > 12) fail(msg('At most 12 people on the About page.'))
     const people = (input.people as unknown[]).flatMap(p => {
       const x = (p ?? {}) as Record<string, unknown>
       const name = typeof x.name === 'string' ? x.name.trim().slice(0, 80) : ''
@@ -789,7 +790,7 @@ export async function saveLook(db: Db, actor: Actor, input: { archetype: unknown
     if (input.hours !== null) {
       const h = input.hours as Record<string, unknown>
       hours = { opens: h.opens, closes: h.closes, days: h.days }
-      if (!hoursOf({ hours })) fail('Opening hours need an opening time before the closing time, and at least one day.')
+      if (!hoursOf({ hours })) fail(msg('Opening hours need an opening time before the closing time, and at least one day.'))
     }
     settings = { ...base(), hours }
   }
@@ -830,9 +831,9 @@ type StorageDb = {
 
 export async function uploadPublishMedia(db: Db & StorageDb, actor: Actor, file: { type: string; size: number; bytes: ArrayBuffer }) {
   const ext = MEDIA_TYPES[file.type]
-  if (!ext) fail('Choose a PNG, JPEG, WebP or AVIF photo.')
-  if (file.size > MEDIA_MAX_BYTES) fail('Photos must be under 10 MB.')
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  if (!ext) fail(msg('Choose a PNG, JPEG, WebP or AVIF photo.'))
+  if (file.size > MEDIA_MAX_BYTES) fail(msg('Photos must be under 10 MB.'))
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const path = `${actor.tenantId}/${crypto.randomUUID()}.${ext}`
   const { error } = await db.storage.from(PUBLISH_MEDIA_BUCKET).upload(path, file.bytes, { contentType: file.type, cacheControl: '31536000', upsert: false })
   if (error) fail(`The photo could not be uploaded: ${error.message}`, 500)
@@ -846,7 +847,7 @@ export async function uploadPublishMedia(db: Db & StorageDb, actor: Actor, file:
 
 /** The site's embed key and the websites its blocks may appear on. */
 export async function embedSettingsOf(db: Db, actor: Actor) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   // Where the loader is served from: the renderer (publish-sites).
   return { ...embedOf(site!.settings), languages: site!.languages, rendererUrl: process.env.PUBLISH_RENDERER_URL ?? null }
 }
@@ -854,8 +855,8 @@ export async function embedSettingsOf(db: Db, actor: Actor) {
 /** Save the websites; make a key on first use (or a new one on request —
  *  the old one stops working at once). Managers. */
 export async function saveEmbedSettings(db: Db, actor: Actor, input: { origins: unknown; newKey?: unknown }, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  if (!Array.isArray(input.origins)) fail('List the websites your tours may appear on.')
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  if (!Array.isArray(input.origins)) fail(msg('List the websites your tours may appear on.'))
   const bad = (input.origins as unknown[]).filter(o => normalizeOrigin(o) === null)
   if (bad.length) fail(`Not a website address (https:// only): ${bad.map(String).join(', ')}`)
   const origins = [...new Set((input.origins as unknown[]).map(o => normalizeOrigin(o)!))]
@@ -895,7 +896,7 @@ async function domainRows(db: Db, siteId: string): Promise<DomainRow[]> {
 }
 
 export async function domainsOf(db: Db, actor: Actor, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const rows = await domainRows(db, site!.id)
   return {
     site: { status: site!.status },
@@ -910,23 +911,23 @@ const kindForNew = (rows: DomainRow[]) => rows.some(r => r.kind === 'primary') ?
 /** Connect the agency's own domain: register it with the provider, keep the
  *  row, and answer with the DNS records the agency adds. Managers. */
 export async function addDomain(db: Db, actor: Actor, rawHost: unknown, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const host = normalizeHost(typeof rawHost === 'string' ? rawHost.replace(/^https?:\/\//, '').split('/')[0] : '')
-  if (!host) fail('Enter a domain such as tours.youragency.com.')
-  if (reservedHost(host!, freeBaseDomain())) fail('That address belongs to Autoura — choose your own domain, or claim a free address below.')
-  if (!deps.domains) fail('Connecting your own domain is not switched on yet — contact Autoura.', 503)
+  if (!host) fail(msg('Enter a domain such as tours.youragency.com.'))
+  if (reservedHost(host!, freeBaseDomain())) fail(msg('That address belongs to Autoura — choose your own domain, or claim a free address below.'))
+  if (!deps.domains) fail(msg('Connecting your own domain is not switched on yet — contact Autoura.'), 503)
   const { data: taken, error: tErr } = await db.from('publish_domains').select('id').eq('hostname', host).maybeSingle()
   check('the domain', tErr)
-  if (taken) fail('That domain is already connected to a website.', 409)
+  if (taken) fail(msg('That domain is already connected to a website.'), 409)
   const rows = await domainRows(db, site!.id)
   const connected = rows.filter(r => !!r.provider_ref).length
-  if (connected >= PROVIDER_DOMAIN_LIMIT) fail('The domain limit on our hosting is reached — contact Autoura to connect more domains.', 409)
+  if (connected >= PROVIDER_DOMAIN_LIMIT) fail(msg('The domain limit on our hosting is reached — contact Autoura to connect more domains.'), 409)
 
   let state: DomainState
   try {
     state = await deps.domains!.add(host!)
   } catch (e) {
-    fail(e instanceof Error ? e.message : 'The domain could not be connected.', 502)
+    fail(e instanceof Error ? e.message : msg('The domain could not be connected.'), 502)
   }
   const { data: row, error } = await db.from('publish_domains').insert({
     tenant_id: actor.tenantId, site_id: site!.id, hostname: host, kind: kindForNew(rows),
@@ -942,10 +943,10 @@ export async function addDomain(db: Db, actor: Actor, rawHost: unknown, deps: Ad
 /** Ask the provider how far a domain has got; when it is ready, the website
  *  starts answering on it. Anyone may ask; the answer updates the row. */
 export async function checkDomain(db: Db, actor: Actor, id: string, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  const row = (await domainRows(db, site!.id)).find(r => r.id === id) ?? fail('No such domain on your website.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  const row = (await domainRows(db, site!.id)).find(r => r.id === id) ?? fail(msg('No such domain on your website.'), 404)
   if (!row!.provider_ref) return { id, hostname: row!.hostname, status: row!.status, records: [] as DnsRecord[] }
-  if (!deps.domains) fail('Connecting your own domain is not switched on yet — contact Autoura.', 503)
+  if (!deps.domains) fail(msg('Connecting your own domain is not switched on yet — contact Autoura.'), 503)
   let state: DomainState
   try {
     state = await deps.domains!.check(row!.provider_ref!, row!.hostname)
@@ -965,15 +966,15 @@ export async function checkDomain(db: Db, actor: Actor, id: string, deps: AdminD
 
 /** A free address on our domain (sunrise.<base>) — ready at once, no DNS. Managers. */
 export async function claimFreeAddress(db: Db, actor: Actor, rawLabel: unknown, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  const base = freeBaseDomain() ?? fail('Free addresses are not switched on yet — contact Autoura.', 503)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  const base = freeBaseDomain() ?? fail(msg('Free addresses are not switched on yet — contact Autoura.'), 503)
   const label = typeof rawLabel === 'string' ? rawLabel.trim().toLowerCase() : ''
-  if (!/^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$/.test(label)) fail('Use 3 to 40 letters, numbers or dashes, for example sunrise-travel.')
-  if (['www', 'api', 'app', 'admin', 'mail', 'tours', 'autoura', 'support', 'help'].includes(label)) fail('That name is reserved — choose another.')
+  if (!/^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$/.test(label)) fail(msg('Use 3 to 40 letters, numbers or dashes, for example sunrise-travel.'))
+  if (['www', 'api', 'app', 'admin', 'mail', 'tours', 'autoura', 'support', 'help'].includes(label)) fail(msg('That name is reserved — choose another.'))
   const host = `${label}.${base}`
   const { data: taken, error: tErr } = await db.from('publish_domains').select('id').eq('hostname', host).maybeSingle()
   check('the address', tErr)
-  if (taken) fail('That address is taken — choose another.', 409)
+  if (taken) fail(msg('That address is taken — choose another.'), 409)
   const rows = await domainRows(db, site!.id)
   const { data: row, error } = await db.from('publish_domains').insert({
     tenant_id: actor.tenantId, site_id: site!.id, hostname: host, kind: kindForNew(rows),
@@ -985,11 +986,11 @@ export async function claimFreeAddress(db: Db, actor: Actor, rawLabel: unknown, 
 
 /** Make a ready address the website's main one; the others then redirect to it. Managers. */
 export async function setMainDomain(db: Db, actor: Actor, id: string, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const rows = await domainRows(db, site!.id)
-  const row = rows.find(r => r.id === id) ?? fail('No such domain on your website.', 404)
-  if (row!.kind === 'test') fail('A test address cannot be the main one.')
-  if (row!.status !== 'active') fail('Only a ready domain can be the main one — finish its DNS first.', 409)
+  const row = rows.find(r => r.id === id) ?? fail(msg('No such domain on your website.'), 404)
+  if (row!.kind === 'test') fail(msg('A test address cannot be the main one.'))
+  if (row!.status !== 'active') fail(msg('Only a ready domain can be the main one — finish its DNS first.'), 409)
   // One main address per site (unique index): demote first, then promote.
   for (const r of rows.filter(r => r.kind === 'primary' && r.id !== id)) {
     const { error } = await db.from('publish_domains').update({ kind: 'alias_redirect' }).eq('id', r.id).eq('tenant_id', actor.tenantId)
@@ -1002,12 +1003,12 @@ export async function setMainDomain(db: Db, actor: Actor, id: string, deps: Admi
 
 /** Disconnect a domain. Managers. */
 export async function removeDomain(db: Db, actor: Actor, id: string, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  const row = (await domainRows(db, site!.id)).find(r => r.id === id) ?? fail('No such domain on your website.', 404)
-  if (row!.kind === 'test') fail('Test addresses are managed by Autoura.')
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  const row = (await domainRows(db, site!.id)).find(r => r.id === id) ?? fail(msg('No such domain on your website.'), 404)
+  if (row!.kind === 'test') fail(msg('Test addresses are managed by Autoura.'))
   if (row!.provider_ref) {
-    if (!deps.domains) fail('Connecting your own domain is not switched on yet — contact Autoura.', 503)
-    try { await deps.domains!.remove(row!.provider_ref!) } catch (e) { fail(e instanceof Error ? e.message : 'The hosting provider refused.', 502) }
+    if (!deps.domains) fail(msg('Connecting your own domain is not switched on yet — contact Autoura.'), 503)
+    try { await deps.domains!.remove(row!.provider_ref!) } catch (e) { fail(e instanceof Error ? e.message : msg('The hosting provider refused.'), 502) }
   }
   const { error } = await db.from('publish_domains').delete().eq('id', id).eq('tenant_id', actor.tenantId)
   if (error) fail(`Could not remove the domain: ${error.message}`, 500)
@@ -1025,7 +1026,7 @@ export async function removeDomain(db: Db, actor: Actor, id: string, deps: Admin
  * Managers.
  */
 export async function setSiteLanguages(db: Db, actor: Actor, languages: unknown, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const problem = siteLanguagesProblem(languages)
   if (problem) fail(problem)
   const wanted = languages as string[]
@@ -1070,11 +1071,11 @@ export async function setSiteLanguages(db: Db, actor: Actor, languages: unknown,
 /** Make the website public (search engines may index its main address) or
  *  take it back to draft. Public needs a ready main address. Managers. */
 export async function setSiteLive(db: Db, actor: Actor, live: boolean, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  if (site!.status === 'suspended') fail('This website is suspended — contact Autoura.', 409)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  if (site!.status === 'suspended') fail(msg('This website is suspended — contact Autoura.'), 409)
   if (live) {
     const rows = await domainRows(db, site!.id)
-    if (!rows.some(r => r.kind === 'primary' && r.status === 'active')) fail('Connect a domain (or claim a free address) and let it finish first — the website needs a ready main address to go public.', 409)
+    if (!rows.some(r => r.kind === 'primary' && r.status === 'active')) fail(msg('Connect a domain (or claim a free address) and let it finish first — the website needs a ready main address to go public.'), 409)
     // The footer must say who the visitor is dealing with before anyone sees it.
     const missing = footerMissing(await footerOf(db, actor.tenantId, site!.settings))
     if (missing.length) fail(`Before the website goes public, its footer needs ${missing.join('; ')}.`, 409)
@@ -1111,7 +1112,7 @@ export async function checkPendingDomains(db: Db, deps: AdminDeps = defaultDeps,
 
 /** Which business the reviews come from, whether they show, and a preview. */
 export async function reviewsOf(db: Db, actor: Actor) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const r = reviewsSettingsOf(site!.settings)
   const ready = !!process.env.GOOGLE_MAPS_API_KEY
   const preview = ready && r.placeId ? await placeReviews(r.placeId, site!.languages[0] ?? 'en') : null
@@ -1119,21 +1120,21 @@ export async function reviewsOf(db: Db, actor: Actor) {
 }
 
 export async function findReviewPlaces(db: Db, actor: Actor, query: unknown) {
-  if (!(await siteOf(db, actor.tenantId))) fail('This company has no website yet.', 404)
+  if (!(await siteOf(db, actor.tenantId))) fail(msg('This company has no website yet.'), 404)
   const q = typeof query === 'string' ? query.trim() : ''
-  if (q.length < 3) fail('Type your business name as it appears on Google Maps.')
+  if (q.length < 3) fail(msg('Type your business name as it appears on Google Maps.'))
   try {
     return { places: await searchPlaces(q.slice(0, 200)) }
   } catch (e) {
-    fail(e instanceof Error ? e.message : 'Google could not search just now.', 502)
+    fail(e instanceof Error ? e.message : msg('Google could not search just now.'), 502)
   }
 }
 
 /** Pick the business (Google's place ID — the one thing we may keep) and
  *  whether its reviews show. Managers. */
 export async function saveReviews(db: Db, actor: Actor, input: { placeId: unknown; show: unknown }, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
-  const placeId = input.placeId === null ? null : typeof input.placeId === 'string' && /^[A-Za-z0-9_-]{10,300}$/.test(input.placeId) ? input.placeId : fail('Pick your business from the search.')
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
+  const placeId = input.placeId === null ? null : typeof input.placeId === 'string' && /^[A-Za-z0-9_-]{10,300}$/.test(input.placeId) ? input.placeId : fail(msg('Pick your business from the search.'))
   const settings = { ...((site!.settings ?? {}) as Record<string, unknown>), reviews: placeId ? { placeId, show: input.show !== false } : null }
   const { error } = await db.from('publish_sites').update({ settings }).eq('id', site!.id).eq('tenant_id', actor.tenantId)
   if (error) fail(`Could not save: ${error.message}`, 500)
@@ -1143,14 +1144,14 @@ export async function saveReviews(db: Db, actor: Actor, input: { placeId: unknow
 // ---------- the data feed's key (lib/publish/feed.ts) ----------
 
 export async function feedKeyOf(db: Db, actor: Actor) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const f = feedOf(site!.settings)
   return { exists: f !== null, prefix: f?.prefix ?? null, createdAt: f?.created_at ?? null }
 }
 
 /** Make a new key: returned ONCE, stored only as its hash; the old one stops. */
 export async function newFeedKeyFor(db: Db, actor: Actor, deps: AdminDeps = defaultDeps) {
-  const site = await siteOf(db, actor.tenantId) ?? fail('This company has no website yet.', 404)
+  const site = await siteOf(db, actor.tenantId) ?? fail(msg('This company has no website yet.'), 404)
   const key = newFeedKey()
   const settings = { ...((site!.settings ?? {}) as Record<string, unknown>), feed: { hash: hashFeedKey(key), prefix: key.slice(0, 10), created_at: deps.now().toISOString() } }
   const { error } = await db.from('publish_sites').update({ settings }).eq('id', site!.id).eq('tenant_id', actor.tenantId)

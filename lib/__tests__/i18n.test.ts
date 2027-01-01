@@ -20,6 +20,13 @@ const ROOT = join(__dirname, '../..')
  * on English typed straight into it fails this test.
  */
 const TRANSLATED = [
+  'app/publish/page.tsx',
+  'app/publish/look/page.tsx',
+  'app/publish/look/AboutParts.tsx',
+  'app/publish/pages/[id]/page.tsx',
+  'app/publish/domains/page.tsx',
+  'app/publish/embed/page.tsx',
+  'app/publish/reviews/page.tsx',
   'app/settings/seats/page.tsx',
   'app/settings/agents/page.tsx',
   'app/settings/profile/page.tsx',
@@ -319,10 +326,37 @@ const TRANSLATED = [
 const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo',
   'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…',
   // Codes, names of fields and units, the same in every language.
-  'km', 'pax', 'IATA', 'MS', 'WINTER10', 'booking_follow_up', 'POST', 'HTTP {}{}', 'X-Autoura-Signature', 'X-Autoura-Signature: t=unix,v1=hex', '`${t}.${rawBody}`', 'X-Request-Id', 'id', 'sequence', 'v1'])
+  'km', 'pax', 'IATA', 'MS', 'WINTER10', 'booking_follow_up', 'POST', 'HTTP {}{}', 'X-Autoura-Signature', 'X-Autoura-Signature: t=unix,v1=hex', '`${t}.${rawBody}`', 'X-Request-Id', 'https://www.youragency.com', 'tours.youragency.com', 'Nile & Co Travel S.A.E.', '/tours/', 'id', 'sequence', 'v1'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [
+  // What Publish says when saving fails, cut from the database's own words (lib/publish/admin-route.ts failureSaid).
+  "Could not add the page's languages.",
+  'Could not add the page.',
+  "Could not add the pages' new languages.",
+  'Could not change it.',
+  'Could not change the main address.',
+  'Could not make the key.',
+  'Could not mark the draft approved.',
+  'Could not point the page at the new version.',
+  'Could not publish the version.',
+  'Could not reject the draft.',
+  'Could not remove the domain.',
+  'Could not retire older drafts.',
+  'Could not save the address.',
+  "Could not save the domain's status.",
+  'Could not save the domain.',
+  'Could not save the draft.',
+  'Could not save the edit.',
+  'Could not save the languages.',
+  'Could not save the look.',
+  'Could not save the price.',
+  'Could not save the questions.',
+  'Could not save the tour details.',
+  'Could not save.',
+  "Could not set the page's address.",
+  'The photo could not be uploaded.',
+  'The photo was uploaded but could not be listed.',
   // Supabase's sign-in errors.
   'Invalid login credentials',
   'Email link is invalid or has expired',

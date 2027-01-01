@@ -19,6 +19,7 @@
 // changes one is sent back with the pair named; after that it is kept as
 // `failed_check` for a person. Approval re-runs it (admin.ts).
 
+import { msg } from '@/lib/i18n/core'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { TourFacts } from '../contract'
 import type { CheckResult, Violation, ViolationRule } from './fact-check'
@@ -173,9 +174,9 @@ export async function draftTranslation(input: TranslationInput, callModel: Model
       break
     }
     let json: unknown
-    try { json = JSON.parse(reply.text) } catch { problems.push('The model\'s reply was not valid JSON.'); break }
+    try { json = JSON.parse(reply.text) } catch { problems.push(msg('The model\'s reply was not valid JSON.')); break }
     const read = readTranslation(json, input.sources)
-    if (read.items.length === 0) { problems.push('The model\'s reply had no usable translation.'); break }
+    if (read.items.length === 0) { problems.push(msg('The model\'s reply had no usable translation.')); break }
     const check = checkTranslation(read.items, input.language)
     last = { ...read, check }
     if (check.ok && read.missing.length === 0) break
