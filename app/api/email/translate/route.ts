@@ -6,6 +6,7 @@
 // the new part of the email (latestReplyText); stores and sends nothing.
 // Rules: lib/email/translate-email.ts.
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}))
     const raw = typeof body.text === 'string' ? body.text : ''
     const { text, trimmed } = latestReplyText(raw)
-    if (!text) return NextResponse.json({ success: false, error: 'This email has no text to translate' }, { status: 400 })
+    if (!text) return NextResponse.json({ success: false, error: msg('This email has no text to translate') }, { status: 400 })
     const tooLong = aiInputTooLong(text, MAX_TRANSLATE_EMAIL_CHARS)
     if (tooLong) return tooLong
     const target = readLanguage(body.target)
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
       }
       throw err
     }
-    if (!result) return NextResponse.json({ success: false, error: 'The translation came back empty — try again.' }, { status: 502 })
+    if (!result) return NextResponse.json({ success: false, error: msg('The translation came back empty — try again.') }, { status: 502 })
 
     return NextResponse.json({
       success: true,

@@ -10,6 +10,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Calculator, Map } from 'lucide-react'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 export type ParseMode = 'plan' | 'price'
 
@@ -21,6 +22,7 @@ export function ParseChoice({ onChoose, disabled, className, title, children, al
   children: ReactNode
   align?: 'left' | 'right'
 }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismissOnOutside(open, ref, () => setOpen(false))
@@ -36,15 +38,15 @@ export function ParseChoice({ onChoose, disabled, className, title, children, al
           <button role="menuitem" type="button" onClick={() => pick('plan')} className="w-full text-left px-3 py-2 hover:bg-gray-50 flex gap-2.5">
             <Map className="w-4 h-4 mt-0.5 text-primary-600 shrink-0" />
             <span>
-              <span className="block text-sm font-medium text-gray-900">Plan first</span>
-              <span className="block text-xs text-gray-500">The days without a price. Agree them with the customer, then price.</span>
+              <span className="block text-sm font-medium text-gray-900">{t('Plan first')}</span>
+              <span className="block text-xs text-gray-500">{t('The days without a price. Agree them with the customer, then price.')}</span>
             </span>
           </button>
           <button role="menuitem" type="button" onClick={() => pick('price')} className="w-full text-left px-3 py-2 hover:bg-gray-50 flex gap-2.5">
             <Calculator className="w-4 h-4 mt-0.5 text-gray-600 shrink-0" />
             <span>
-              <span className="block text-sm font-medium text-gray-900">Price now</span>
-              <span className="block text-xs text-gray-500">Open the Quote Builder and price it, as before.</span>
+              <span className="block text-sm font-medium text-gray-900">{t('Price now')}</span>
+              <span className="block text-xs text-gray-500">{t('Open the Quote Builder and price it, as before.')}</span>
             </span>
           </button>
         </div>

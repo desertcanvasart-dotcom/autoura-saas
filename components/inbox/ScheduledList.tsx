@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarClock, Loader2, AlertCircle, X, Pencil } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 interface ScheduledEmail {
   id: string
@@ -30,6 +32,7 @@ export default function ScheduledList({
   /** Changes when something was just scheduled, to reload the list. */
   refreshKey?: number
 }) {
+  const { t, language, locale } = useI18n()
   const [items, setItems] = useState<ScheduledEmail[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -40,11 +43,11 @@ export default function ScheduledList({
     try {
       const res = await fetch(`/api/gmail/scheduled?userId=${userId}`)
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Could not load scheduled emails')
+      if (!res.ok) throw new Error(d.error || msg('Could not load scheduled emails'))
       setItems(d.scheduled || [])
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load scheduled emails')
+      setError(err instanceof Error ? err.message : msg('Could not load scheduled emails'))
     } finally {
       setLoading(false)
     }
@@ -57,11 +60,11 @@ export default function ScheduledList({
     try {
       const res = await fetch(`/api/gmail/scheduled?userId=${userId}&id=${encodeURIComponent(item.id)}`, { method: 'DELETE' })
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Could not cancel')
+      if (!res.ok) throw new Error(t(d.error || 'Could not cancel'))
       setItems(prev => prev.filter(i => i.id !== item.id))
       if (thenEdit) onEditDraft(item.gmail_draft_id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not cancel')
+      setError(err instanceof Error ? err.message : t('Could not cancel'))
     } finally {
       setBusy(null)
     }
@@ -70,7 +73,7 @@ export default function ScheduledList({
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64 text-gray-500 text-sm gap-2">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading scheduled emails…
+        <Loader2 className="w-4 h-4 animate-spin" /> {t('Loading scheduled emails…')}
       </div>
     )
   }
@@ -80,15 +83,15 @@ export default function ScheduledList({
       {error && (
         <div className="m-3 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          {error}
+          {t(error)}
         </div>
       )}
       {items.length === 0 ? (
         <div className="flex items-center justify-center h-64 text-gray-500">
           <div className="text-center">
             <CalendarClock className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-            <p className="text-sm font-medium text-gray-600">Nothing scheduled</p>
-            <p className="text-xs text-gray-400 mt-1">Use Schedule in the composer to send an email later</p>
+            <p className="text-sm font-medium text-gray-600">{t('Nothing scheduled')}</p>
+            <p className="text-xs text-gray-400 mt-1">{t('Use Schedule in the composer to send an email later')}</p>
           </div>
         </div>
       ) : (
@@ -96,15 +99,15 @@ export default function ScheduledList({
           {items.map(item => (
             <li key={item.id} className="flex items-center gap-3 px-4 py-3">
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-gray-900 truncate">{item.subject || '(No subject)'}</p>
-                <p className="text-xs text-gray-500 truncate">To: {item.to_summary || '—'}</p>
+                <p className="text-sm text-gray-900 truncate">{item.subject || t('(No subject)')}</p>
+                <p className="text-xs text-gray-500 truncate">{t('To:')} {item.to_summary || '—'}</p>
                 {item.status === 'failed' && (
-                  <p className="text-xs text-red-600 mt-0.5">Not sent: {item.error || 'unknown reason'}</p>
+                  <p className="text-xs text-red-600 mt-0.5">{t('Not sent:')} {item.error ? t(item.error) : t('unknown reason')}</p>
                 )}
               </div>
               <div className="text-right flex-shrink-0">
                 <p className={`text-xs ${item.status === 'failed' ? 'text-red-600' : 'text-gray-700'}`}>
-                  {item.status === 'sending' ? 'Sending now' : new Date(item.send_at).toLocaleString(undefined, {
+                  {item.status === 'sending' ? t('Sending now') : new Date(item.send_at).toLocaleString(language === 'en' ? undefined : locale, {
                     weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
                   })}
                 </p>
@@ -116,7 +119,7 @@ export default function ScheduledList({
                     onClick={() => cancel(item, true)}
                     disabled={busy === item.id}
                     className="p-1.5 hover:bg-gray-100 rounded disabled:opacity-50"
-                    title="Edit — cancels the schedule and opens the draft"
+                    title={t('Edit — cancels the schedule and opens the draft')}
                   >
                     <Pencil className="w-4 h-4 text-gray-500" />
                   </button>
@@ -125,7 +128,7 @@ export default function ScheduledList({
                     onClick={() => cancel(item, false)}
                     disabled={busy === item.id}
                     className="p-1.5 hover:bg-gray-100 rounded disabled:opacity-50"
-                    title="Cancel — the message stays in Drafts"
+                    title={t('Cancel — the message stays in Drafts')}
                   >
                     <X className="w-4 h-4 text-gray-500" />
                   </button>

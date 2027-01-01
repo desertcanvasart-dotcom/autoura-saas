@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { sealToken } from '@/lib/token-crypto'
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
 
     // Verify authenticated user matches requested userId
     if (user.id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 })
+      return NextResponse.json({ error: msg('Unauthorized access to this user data') }, { status: 403 })
     }
 
     const { data: tokenData, error: tokenError } = await (supabase as any)
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
       .maybeSingle()
 
     if (tokenError || !tokenData) {
-      return NextResponse.json({ error: 'Gmail not connected' }, { status: 401 })
+      return NextResponse.json({ error: msg('Gmail not connected') }, { status: 401 })
     }
 
     let { access_token, refresh_token, token_expiry } = tokenData
@@ -115,12 +116,12 @@ export async function POST(request: NextRequest) {
     const { userId, name, backgroundColor, textColor } = await request.json()
 
     if (!userId || !name) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+      return NextResponse.json({ error: msg('Missing required fields') }, { status: 400 })
     }
 
     // Verify authenticated user matches requested userId
     if (user.id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 })
+      return NextResponse.json({ error: msg('Unauthorized access to this user data') }, { status: 403 })
     }
 
     const { data: tokenData, error: tokenError } = await (supabase as any)
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (tokenError || !tokenData) {
-      return NextResponse.json({ error: 'Gmail not connected' }, { status: 401 })
+      return NextResponse.json({ error: msg('Gmail not connected') }, { status: 401 })
     }
 
     let { access_token, refresh_token, token_expiry } = tokenData
@@ -186,8 +187,8 @@ function cleanLabelName(name: unknown): string | null {
 
 function labelError(err: unknown, fallback: string) {
   const e = err as { code?: number; message?: string }
-  if (e?.code === 409) return NextResponse.json({ error: 'A folder with that name already exists' }, { status: 409 })
-  if (e?.code === 404) return NextResponse.json({ error: 'Folder not found' }, { status: 404 })
+  if (e?.code === 409) return NextResponse.json({ error: msg('A folder with that name already exists') }, { status: 409 })
+  if (e?.code === 404) return NextResponse.json({ error: msg('Folder not found') }, { status: 404 })
   console.error(fallback, e?.message || err)
   return NextResponse.json({ error: e?.message || fallback }, { status: 500 })
 }
@@ -203,20 +204,20 @@ export async function PATCH(request: NextRequest) {
     if (!labelId) return NextResponse.json({ error: 'labelId required' }, { status: 400 })
 
     const { data: current } = await gmail.users.labels.get({ userId: 'me', id: labelId })
-    if (current.type !== 'user') return NextResponse.json({ error: 'Only your own folders can be changed' }, { status: 400 })
+    if (current.type !== 'user') return NextResponse.json({ error: msg('Only your own folders can be changed') }, { status: 400 })
 
     const requestBody: { name?: string; color?: { backgroundColor: string; textColor: string } } = {}
     if (body.name !== undefined) {
       const name = cleanLabelName(body.name)
-      if (!name) return NextResponse.json({ error: 'Choose a different folder name' }, { status: 400 })
+      if (!name) return NextResponse.json({ error: msg('Choose a different folder name') }, { status: 400 })
       requestBody.name = name
     }
     if (body.color !== undefined) {
       const c = GMAIL_LABEL_COLORS.find(x => x.backgroundColor === body.color?.backgroundColor)
-      if (!c) return NextResponse.json({ error: 'Choose one of the folder colours' }, { status: 400 })
+      if (!c) return NextResponse.json({ error: msg('Choose one of the folder colours') }, { status: 400 })
       requestBody.color = c
     }
-    if (!requestBody.name && !requestBody.color) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 })
+    if (!requestBody.name && !requestBody.color) return NextResponse.json({ error: msg('Nothing to change') }, { status: 400 })
 
     const { data: label } = await gmail.users.labels.patch({ userId: 'me', id: labelId, requestBody })
 
@@ -237,7 +238,7 @@ export async function PATCH(request: NextRequest) {
   } catch (err) {
     const reconnect = gmailReconnectResponse(err)
     if (reconnect) return reconnect
-    return labelError(err, 'Could not change the folder')
+    return labelError(err, msg('Could not change the folder'))
   }
 }
 
@@ -252,7 +253,7 @@ export async function DELETE(request: NextRequest) {
     if (!labelId) return NextResponse.json({ error: 'labelId required' }, { status: 400 })
 
     const { data: label } = await gmail.users.labels.get({ userId: 'me', id: labelId })
-    if (label.type !== 'user') return NextResponse.json({ error: 'Only your own folders can be deleted' }, { status: 400 })
+    if (label.type !== 'user') return NextResponse.json({ error: msg('Only your own folders can be deleted') }, { status: 400 })
 
     // Every email in the folder (not Spam or Trash — those stay where they are).
     const ids: string[] = []
@@ -284,6 +285,6 @@ export async function DELETE(request: NextRequest) {
   } catch (err) {
     const reconnect = gmailReconnectResponse(err)
     if (reconnect) return reconnect
-    return labelError(err, 'Could not delete the folder')
+    return labelError(err, msg('Could not delete the folder'))
   }
 }

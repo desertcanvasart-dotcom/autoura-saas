@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { sealToken, openToken } from '@/lib/token-crypto'
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
 
     // Verify authenticated user matches requested userId
     if (user.id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 })
+      return NextResponse.json({ error: msg('Unauthorized access to this user data') }, { status: 403 })
     }
 
     // Get user's Gmail tokens
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
 
     if (tokenError || !tokenData) {
       return NextResponse.json(
-        { error: 'Gmail not connected' },
+        { error: msg('Gmail not connected') },
         { status: 401 }
       )
     }
@@ -98,7 +99,7 @@ export async function GET(request: NextRequest) {
 
     if (!attachment.data.data) {
       return NextResponse.json(
-        { error: 'Attachment not found' },
+        { error: msg('Attachment not found') },
         { status: 404 }
       )
     }
@@ -129,7 +130,7 @@ export async function GET(request: NextRequest) {
     if (reconnect) return reconnect
     console.error('Error downloading attachment:', error)
     return NextResponse.json(
-      { error: error.message || 'Failed to download attachment' },
+      { error: error.message || msg('Failed to download attachment') },
       { status: 500 }
     )
   }

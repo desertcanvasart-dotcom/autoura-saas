@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { mailboxForSession } from '@/lib/gmail-mailbox'
 import { parseRecipients } from '@/lib/email/compose-mime'
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     const problem = scheduleTimeProblem(payload.sendAt)
     if (problem) return NextResponse.json({ error: problem }, { status: 400 })
     const draftId = String(payload.draftId ?? '')
-    if (!draftId) return NextResponse.json({ error: 'Save the message first' }, { status: 400 })
+    if (!draftId) return NextResponse.json({ error: msg('Save the message first') }, { status: 400 })
 
     // The draft is what will be sent: check it has someone to go to now,
     // rather than failing silently at the scheduled time.
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
     const headers = draft.message?.payload?.headers ?? []
     const h = (n: string) => headers.find(x => x.name?.toLowerCase() === n.toLowerCase())?.value ?? ''
     const to = parseRecipients(h('To'))
-    if (to.valid.length === 0) return NextResponse.json({ error: 'Add at least one recipient' }, { status: 400 })
+    if (to.valid.length === 0) return NextResponse.json({ error: msg('Add at least one recipient') }, { status: 400 })
     const invalid = [...to.invalid, ...parseRecipients(h('Cc')).invalid, ...parseRecipients(h('Bcc')).invalid]
     if (invalid.length) return NextResponse.json({ error: `Not an email address: ${invalid.slice(0, 5).join(', ')}` }, { status: 400 })
 
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
       .in('status', ['pending', 'sending'])
       .maybeSingle()
     if (existing?.status === 'sending') {
-      return NextResponse.json({ error: 'This email is being sent right now' }, { status: 409 })
+      return NextResponse.json({ error: msg('This email is being sent right now') }, { status: 409 })
     }
     const { data, error } = existing
       ? await db.from('scheduled_emails').update(row).eq('id', existing.id).select(LIST_COLUMNS).single()
@@ -86,9 +87,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ scheduled: data })
   } catch (err) {
     const e = err as { code?: number; message?: string }
-    if (e?.code === 404) return NextResponse.json({ error: 'The draft was not found — it may have been sent or deleted' }, { status: 404 })
+    if (e?.code === 404) return NextResponse.json({ error: msg('The draft was not found — it may have been sent or deleted') }, { status: 404 })
     console.error('Schedule send error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not schedule the email' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not schedule the email') }, { status: 500 })
   }
 }
 
@@ -109,7 +110,7 @@ export async function DELETE(request: NextRequest) {
     .select('id, gmail_draft_id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data || data.length === 0) {
-    return NextResponse.json({ error: 'Too late to cancel — it is being sent or already went' }, { status: 409 })
+    return NextResponse.json({ error: msg('Too late to cancel — it is being sent or already went') }, { status: 409 })
   }
   return NextResponse.json({ success: true, draftId: data[0].gmail_draft_id })
 }

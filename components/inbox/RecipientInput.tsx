@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { applySuggestion, currentToken, type AddressCandidate } from '@/lib/email/address-suggestions'
 import { headerAddresses } from '@/lib/email/contact-name'
+import { msg } from '@/lib/i18n/core'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const SUGGEST_DELAY_MS = 200
 
 const SOURCE_LABEL: Record<AddressCandidate['source'], string> = {
-  emailed: 'Emailed',
-  client: 'Client',
-  team: 'Team',
+  emailed: msg('Emailed'),
+  client: msg('Client'),
+  team: msg('Team'),
 }
 
 /**
@@ -32,6 +34,7 @@ export default function RecipientInput({
   /** Shown at the end of the line, e.g. the Cc / Bcc links. */
   trailing?: React.ReactNode
 }) {
+  const { t } = useI18n()
   const [suggestions, setSuggestions] = useState<AddressCandidate[]>([])
   const [active, setActive] = useState(0)
   const [open, setOpen] = useState(false)
@@ -120,7 +123,7 @@ export default function RecipientInput({
                 {s.name ? <span className="text-gray-900">{s.name} </span> : null}
                 <span className="text-gray-500">{s.email}</span>
               </span>
-              <span className="text-xs uppercase tracking-wide text-gray-400">{SOURCE_LABEL[s.source]}</span>
+              <span className="text-xs uppercase tracking-wide text-gray-400">{t(SOURCE_LABEL[s.source])}</span>
             </li>
           ))}
         </ul>

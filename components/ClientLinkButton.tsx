@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Client {
   id: string
@@ -58,6 +59,7 @@ export default function ClientLinkButton({
   onLinkChange,
   className = ''
 }: ClientLinkButtonProps) {
+  const { t } = useI18n()
   const dialog = useConfirmDialog()
   const [linkedClient, setLinkedClient] = useState<Client | null>(null)
   const [linkId, setLinkId] = useState<string | null>(null)
@@ -190,7 +192,7 @@ export default function ClientLinkButton({
   }
 
   const handleUnlink = async () => {
-    if (!(await dialog.confirm({ message: 'Remove link to this client?', variant: 'danger', confirmText: 'Remove' }))) return
+    if (!(await dialog.confirm({ message: t('Remove link to this client?'), variant: 'danger', confirmText: t('Remove') }))) return
 
     setLinking(true)
     try {
@@ -234,7 +236,7 @@ export default function ClientLinkButton({
           onClick={handleUnlink}
           disabled={linking}
           className="p-1 text-gray-400 hover:text-red-500 rounded transition-colors"
-          title="Remove link"
+          title={t('Remove link')}
         >
           {linking ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -254,7 +256,7 @@ export default function ClientLinkButton({
         className="flex items-center gap-1.5 px-2 py-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md transition-colors"
       >
         <LinkIcon className="w-3.5 h-3.5" />
-        <span>Link to Client</span>
+        <span>{t('Link to Client')}</span>
       </button>
 
       {/* Dropdown */}
@@ -267,7 +269,7 @@ export default function ClientLinkButton({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search clients..."
+                  placeholder={t('Search clients...')}
                   className="w-full pl-3 pr-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary-500"
                   autoFocus
                 />
@@ -307,18 +309,18 @@ export default function ClientLinkButton({
                 </div>
               ) : searchQuery ? (
                 <div className="py-4 text-center text-sm text-gray-500 space-y-2">
-                  <div>No clients found</div>
+                  <div>{t('No clients found')}</div>
                   {fromEmail && (
                     <button type="button" onClick={() => void handleCreateAndLink()} disabled={creating}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
                       {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <User className="w-3.5 h-3.5" />}
-                      Create &ldquo;{suggestedName}&rdquo; as a new client
+                      {t('Create “{name}” as a new client', { name: suggestedName })}
                     </button>
                   )}
                 </div>
               ) : (
                 <div className="py-6 text-center text-sm text-gray-500">
-                  Type to search clients
+                  {t('Type to search clients')}
                 </div>
               )}
             </div>
@@ -349,7 +351,7 @@ export default function ClientLinkButton({
                   }}
                   className="w-full text-left px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100 rounded transition-colors"
                 >
-                  <div className="font-medium">Auto-match by email</div>
+                  <div className="font-medium">{t('Auto-match by email')}</div>
                   <div className="text-gray-400 truncate">{fromEmail}</div>
                 </button>
               </div>

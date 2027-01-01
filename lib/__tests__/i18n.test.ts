@@ -30,6 +30,31 @@ const TRANSLATED = [
   'components/copilot/CopilotContextCard.tsx',
   'components/copilot/PricesUsed.tsx',
   'components/copilot/UnknownPrices.tsx',
+  'app/inbox/page.tsx',
+  'app/inbox/_views/EmailView.tsx',
+  'app/inbox/_views/AllChannelsView.tsx',
+  'components/inbox/ChatRequestBar.tsx',
+  'components/inbox/ComposeCopilot.tsx',
+  'components/inbox/ComposeModal.tsx',
+  'components/inbox/EmailPolishBar.tsx',
+  'components/whatsapp/PolishBar.tsx',
+  'components/inbox/EmailPreview.tsx',
+  'components/inbox/FolderDialogs.tsx',
+  'components/inbox/MoveMenu.tsx',
+  'components/inbox/ParseChoice.tsx',
+  'components/inbox/RecipientInput.tsx',
+  'components/inbox/RulesPanel.tsx',
+  'components/inbox/SaidYes.tsx',
+  'components/inbox/ScheduledList.tsx',
+  'components/inbox/ThreadView.tsx',
+  'components/inbox/TranslatableEmail.tsx',
+  'components/email/RichTextEditor.tsx',
+  'components/unified/ChannelBadge.tsx',
+  'components/unified/EmailAttachments.tsx',
+  'components/unified/UnifiedConversationComposer.tsx',
+  'components/unified/WebsiteCompose.tsx',
+  'components/AttachmentList.tsx',
+  'components/ClientLinkButton.tsx',
   'app/concierge-briefs/page.tsx',
   'app/concierge-briefs/BriefDetailDrawer.tsx',
   'app/publish/page.tsx',
@@ -336,7 +361,7 @@ const TRANSLATED = [
 
 /** The same in every language: names, keys, examples. */
 const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo',
-  'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…',
+  'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…', 'https://example.com',
   // Codes, names of fields and units, the same in every language.
   'km', 'pax', 'IATA', 'MS', 'WINTER10', 'booking_follow_up', 'POST', 'HTTP {}{}', 'X-Autoura-Signature', 'X-Autoura-Signature: t=unix,v1=hex', '`${t}.${rawBody}`', 'X-Request-Id', 'https://www.youragency.com', 'tours.youragency.com', 'Nile & Co Travel S.A.E.', '/tours/', 'id', 'sequence', 'v1'])
 
@@ -497,6 +522,8 @@ describe('translated screens', () => {
       if (/[A-Za-z]{2}|e\.g\./.test(s) && !SAME_EVERYWHERE.has(s)) found.push(s)
     }
     walk(parse(relative(ROOT, join(ROOT, file))), node => {
+      // A stylesheet is not words.
+      if (ts.isJsxExpression(node) && ts.isJsxElement(node.parent) && node.parent.openingElement.tagName.getText() === 'style') return
       if (ts.isJsxText(node)) check(node.text)
       else if (ts.isJsxAttribute(node) && ATTRIBUTES.has(node.name.getText()) && node.initializer) {
         if (ts.isStringLiteral(node.initializer)) check(node.initializer.text)

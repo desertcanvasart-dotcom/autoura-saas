@@ -7,6 +7,7 @@
 // there is one, sets the language and is the only other source of facts.
 // Rules and styles: lib/email/polish-email.ts.
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}))
     const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
-    if (!notes) return NextResponse.json({ success: false, error: 'Type what you want to say first' }, { status: 400 })
+    if (!notes) return NextResponse.json({ success: false, error: msg('Type what you want to say first') }, { status: 400 })
     const tooLong = aiInputTooLong(notes, 12000)
     if (tooLong) return tooLong
     const style = polishStyle(body.style)
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
         .eq('id', conversationId)
         .maybeSingle()
       if (!conv || conv.tenant_id !== tenant_id) {
-        return NextResponse.json({ success: false, error: 'Conversation not found' }, { status: 404 })
+        return NextResponse.json({ success: false, error: msg('Conversation not found') }, { status: 404 })
       }
       customerName = conv.contact_name ?? null
       const { data: rows } = await supabase
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
       }
       throw err
     }
-    if (!result) return NextResponse.json({ success: false, error: 'The AI gave no usable email — try again.' }, { status: 502 })
+    if (!result) return NextResponse.json({ success: false, error: msg('The AI gave no usable email — try again.') }, { status: 502 })
 
     return NextResponse.json({
       success: true,

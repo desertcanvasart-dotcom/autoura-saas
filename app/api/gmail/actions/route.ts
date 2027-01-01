@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { sealToken } from '@/lib/token-crypto'
 import { NextRequest, NextResponse } from 'next/server'
@@ -30,12 +31,12 @@ export async function POST(request: NextRequest) {
     const { userId, messageIds, action, labelId, fromLabelId } = await request.json()
 
     if (!userId || !messageIds || !action) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+      return NextResponse.json({ error: msg('Missing required fields') }, { status: 400 })
     }
 
     // Verify authenticated user matches requested userId
     if (user.id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 })
+      return NextResponse.json({ error: msg('Unauthorized access to this user data') }, { status: 403 })
     }
 
     const { data: tokenData, error: tokenError } = await (supabase as any)
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (tokenError || !tokenData) {
-      return NextResponse.json({ error: 'Gmail not connected' }, { status: 401 })
+      return NextResponse.json({ error: msg('Gmail not connected') }, { status: 401 })
     }
 
     let { access_token, refresh_token, token_expiry } = tokenData
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
         // say so plainly rather than fail obscurely. 'delete' moves to Trash,
         // which Gmail empties after 30 days.
         return NextResponse.json(
-          { error: 'Permanent delete is not available. Use delete, which moves mail to Trash.' },
+          { error: msg('Permanent delete is not available. Use delete, which moves mail to Trash.') },
           { status: 400 }
         )
 

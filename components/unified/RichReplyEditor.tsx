@@ -53,7 +53,7 @@ export default function RichReplyEditor({ html, onChange, placeholder, minHeight
         <ToolbarButton onClick={() => cmd('italic')}      title={t('Italic')}><Italic className="w-3.5 h-3.5" /></ToolbarButton>
         <ToolbarButton onClick={() => cmd('underline')}   title={t('Underline')}><Underline className="w-3.5 h-3.5" /></ToolbarButton>
         <span className="w-px h-4 bg-gray-200 mx-1" />
-        <ToolbarButton onClick={insertLink}               title={t('Link')}><LinkIcon className="w-3.5 h-3.5" /></ToolbarButton>
+        <ToolbarButton onClick={insertLink}               title={t('Link', undefined, 'text')}><LinkIcon className="w-3.5 h-3.5" /></ToolbarButton>
         <ToolbarButton onClick={() => cmd('insertUnorderedList')} title={t('Bulleted list')}><List className="w-3.5 h-3.5" /></ToolbarButton>
         <ToolbarButton onClick={() => cmd('insertOrderedList')}   title={t('Numbered list')}><ListOrdered className="w-3.5 h-3.5" /></ToolbarButton>
         <span className="w-px h-4 bg-gray-200 mx-1" />

@@ -14,6 +14,9 @@ import { useEffect, useState } from 'react'
 import { Check, Loader2, Sparkles, X } from 'lucide-react'
 import UnknownPrices from '@/components/copilot/UnknownPrices'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
+import { msg } from '@/lib/i18n/core'
+import { CONFIDENCE } from '@/lib/copilot-words'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Draft {
   id: string
@@ -38,6 +41,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
   gmailThreadId: string
   onUse: (draft: UsedDraft) => void
 }) {
+  const { t } = useI18n()
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
@@ -55,7 +59,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
       .then(data => {
         if (cancelled || !data?.success) return
         setConversationId(data.unified_conversation_id ?? null)
-        if (data.skipped) { setSkipReason(data.skip_reason || 'not a travel enquiry'); setSkipWasAuto(true) }
+        if (data.skipped) { setSkipReason(data.skip_reason || msg('not a travel enquiry')); setSkipWasAuto(true) }
         const waiting: Draft[] = data.drafts ?? []
         if (data.approved?.body) {
           waiting.unshift({
@@ -82,16 +86,16 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setError(data.error || 'Could not write a draft')
+        setError(t(data.error || 'Could not write a draft'))
         return
       }
       setConversationId(data.unified_conversation_id ?? conversationId)
-      setSkipReason(data.skipped ? (data.skip_reason || 'not a travel enquiry') : null)
+      setSkipReason(data.skipped ? (data.skip_reason || msg('not a travel enquiry')) : null)
       setSkipWasAuto(false)
       setDrafts(data.drafts || [])
       setLastParentId(data.drafts?.[0]?.id ?? null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Network error')
+      setError(e instanceof Error ? e.message : t('Network error'))
     } finally {
       setGenerating(false)
     }
@@ -128,10 +132,10 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
       <div className="flex items-center justify-between px-4 py-2">
         <div className="flex items-center gap-2 text-xs">
           <Sparkles className="h-3.5 w-3.5 text-primary-600" />
-          <span className="font-medium text-gray-700">AI Copilot</span>
+          <span className="font-medium text-gray-700">{t('AI Copilot')}</span>
           {/* Automatic pre-writing passing on an email (a supplier, a notice) is
               not an error: say nothing; Suggest Reply always writes one. */}
-          {skipReason && !skipWasAuto && drafts.length === 0 && <span className="text-amber-700">· Copilot did not draft: {skipReason}</span>}
+          {skipReason && !skipWasAuto && drafts.length === 0 && <span className="text-amber-700">· {t('Copilot did not draft: {reason}', { reason: t(skipReason) })}</span>}
         </div>
         <button
           type="button"
@@ -139,7 +143,7 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
           disabled={generating}
           className="flex items-center gap-1.5 rounded-full bg-primary-600 px-3 py-1.5 text-xs text-white hover:bg-primary-700 disabled:opacity-50"
         >
-          {generating ? <><Loader2 className="h-3 w-3 animate-spin" />Thinking…</> : <><Sparkles className="h-3 w-3" />{drafts.length ? 'New suggestions' : 'Suggest Reply'}</>}
+          {generating ? <><Loader2 className="h-3 w-3 animate-spin" />{t('Thinking…')}</> : <><Sparkles className="h-3 w-3" />{drafts.length ? t('New suggestions') : t('Suggest Reply')}</>}
         </button>
       </div>
       {error && <div className="mx-4 mb-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700">{error}</div>}
@@ -149,14 +153,14 @@ export default function ComposeCopilot({ gmailThreadId, onUse }: {
             <div key={d.id} className="rounded-lg border border-primary-100 bg-white p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
-                  {drafts.length > 1 ? `Option ${idx + 1}` : 'Draft'}
-                  {d.ai_confidence ? ` · ${d.ai_confidence}` : ''}
+                  {drafts.length > 1 ? t('Option {number}', { number: idx + 1 }) : t('Draft')}
+                  {d.ai_confidence ? ` · ${t(CONFIDENCE[d.ai_confidence] ?? d.ai_confidence)}` : ''}
                 </span>
                 <div className="flex items-center gap-1">
                   <button type="button" onClick={() => use(d)} className="flex items-center gap-1 rounded-full bg-primary-500 px-2.5 py-1 text-xs text-white hover:bg-[#566b3c]">
-                    <Check className="h-3 w-3" /> Use
+                    <Check className="h-3 w-3" /> {t('Use')}
                   </button>
-                  <button type="button" onClick={() => dismiss(d.id)} className="rounded p-1 text-gray-400 hover:text-red-500" aria-label="Dismiss draft">
+                  <button type="button" onClick={() => dismiss(d.id)} className="rounded p-1 text-gray-400 hover:text-red-500" aria-label={t('Dismiss draft')}>
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>

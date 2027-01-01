@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -35,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq('tenant_id', auth.tenant_id)
     .select(COLUMNS)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!data || data.length === 0) return NextResponse.json({ error: 'Rule not found' }, { status: 404 })
+  if (!data || data.length === 0) return NextResponse.json({ error: msg('Rule not found') }, { status: 404 })
   return NextResponse.json({ rule: data[0] })
 }
 
@@ -52,6 +53,6 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
     .eq('tenant_id', auth.tenant_id)
     .select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!data || data.length === 0) return NextResponse.json({ error: 'Rule not found' }, { status: 404 })
+  if (!data || data.length === 0) return NextResponse.json({ error: msg('Rule not found') }, { status: 404 })
   return NextResponse.json({ success: true })
 }

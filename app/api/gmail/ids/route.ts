@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { mailboxForSession } from '@/lib/gmail-mailbox'
 import { MAX_ACTION_IDS } from '@/lib/email/mail-actions'
@@ -36,6 +37,6 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     const e = err as { message?: string }
     console.error('List ids error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not list the emails' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not list the emails') }, { status: 500 })
   }
 }

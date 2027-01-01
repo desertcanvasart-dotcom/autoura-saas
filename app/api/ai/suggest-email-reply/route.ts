@@ -4,6 +4,7 @@
 //       pending drafts (used by the composer on mount)
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -11,7 +12,7 @@ import { generateDraftReplies } from '@/lib/copilot-suggest'
 import { aiBudgetDenied } from '@/lib/ai-guard'
 import { conversationForThread } from '@/lib/email/thread-conversation'
 
-const NOT_SYNCED = 'This email has not reached Conversations yet — it syncs every few minutes. Try again shortly.'
+const NOT_SYNCED = msg('This email has not reached Conversations yet — it syncs every few minutes. Try again shortly.')
 
 export async function POST(request: NextRequest) {
   try {

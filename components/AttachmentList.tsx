@@ -16,6 +16,8 @@ import {
   Loader2,
   AlertCircle
 } from 'lucide-react'
+import { localSize } from '@/lib/i18n/size'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Attachment {
   id: string
@@ -37,6 +39,7 @@ export default function AttachmentList({
   userId, 
   className = '' 
 }: AttachmentListProps) {
+  const { t, tn, language, locale } = useI18n()
   const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,7 +54,7 @@ export default function AttachmentList({
       
       if (!response.ok) {
         const errorData = await response.json()
-        throw new Error(errorData.error || 'Download failed')
+        throw new Error(t(errorData.error || 'Download failed'))
       }
       
       // Get the blob and create download link
@@ -67,7 +70,7 @@ export default function AttachmentList({
       
     } catch (err: any) {
       console.error('Download error:', err)
-      setError(err.message || 'Failed to download attachment')
+      setError(t(err.message || 'Failed to download attachment'))
     } finally {
       setDownloading(null)
     }
@@ -134,7 +137,7 @@ export default function AttachmentList({
     <div className={`border-t border-gray-100 pt-4 mt-4 ${className}`}>
       <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3">
         <Paperclip className="w-3.5 h-3.5" />
-        <span className="font-medium">{attachments.length} attachment{attachments.length > 1 ? 's' : ''}</span>
+        <span className="font-medium">{tn(attachments.length, { one: '{count} attachment', other: '{count} attachments' })}</span>
       </div>
       
       {error && (
@@ -163,7 +166,7 @@ export default function AttachmentList({
                 {attachment.filename}
               </div>
               <div className="text-xs text-gray-400">
-                {formatFileSize(attachment.size)}
+                {localSize(formatFileSize(attachment.size), language, locale)}
               </div>
             </div>
             
@@ -177,10 +180,11 @@ export default function AttachmentList({
 
 // Compact indicator for email list
 export function AttachmentIndicator({ count }: { count: number }) {
+  const { tn } = useI18n()
   if (count === 0) return null
   
   return (
-    <div className="flex items-center gap-1 text-gray-400" title={`${count} attachment${count > 1 ? 's' : ''}`}>
+    <div className="flex items-center gap-1 text-gray-400" title={tn(count, { one: '{count} attachment', other: '{count} attachments' })}>
       <Paperclip className="w-3 h-3" />
       {count > 1 && <span className="text-xs">{count}</span>}
     </div>

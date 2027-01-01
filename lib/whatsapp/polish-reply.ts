@@ -13,23 +13,25 @@
 //
 // Pure, safe in the browser (the AI call lives in the API route).
 
+import { msg } from '@/lib/i18n/core'
+
 export type PolishStyle = 'friendly' | 'short' | 'detailed' | 'formal'
 
 export const POLISH_STYLES: { key: PolishStyle; label: string; hint: string; instruction: string }[] = [
   {
-    key: 'friendly', label: 'Professional & friendly', hint: 'Warm, clear, the everyday choice',
+    key: 'friendly', label: msg('Professional & friendly'), hint: msg('Warm, clear, the everyday choice'),
     instruction: 'Professional and friendly. Warm but businesslike, clear and easy to read. At most one emoji, only if it fits.',
   },
   {
-    key: 'short', label: 'Short', hint: 'A few lines, straight to the point',
+    key: 'short', label: msg('Short'), hint: msg('A few lines, straight to the point'),
     instruction: 'Short and direct: two to five short lines. Polite, no headings, no lists unless the notes are a list. No emojis.',
   },
   {
-    key: 'detailed', label: 'Detailed', hint: 'Organised with headings and bullet points',
+    key: 'detailed', label: msg('Detailed'), hint: msg('Organised with headings and bullet points'),
     instruction: 'Detailed and well organised: a short greeting, then the points under *bold* headings with bullet points (•) where it helps, then a clear closing question or next step.',
   },
   {
-    key: 'formal', label: 'Formal', hint: 'Respectful and businesslike',
+    key: 'formal', label: msg('Formal'), hint: msg('Respectful and businesslike'),
     instruction: 'Formal and respectful business register. Polite forms of address (e.g. vous / Sie / usted where the language has them), no contractions, no emojis.',
   },
 ]

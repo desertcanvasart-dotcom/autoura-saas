@@ -8,23 +8,25 @@
 // the reader already has, and translating them again on every reply would
 // cost more each time. Reading only: nothing is stored, nothing is sent.
 
+import { msg } from '@/lib/i18n/core'
+
 /** Languages a reader can pick (the WhatsApp inbox's list). */
 export const READ_LANGUAGES = [
-  { code: 'en', name: 'English' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'fr', name: 'French' },
-  { code: 'de', name: 'German' },
-  { code: 'it', name: 'Italian' },
-  { code: 'pt', name: 'Portuguese' },
-  { code: 'ru', name: 'Russian' },
-  { code: 'zh', name: 'Chinese' },
-  { code: 'ja', name: 'Japanese' },
-  { code: 'ar', name: 'Arabic' },
-  { code: 'nl', name: 'Dutch' },
-  { code: 'pl', name: 'Polish' },
-  { code: 'tr', name: 'Turkish' },
-  { code: 'hi', name: 'Hindi' },
-  { code: 'th', name: 'Thai' },
+  { code: 'en', name: msg('English') },
+  { code: 'es', name: msg('Spanish') },
+  { code: 'fr', name: msg('French') },
+  { code: 'de', name: msg('German') },
+  { code: 'it', name: msg('Italian') },
+  { code: 'pt', name: msg('Portuguese') },
+  { code: 'ru', name: msg('Russian') },
+  { code: 'zh', name: msg('Chinese') },
+  { code: 'ja', name: msg('Japanese') },
+  { code: 'ar', name: msg('Arabic') },
+  { code: 'nl', name: msg('Dutch') },
+  { code: 'pl', name: msg('Polish') },
+  { code: 'tr', name: msg('Turkish') },
+  { code: 'hi', name: msg('Hindi') },
+  { code: 'th', name: msg('Thai') },
 ] as const
 
 export type ReadLanguage = (typeof READ_LANGUAGES)[number]['code']

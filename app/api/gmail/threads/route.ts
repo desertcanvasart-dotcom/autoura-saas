@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { NextRequest, NextResponse } from 'next/server'
 import { parseEmailMessage, fillMissingBodies } from '@/lib/gmail'
@@ -37,8 +38,8 @@ export async function GET(request: NextRequest) {
     const reconnect = gmailReconnectResponse(err)
     if (reconnect) return reconnect
     const e = err as { code?: number; message?: string }
-    if (e?.code === 404) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
+    if (e?.code === 404) return NextResponse.json({ error: msg('Conversation not found') }, { status: 404 })
     console.error('Thread fetch error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not load the conversation' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not load the conversation') }, { status: 500 })
   }
 }

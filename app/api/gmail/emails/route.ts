@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { sealToken } from '@/lib/token-crypto'
@@ -72,13 +73,13 @@ export async function GET(request: NextRequest) {
       .maybeSingle()
 
     if (tokenError || !tokenData) {
-      return NextResponse.json({ error: 'Gmail not connected' }, { status: 401 })
+      return NextResponse.json({ error: msg('Gmail not connected') }, { status: 401 })
     }
 
     let { access_token, refresh_token, token_expiry } = tokenData as any
 
     if (!refresh_token) {
-      return NextResponse.json({ error: 'Gmail not connected' }, { status: 401 })
+      return NextResponse.json({ error: msg('Gmail not connected') }, { status: 401 })
     }
 
     // Check if token is expired (missing expiry is treated as expired)

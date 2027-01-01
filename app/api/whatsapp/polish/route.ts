@@ -16,6 +16,7 @@ import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyTe
 import { whatsappModel } from '@/lib/ai/models'
 import { messageWords } from '@/lib/whatsapp/transcript'
 import { buildPolishPrompt, parsePolishReply, polishStyle, unsourcedNumbers, type PolishMessage } from '@/lib/whatsapp/polish-reply'
+import { msg } from '@/lib/i18n/core'
 
 export const dynamic = 'force-dynamic'
 
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       }
       throw err
     }
-    if (!result) return NextResponse.json({ success: false, error: 'The AI gave no usable message — try again.' }, { status: 502 })
+    if (!result) return NextResponse.json({ success: false, error: msg('The AI gave no usable message — try again.') }, { status: 502 })
 
     return NextResponse.json({
       success: true,
