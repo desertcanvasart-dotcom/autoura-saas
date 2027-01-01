@@ -1,3 +1,6 @@
+import { bellText } from '@/lib/bell-words'
+import { bellReaderOfEmail } from '@/lib/bell-reader'
+import { ENGLISH } from '@/lib/i18n/core'
 import { fetchAllPages } from '@/lib/db/fetch-all-pages'
 import { bearerMatches } from '@/lib/support/probe-auth'
 import { NextRequest, NextResponse } from 'next/server'
@@ -254,7 +257,15 @@ async function sendReminderEmail(
   type: string
 ) {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://autoura.net'
-  
+
+  // In the language the person chose for their screens.
+  const reader = await bellReaderOfEmail(toEmail)
+  const { t } = reader ?? ENGLISH
+  if (reader) {
+    subject = bellText(subject, reader)
+    message = bellText(message, reader)
+  }
+
   const typeConfig = {
     task_due_soon: { color: '#F59E0B', icon: '⏰', bgColor: '#FEF3C7' },
     task_overdue: { color: '#EF4444', icon: '🚨', bgColor: '#FEE2E2' }
@@ -278,17 +289,17 @@ async function sendReminderEmail(
           <!-- Header -->
           <div style="background-color: ${config.bgColor}; padding: 24px; text-align: center; border-bottom: 3px solid ${config.color};">
             <span style="font-size: 40px;">${config.icon}</span>
-            <h1 style="color: ${config.color}; margin: 12px 0 0 0; font-size: 18px; font-weight: 600;">Task Reminder</h1>
+            <h1 style="color: ${config.color}; margin: 12px 0 0 0; font-size: 18px; font-weight: 600;">${t('Task Reminder')}</h1>
           </div>
           
           <!-- Content -->
           <div style="padding: 24px;">
-            <p style="color: #374151; font-size: 16px; margin: 0 0 16px 0;">Hi ${escapeHtml(toName)},</p>
+            <p style="color: #374151; font-size: 16px; margin: 0 0 16px 0;">${escapeHtml(t('Hi {name},', { name: toName }))}</p>
             <p style="color: #4b5563; font-size: 14px; line-height: 1.6; margin: 0 0 24px 0;">${escapeHtml(message)}</p>
             
             <div style="text-align: center;">
               <a href="${href}" style="display: inline-block; background-color: ${config.color}; color: white; padding: 12px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">
-                View Tasks
+                ${t('View Tasks')}
               </a>
             </div>
           </div>
@@ -296,7 +307,7 @@ async function sendReminderEmail(
           <!-- Footer -->
           <div style="background-color: #f9fafb; padding: 16px 24px; border-top: 1px solid #e5e7eb;">
             <p style="color: #9ca3af; font-size: 11px; margin: 0; text-align: center;">
-              Autoura Task Management • This is an automated reminder
+              ${t('Autoura Task Management • This is an automated reminder')}
             </p>
           </div>
         </div>

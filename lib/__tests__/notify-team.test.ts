@@ -95,7 +95,7 @@ describe('the alert on phones and computers (push)', () => {
   it('a team event rings every login on the team, tagged so one chat = one alert', async () => {
     members = [{ user_id: 'u1' }, { user_id: 'u2' }]
     await notifyTeam({ tenant_id: 't1', dedupe_key: 'wa:c1', type: 'whatsapp_new_message', title: 'New WhatsApp message from Ahmed', message: 'Hello', link: '/whatsapp-inbox' })
-    expect(push).toHaveBeenCalledWith(['u1', 'u2'], { title: 'New WhatsApp message from Ahmed', body: 'Hello', url: '/whatsapp-inbox', tag: 'wa:c1' })
+    expect(push).toHaveBeenCalledWith(['u1', 'u2'], { title: 'New WhatsApp message from Ahmed', body: 'Hello', url: '/whatsapp-inbox', tag: 'wa:c1', type: 'whatsapp_new_message' })
   })
 
   it('a new email rings its owner once — the second check that sees it stays quiet', async () => {

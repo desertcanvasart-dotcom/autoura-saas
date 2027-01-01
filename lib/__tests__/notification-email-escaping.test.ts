@@ -88,7 +88,7 @@ describe('appLinkHref', () => {
 describe('the task-reminder email', () => {
   const route = readFileSync(path.join(__dirname, '..', '..', 'app/api/cron/task-reminders/route.ts'), 'utf8')
   it('escapes the name and message (task titles are free text) and builds the link safely', () => {
-    expect(route).toContain('${escapeHtml(toName)}')
+    expect(route).toContain("${escapeHtml(t('Hi {name},', { name: toName }))}")
     expect(route).toContain('${escapeHtml(message)}')
     expect(route).not.toContain('href="${baseUrl}${link}"')
   })

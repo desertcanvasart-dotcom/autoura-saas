@@ -1,5 +1,7 @@
 import webpush from 'web-push'
 import { createAdminClient } from '@/lib/supabase-server'
+import { bellMessage, bellText } from '@/lib/bell-words'
+import { bellReaderOf } from '@/lib/bell-reader'
 
 // ============================================
 // WEB PUSH — checkpoint alerts for the ops PWA
@@ -14,6 +16,8 @@ export interface PushPayload {
   body: string
   url?: string
   tag?: string
+  /** The bell item's type: says whether its message is somebody's own words. Not sent. */
+  type?: string
 }
 
 /** What a push attempt actually did — callers may ignore it (fire-and-forget
@@ -71,7 +75,7 @@ async function sendToSubscriptions(
     const supabase = createAdminClient()
     const { data: subs, error } = await supabase
       .from('push_subscriptions')
-      .select('id, endpoint, p256dh, auth')
+      .select('id, user_id, endpoint, p256dh, auth')
       .in(column, values)
     if (error || !subs || subs.length === 0) {
       if (error) {
@@ -81,12 +85,18 @@ async function sendToSubscriptions(
       return { outcome: 'no_subscriptions', delivered: 0 }
     }
 
-    const body = JSON.stringify(payload)
+    // Each person's devices in the language they chose.
+    const { type, ...shown } = payload
+    const bodies = new Map<string | null, string>()
+    for (const user of new Set(subs.map(s => s.user_id))) {
+      const reader = await bellReaderOf(user)
+      bodies.set(user, JSON.stringify(reader ? { ...shown, title: bellText(shown.title, reader), body: bellMessage(shown.body, type, reader) } : shown))
+    }
     const results = await Promise.allSettled(
       subs.map(s =>
         webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          body
+          bodies.get(s.user_id)!
         )
       )
     )
