@@ -63,3 +63,25 @@ it('a driver’s tap reaches the office in the reader’s language', async () =>
   expect(bellText('Ahmed — Arrived', es)).toBe('Ahmed — Ha llegado')
   expect(bellText('Ahmed — something else', es)).toBe('Ahmed — something else')
 })
+
+// The owner's choice: "tú" for the company's own team, "usted" for everybody outside it.
+it('speaks to suppliers, guides and drivers with usted in Spanish', async () => {
+  const { t } = await letterWords('es')
+  const own = Object.keys(JSON.parse(read('public/locales/es/link-pages.json')))
+  // Said on the same pages, kept in other lists. What the office reads too addresses nobody.
+  const shared = [
+    'Add what you paid', 'Choose the currency you paid in.', 'Given to you', 'Left with you', 'Owed to you', 'Take this payment back?', 'Sign in',
+    'It could not be removed. Try again.', 'It could not be saved. Try again.', 'That is a lot of payments: send the rest to the office.',
+    'Keep this link to yourself: anyone with it can add payments to your cash. The office checks every one.',
+    'This link does not work any more. Ask the office for a new one.',
+    '{name}, this is your trip cash for {trip}. Add what you pay here, with a photo of the receipt:',
+    'Give the amount paid.', 'Give the day it was paid.', 'Say what it was for.', 'It did not work. Try again.', 'No connection. Try again.',
+    'Use a photo (JPEG, PNG, WEBP) or a PDF.', 'No file selected.', 'Choose a date', 'Could not save — please try again', 'Choose a day within the next year',
+    'The file contents do not match its format. Please try a different file.',
+  ]
+  const informal = /(?<![\p{L}])(tú|tus?|ti|te|contigo|has|eres|estás|puedes|quieres|elige|añade|escribe|usa|prueba|indica|envía|inténtalo|pide|inicia|vuelve|sube|abre|pulsa|haz|marca|guarda|responde|sigue|espera|quita|lee|deja|ignora|disculpa|ponte|únete|trabajas|pagaste|compartas)(?![\p{L}])/iu
+  const list = JSON.parse(read('public/locales/es/link-pages.json')) as Record<string, string | { one: string; other: string }>
+  const said = [...own.flatMap(k => typeof list[k] === 'string' ? [list[k] as string] : Object.values(list[k])), ...shared.map(k => t(k))]
+  expect(said.filter(text => informal.test(text))).toEqual([])
+  expect(shared.filter(k => t(k) === k)).toEqual([])
+})

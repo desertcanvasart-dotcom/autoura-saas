@@ -122,7 +122,7 @@ Answered by the owner, 2026-12-30:
 | # | Question | Decision |
 |---|---|---|
 | C1 | Which Spanish? | **Spain first.** No slang. A small Latin American version can be added later (only the words that differ). |
-| C2 | "Tú" or "usted"? | **"Tú" on staff screens, "usted" to travellers and on company websites.** The website wording is changed to "usted" in stage 2. |
+| C2 | "Tú" or "usted"? | **"Tú" on staff screens, "usted" to travellers, suppliers, guides and drivers, and on company websites.** The website wording is changed to "usted" in stage 2. |
 | C3 | What first? | **The order in section 4:** language setting, then travellers, then daily selling. |
 | C5 | Who checks the Spanish? | **The owner**, with help. For each area: one sheet with English and Spanish side by side. Contract terms and privacy text should still be read by someone legal (section 5). |
 
