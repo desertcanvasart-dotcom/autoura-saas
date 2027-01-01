@@ -85,7 +85,7 @@ describe('holding the invitation link never owns the address', () => {
   })
 
   it('takes no password from the request', () => {
-    expect(body).toMatch(/const \{ token, full_name, accepted_terms \} = await request\.json\(\)/)
+    expect(body).toMatch(/const \{ token, full_name, accepted_terms, language: asked \} = await request\.json\(\)/)
     expect(body).not.toMatch(/\bpassword\b[^:]*= await request/)
   })
 
@@ -106,7 +106,7 @@ describe('holding the invitation link never owns the address', () => {
     expect(page.match(/supabase\.auth\.signUp\(/)).toBeNull()
     expect(page).not.toContain('signInWithPassword')
     expect(page).not.toContain('type={showPassword')
-    expect(page).toContain('invitation?.has_account ? { token } : { token, full_name: fullName, accepted_terms: acceptedTerms }')
+    expect(page).toContain('invitation?.has_account ? { token } : { token, full_name: fullName, accepted_terms: acceptedTerms, language }')
     expect(page).toContain('check_email')
   })
 

@@ -5,7 +5,9 @@ import { ArrowRight, ArrowLeft, Palette, Image as ImageIcon, Upload, X } from 'l
 import { showToast } from '@/app/contexts/ToastContext'
 import { createClient } from '@/app/supabase'
 import Image from 'next/image'
+import { msg } from '@/lib/i18n/core'
 import { LOGO_ACCEPT, logoFileProblem } from '@/lib/logo-file'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface BrandingStepProps {
   onNext: () => void
@@ -16,17 +18,18 @@ interface BrandingStepProps {
 }
 
 const PRESET_COLORS = [
-  { primary: '#2d3b2d', secondary: '#263A29', name: 'Forest Green' },
-  { primary: '#1e3a8a', secondary: '#1e40af', name: 'Ocean Blue' },
-  { primary: '#7c3aed', secondary: '#6d28d9', name: 'Royal Purple' },
-  { primary: '#dc2626', secondary: '#b91c1c', name: 'Ruby Red' },
-  { primary: '#ea580c', secondary: '#c2410c', name: 'Sunset Orange' },
-  { primary: '#0891b2', secondary: '#0e7490', name: 'Turquoise' },
-  { primary: '#4f46e5', secondary: '#4338ca', name: 'Indigo' },
-  { primary: '#059669', secondary: '#047857', name: 'Emerald' }
+  { primary: '#2d3b2d', secondary: '#263A29', name: msg('Forest Green') },
+  { primary: '#1e3a8a', secondary: '#1e40af', name: msg('Ocean Blue') },
+  { primary: '#7c3aed', secondary: '#6d28d9', name: msg('Royal Purple') },
+  { primary: '#dc2626', secondary: '#b91c1c', name: msg('Ruby Red') },
+  { primary: '#ea580c', secondary: '#c2410c', name: msg('Sunset Orange') },
+  { primary: '#0891b2', secondary: '#0e7490', name: msg('Turquoise') },
+  { primary: '#4f46e5', secondary: '#4338ca', name: msg('Indigo') },
+  { primary: '#059669', secondary: '#047857', name: msg('Emerald') }
 ]
 
 export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tenant }: BrandingStepProps) {
+  const { t, locale } = useI18n()
   const supabase = createClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -50,7 +53,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
     // PNG or JPEG, at most 2MB (lib/logo-file.ts).
     const problem = logoFileProblem(file)
     if (problem) {
-      showToast('error', problem)
+      showToast('error', t(problem))
       return
     }
 
@@ -117,7 +120,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
         statusCode: error?.statusCode,
         name: error?.name
       })
-      showToast('error', `Failed to upload logo: ${error?.message || 'Unknown error'}`)
+      showToast('error', t('Failed to upload logo: {reason}', { reason: error?.message || t('Unknown error') }))
       return null
     } finally {
       setUploading(false)
@@ -134,7 +137,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
         logoUrl = await uploadLogo()
         if (!logoUrl && logoFile) {
           // Upload failed, but don't block onboarding
-          showToast('warning', 'Logo upload failed, but continuing...')
+          showToast('warning', t('Logo upload failed, but continuing...'))
         }
       }
 
@@ -152,14 +155,14 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
       })
 
       if (response.ok) {
-        showToast('success', 'Branding saved!')
+        showToast('success', t('Branding saved!'))
         onNext()
       } else {
-        showToast('error', 'Failed to save branding')
+        showToast('error', t('Failed to save branding'))
       }
     } catch (error) {
       console.error('Error saving branding:', error)
-      showToast('error', 'An error occurred')
+      showToast('error', t('An error occurred'))
     } finally {
       setSaving(false)
     }
@@ -174,10 +177,10 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
             <Palette className="w-6 h-6 text-primary-600" />
           </div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Customize Your Branding
+            {t('Customize Your Branding')}
           </h2>
           <p className="text-gray-600">
-            Make Autoura feel like your own (you can change these later)
+            {t('Make Autoura feel like your own (you can change these later)')}
           </p>
         </div>
 
@@ -185,25 +188,25 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
           {/* Tagline */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Company Tagline (Optional)
+              {t('Company Tagline (Optional)')}
             </label>
             <input
               type="text"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2d3b2d] focus:border-transparent"
-              placeholder="e.g., Your Gateway to Egypt"
+              placeholder={t('e.g., Your Gateway to Egypt')}
               maxLength={100}
             />
             <p className="text-xs text-gray-500 mt-1">
-              A short phrase that describes your company
+              {t('A short phrase that describes your company')}
             </p>
           </div>
 
           {/* Color Presets */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">
-              Choose Your Brand Colors
+              {t('Choose Your Brand Colors')}
             </label>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
               {PRESET_COLORS.map((preset, index) => (
@@ -227,7 +230,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
                     />
                   </div>
                   <div className="text-xs font-medium text-gray-900">
-                    {preset.name}
+                    {t(preset.name)}
                   </div>
                 </button>
               ))}
@@ -238,7 +241,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Primary Color
+                {t('Primary Color')}
               </label>
               <div className="flex items-center gap-3">
                 <input
@@ -259,7 +262,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Secondary Color
+                {t('Secondary Color')}
               </label>
               <div className="flex items-center gap-3">
                 <input
@@ -281,19 +284,19 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
 
           {/* Preview */}
           <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
-            <h4 className="text-sm font-medium text-gray-700 mb-3">Preview</h4>
+            <h4 className="text-sm font-medium text-gray-700 mb-3">{t('Preview')}</h4>
             <div className="space-y-3">
               <button
                 className="px-6 py-2 rounded-lg text-white font-medium"
                 style={{ backgroundColor: primaryColor }}
               >
-                Primary Button
+                {t('Primary Button')}
               </button>
               <button
                 className="ml-3 px-6 py-2 rounded-lg text-white font-medium"
                 style={{ backgroundColor: secondaryColor }}
               >
-                Secondary Button
+                {t('Secondary Button')}
               </button>
               {tagline && (
                 <p className="text-gray-600 italic mt-4">"{tagline}"</p>
@@ -304,7 +307,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
           {/* Logo Upload */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">
-              Company Logo (Optional)
+              {t('Company Logo (Optional)')}
             </label>
 
             {!logoPreview ? (
@@ -315,7 +318,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
                   accept={LOGO_ACCEPT}
                   onChange={handleFileSelect}
                   className="hidden"
-                  aria-label="Upload company logo"
+                  aria-label={t('Upload company logo')}
                 />
                 <ImageIcon className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                 <button
@@ -324,10 +327,10 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
                   className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                 >
                   <Upload className="w-4 h-4" />
-                  Upload Logo
+                  {t('Upload Logo')}
                 </button>
                 <p className="text-xs text-gray-500 mt-2">
-                  PNG or JPG (max 2MB)
+                  {t('PNG or JPG (max 2MB)')}
                 </p>
               </div>
             ) : (
@@ -336,7 +339,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
                   <div className="relative w-24 h-24 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
                     <Image
                       src={logoPreview}
-                      alt="Logo preview"
+                      alt={t('Logo preview')}
                       fill
                       className="object-contain p-2"
                     />
@@ -346,7 +349,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
                       {logoFile?.name}
                     </p>
                     <p className="text-sm text-gray-500 mb-3">
-                      {logoFile ? `${(logoFile.size / 1024).toFixed(1)} KB` : ''}
+                      {logoFile ? t('{size} KB', { size: (logoFile.size / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) : ''}
                     </p>
                     <button
                       type="button"
@@ -354,7 +357,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
                       className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700 font-medium"
                     >
                       <X className="w-4 h-4" />
-                      Remove
+                      {t('Remove')}
                     </button>
                   </div>
                 </div>
@@ -370,7 +373,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
             className="px-6 py-2 text-gray-600 hover:text-gray-900 font-medium flex items-center gap-2 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back
+            {t('Back')}
           </button>
 
           <div className="flex items-center gap-3">
@@ -378,7 +381,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
               onClick={onSkip}
               className="px-6 py-2 text-gray-600 hover:text-gray-900 font-medium flex items-center gap-2 transition-colors"
             >
-              Skip for Now
+              {t('Skip for Now')}
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -387,7 +390,7 @@ export default function BrandingStep({ onNext, onBack, onSkip, currentStep, tena
               disabled={saving}
               className="bg-[#2d3b2d] text-white py-2 px-6 rounded-lg hover:bg-[#3d4b3d] disabled:opacity-50 disabled:cursor-not-allowed font-medium flex items-center gap-2 transition-colors"
             >
-              {saving ? 'Saving...' : 'Continue'}
+              {saving ? t('Saving...') : t('Continue')}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

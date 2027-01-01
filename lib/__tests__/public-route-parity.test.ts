@@ -40,6 +40,11 @@ describe('customer-facing routes are public in BOTH senses', () => {
     expect(layout).toMatch(/TOKEN_PREFIXES = \[[^\]]*'\/stop\/'/)
   })
 
+  it('/cash (a guide\'s or driver\'s trip cash) is access-public and chrome-free', () => {
+    expect(middleware).toContain("'/cash',")
+    expect(layout).toMatch(/TOKEN_PREFIXES = \[[^\]]*'\/cash\/'/)
+  })
+
   it('every marketing route public in one is public in the other', () => {
     // These are pages a signed-out visitor lands on; a sidebar there is a bug.
     // /pricing used to be exempted here as "marketing-only" — which is exactly

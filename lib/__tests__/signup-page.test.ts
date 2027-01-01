@@ -11,7 +11,7 @@ describe('sign-up', () => {
     expect(page).toContain('href="/terms"')
     expect(page).toContain('href="/privacy"')
     expect(page).toContain('if (!acceptedTerms)')
-    expect(page).toContain('new Date().toISOString())')
+    expect(page).toContain('new Date().toISOString(), language)')
     expect(auth).toContain('terms_accepted_at: termsAcceptedAt')
   })
 

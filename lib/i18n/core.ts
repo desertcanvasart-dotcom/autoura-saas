@@ -26,7 +26,10 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
 export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en']
 
 /** The lists a language is made of. */
-export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications'] as const
+export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens'] as const
+
+/** Where the browser remembers the language last used. */
+export const REMEMBERED_LANGUAGE = 'autoura.language'
 
 export type PluralEntry = { one: string; other: string; many?: string }
 export type Dictionary = Record<string, string | PluralEntry>

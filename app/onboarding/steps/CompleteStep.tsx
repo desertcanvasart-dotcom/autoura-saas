@@ -1,6 +1,8 @@
 'use client'
 
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import { CheckCircle, ArrowRight, Sparkles, MessageSquare, FileText, Users, DollarSign } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface CompleteStepProps {
   onComplete: () => void
@@ -8,6 +10,7 @@ interface CompleteStepProps {
 }
 
 export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) {
+  const { t } = useI18n()
   return (
     <div className="max-w-2xl mx-auto">
       <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -18,13 +21,13 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
 
         {/* Title */}
         <h1 className="text-3xl md:text-4xl font-bold text-gray-900 text-center mb-4">
-          You're All Set!
+          {t("You're All Set!")}
         </h1>
 
         <p className="text-lg text-gray-600 text-center mb-8">
-          Your Autoura account is ready, <strong>{tenant?.company_name}</strong>.
+          <SentenceWith text={t('Your Autoura account is ready, {company}.')} parts={{ company: <strong>{tenant?.company_name}</strong> }} />
           <br />
-          Let's explore what you can do next!
+          {t("Let's explore what you can do next!")}
         </p>
 
         {/* Quick Actions */}
@@ -36,10 +39,10 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
               </div>
               <div className="flex-1">
                 <h3 className="font-semibold text-gray-900 mb-1">
-                  Try the WhatsApp Parser
+                  {t('Try the WhatsApp Parser')}
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Paste a WhatsApp conversation and watch AI generate a complete itinerary with pricing
+                  {t('Paste a WhatsApp conversation and watch AI generate a complete itinerary with pricing')}
                 </p>
               </div>
             </div>
@@ -52,10 +55,10 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
               </div>
               <div className="flex-1">
                 <h3 className="font-semibold text-gray-900 mb-1">
-                  Create Your First Quote
+                  {t('Create Your First Quote')}
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Build a B2C quote for a client or a B2B rate sheet for partners
+                  {t('Build a B2C quote for a client or a B2B rate sheet for partners')}
                 </p>
               </div>
             </div>
@@ -68,10 +71,10 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
               </div>
               <div className="flex-1">
                 <h3 className="font-semibold text-gray-900 mb-1">
-                  Add Your Team
+                  {t('Add Your Team')}
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Invite team members and assign roles (Admin, Manager, Member, Viewer)
+                  {t('Invite team members and assign roles (Admin, Manager, Member, Viewer)')}
                 </p>
               </div>
             </div>
@@ -84,10 +87,10 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
               </div>
               <div className="flex-1">
                 <h3 className="font-semibold text-gray-900 mb-1">
-                  Set Up Your Rates
+                  {t('Set Up Your Rates')}
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Configure rates for hotels, transportation, guides, and activities
+                  {t('Configure rates for hotels, transportation, guides, and activities')}
                 </p>
               </div>
             </div>
@@ -100,10 +103,10 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
             <Sparkles className="w-5 h-5 text-[#2d3b2d] flex-shrink-0 mt-0.5" />
             <div className="text-sm">
               <p className="font-medium text-gray-900 mb-1">
-                Need help getting started?
+                {t('Need help getting started?')}
               </p>
               <p className="text-gray-600">
-                Check out our knowledge base or reach out to support at support@getautoura.net
+                {t('Check out our knowledge base or reach out to support at support@getautoura.net')}
               </p>
             </div>
           </div>
@@ -114,7 +117,7 @@ export default function CompleteStep({ onComplete, tenant }: CompleteStepProps) 
           onClick={onComplete}
           className="w-full bg-[#2d3b2d] text-white py-3 px-6 rounded-lg hover:bg-[#3d4b3d] transition-colors font-medium flex items-center justify-center gap-2 group"
         >
-          Go to Dashboard
+          {t('Go to Dashboard')}
           <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
         </button>
       </div>

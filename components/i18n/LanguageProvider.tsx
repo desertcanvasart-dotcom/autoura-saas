@@ -6,6 +6,7 @@ import { useTenant } from '@/app/contexts/TenantContext'
 import { createClient } from '@/app/supabase'
 import {
   DICTIONARY_AREAS,
+  REMEMBERED_LANGUAGE as STORED,
   UI_LANGUAGES,
   isUiLanguage,
   resolveUiLanguage,
@@ -20,8 +21,6 @@ import { formatDate, formatScreenMoney } from '@/lib/i18n/format'
 // Which language the staff screens are in, and their t(). The choice is kept
 // with the person's login (user_metadata.ui_language) and remembered in the
 // browser so the sign-in page can use it too. See lib/i18n/core.ts.
-
-const STORED = 'autoura.language'
 
 export interface I18n {
   language: UiLanguage

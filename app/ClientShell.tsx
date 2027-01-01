@@ -54,7 +54,7 @@ export default function ClientShell({
   // and no notification-polling nav 401ing in their console. Found missing
   // for the supplier pages in the 2026-10-30 click-through.
   // /q is a customer's quote page (migration 498), /p a trip plan (528).
-  const TOKEN_PREFIXES = ['/share/', '/q/', '/p/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/', '/stop/']
+  const TOKEN_PREFIXES = ['/share/', '/q/', '/p/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/', '/stop/', '/cash/']
   const TOKEN_PAGES = ['/supplier-login', '/supplier-home', '/my-trips']
   const isTokenPage = TOKEN_PREFIXES.some(p => pathname.startsWith(p)) || TOKEN_PAGES.includes(pathname)
   const isPublicPage =
@@ -70,8 +70,11 @@ export default function ClientShell({
   // Where the chosen language applies: the staff app and its sign-in pages.
   // Travellers' pages follow the client's own language, the public site is
   // English for now, and platform admin stays English.
-  const SIGN_IN_PAGES = ['/login', '/forgot-password', '/reset-password']
-  const translated = SIGN_IN_PAGES.includes(pathname) || (!isPublicPage && !isSuperAdminPage)
+  const SIGN_IN_PAGES = ['/login', '/signup', '/forgot-password', '/reset-password']
+  // An invitation, the setup wizard, and a guide's or driver's trip cash: their
+  // links carry the language of whoever sent them (?lang=).
+  const STAFF_PREFIXES = ['/invite/', '/onboarding', '/cash/']
+  const translated = SIGN_IN_PAGES.includes(pathname) || STAFF_PREFIXES.some(p => pathname.startsWith(p)) || (!isPublicPage && !isSuperAdminPage)
   // The Settings area has its own frame (components/nav/SettingsFrame.tsx): its own
   // grouped sidebar and a way back, never the main sidebar.
   const isSettingsPage = inSettingsArea(pathname)

@@ -2,6 +2,7 @@ import { gateStructural } from '@/lib/usage-enforcement'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-server'
 import { switchOnOwnRecord } from '@/lib/team/login-link'
+import { isUiLanguage, msg, type UiLanguage } from '@/lib/i18n/core'
 import { sendPasswordSetupEmail, unusablePassword } from '@/lib/invitation-setup-email'
 
 /**
@@ -37,11 +38,13 @@ type AcceptAction = 'created' | 'unconfirmed_existing' | 'linked_existing'
 
 export async function POST(request: NextRequest) {
   try {
-    const { token, full_name, accepted_terms } = await request.json()
+    const { token, full_name, accepted_terms, language: asked } = await request.json()
+    // The language the invitation page is in: a new login starts in it.
+    const language: UiLanguage = isUiLanguage(asked) ? asked : 'en'
 
     if (!token) {
       return NextResponse.json(
-        { success: false, error: 'Token is required' },
+        { success: false, error: msg('Token is required') },
         { status: 400 }
       )
     }
@@ -66,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     if (!invitation) {
       return NextResponse.json(
-        { success: false, error: 'Invitation not found, expired, or already used' },
+        { success: false, error: msg('Invitation not found, expired, or already used') },
         { status: 404 }
       )
     }
@@ -98,6 +101,7 @@ export async function POST(request: NextRequest) {
     const userMetadata = {
       full_name: full_name || '',
       invited_to_tenant: invitation.tenant_id,
+      ...(language !== 'en' ? { ui_language: language } : {}),
       // When this person agreed to the Terms and Privacy Policy, recorded by
       // the server (not a browser clock), as for /signup.
       ...(accepted_terms === true ? { terms_accepted_at: new Date().toISOString() } : {}),
@@ -105,7 +109,7 @@ export async function POST(request: NextRequest) {
 
     if (!userId && accepted_terms !== true) {
       return NextResponse.json(
-        { success: false, error: 'Please agree to the Terms of Service and Privacy Policy to continue' },
+        { success: false, error: msg('Please agree to the Terms of Service and Privacy Policy to continue') },
         { status: 400 }
       )
     }
@@ -124,7 +128,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: 'An account already exists for this address. Please sign in, then open the invitation link again.',
+            error: msg('An account already exists for this address. Please sign in, then open the invitation link again.'),
           },
           { status: 409 }
         )
@@ -147,7 +151,7 @@ export async function POST(request: NextRequest) {
     const seatGate = await gateStructural(db, invitation.tenant_id, 'seats', 'team members')
     if (!seatGate.ok) {
       return NextResponse.json(
-        { success: false, error: 'This company has no free seats on its plan. Ask whoever invited you to free a seat or upgrade, then use the link again.' },
+        { success: false, error: msg('This company has no free seats on its plan. Ask whoever invited you to free a seat or upgrade, then use the link again.') },
         { status: 403 }
       )
     }
@@ -171,7 +175,7 @@ export async function POST(request: NextRequest) {
       }
       console.error('Error creating tenant membership:', memberError)
       return NextResponse.json(
-        { success: false, error: 'Could not add you to the workspace. Please contact whoever invited you.' },
+        { success: false, error: msg('Could not add you to the workspace. Please contact whoever invited you.') },
         { status: 500 }
       )
     }
@@ -182,7 +186,7 @@ export async function POST(request: NextRequest) {
 
     // ---- 3b. The invitee's own mailbox finishes it ------------------------
     if (action !== 'linked_existing') {
-      const setup = await sendPasswordSetupEmail(admin as any, email, tenant?.company_name ?? null)
+      const setup = await sendPasswordSetupEmail(admin as any, email, tenant?.company_name ?? null, language)
       if (!setup.ok) {
         console.error('Invitation accepted but the setup email failed:', setup.error)
         // A new account nobody can reach is worse than none: undo it so the
@@ -193,7 +197,7 @@ export async function POST(request: NextRequest) {
           if (undoError) console.error('Could not undo the membership after the setup email failed:', undoError)
           await admin.auth.admin.deleteUser(userId)
           return NextResponse.json(
-            { success: false, error: 'We could not email you the link to set your password. Please try again in a few minutes.' },
+            { success: false, error: msg('We could not email you the link to set your password. Please try again in a few minutes.') },
             { status: 502 }
           )
         }
@@ -259,7 +263,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error accepting invitation:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to accept invitation' },
+      { success: false, error: msg('Failed to accept invitation') },
       { status: 500 }
     )
   }

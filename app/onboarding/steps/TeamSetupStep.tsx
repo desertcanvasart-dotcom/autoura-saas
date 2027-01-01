@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { ArrowRight, ArrowLeft, Users, Mail, Trash2, Plus, Info } from 'lucide-react'
+import { msg } from '@/lib/i18n/core'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface TeamSetupStepProps {
   onNext: () => void
@@ -21,27 +23,28 @@ interface TeamMember {
 const ROLES = [
   {
     value: 'admin',
-    label: 'Admin',
-    description: 'Full access, can manage users and settings'
+    label: msg('Admin'),
+    description: msg('Full access, can manage users and settings')
   },
   {
     value: 'manager',
-    label: 'Manager',
-    description: 'Can manage data, quotes, and clients'
+    label: msg('Manager'),
+    description: msg('Can manage data, quotes, and clients')
   },
   {
     value: 'member',
-    label: 'Member',
-    description: 'Can create and edit assigned data'
+    label: msg('Member'),
+    description: msg('Can create and edit assigned data')
   },
   {
     value: 'viewer',
-    label: 'Viewer',
-    description: 'Read-only access to data'
+    label: msg('Viewer'),
+    description: msg('Read-only access to data')
   }
 ]
 
 export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, tenant }: TeamSetupStepProps) {
+  const { t, tn } = useI18n()
   const [members, setMembers] = useState<TeamMember[]>([
     { id: '1', email: '', role: 'member' }
   ])
@@ -78,7 +81,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
     const invalidEmails = filledMembers.filter(m => !emailRegex.test(m.email))
 
     if (invalidEmails.length > 0) {
-      showToast('error', 'Please enter valid email addresses')
+      showToast('error', t('Please enter valid email addresses'))
       return false
     }
 
@@ -87,7 +90,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
     const uniqueEmails = new Set(emails)
 
     if (emails.length !== uniqueEmails.size) {
-      showToast('error', 'Duplicate email addresses found')
+      showToast('error', t('Duplicate email addresses found'))
       return false
     }
 
@@ -124,17 +127,17 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
           sent.push(m.email.trim())
           if (json.emailSent === false && json.inviteUrl) linksToShare.push(`${m.email.trim()}: ${json.inviteUrl}`)
         } else {
-          failed.push(`${m.email.trim()} (${json.error || 'could not be invited'})`)
+          failed.push(`${m.email.trim()} (${t(json.error || 'could not be invited')})`)
         }
       }
 
       if (failed.length > 0) {
-        showToast('error', `Not invited: ${failed.join('; ')}`)
+        showToast('error', t('Not invited: {list}', { list: failed.join('; ') }))
       }
       if (linksToShare.length > 0) {
-        showToast('warning', `The email could not be sent — pass these links on yourself: ${linksToShare.join('  ')}`)
+        showToast('warning', t('The email could not be sent — pass these links on yourself: {links}', { links: linksToShare.join('  ') }))
       } else if (sent.length > 0) {
-        showToast('success', `Invitation${sent.length > 1 ? 's' : ''} sent to ${sent.join(', ')}`)
+        showToast('success', tn(sent.length, { one: 'Invitation sent to {list}', other: 'Invitations sent to {list}' }, { list: sent.join(', ') }))
       }
 
       if (failed.length === 0) {
@@ -147,7 +150,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
       }
     } catch (error: any) {
       console.error('❌ Error sending invites:', error)
-      showToast('error', `An error occurred: ${error?.message || 'Unknown error'}`)
+      showToast('error', t('An error occurred: {reason}', { reason: error?.message || t('Unknown error') }))
     } finally {
       setSending(false)
     }
@@ -162,10 +165,10 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
             <Users className="w-6 h-6 text-primary-600" />
           </div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Invite Your Team
+            {t('Invite Your Team')}
           </h2>
           <p className="text-gray-600">
-            Collaborate with your team (you can add more later)
+            {t('Collaborate with your team (you can add more later)')}
           </p>
         </div>
 
@@ -174,11 +177,11 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
           <div className="flex items-start gap-3">
             <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
             <div className="text-sm">
-              <p className="font-medium text-gray-900 mb-2">Team Roles:</p>
+              <p className="font-medium text-gray-900 mb-2">{t('Team Roles:')}</p>
               <ul className="space-y-1 text-gray-600">
                 {ROLES.map(role => (
                   <li key={role.value}>
-                    <strong>{role.label}:</strong> {role.description}
+                    <strong>{t(role.label)}:</strong> {t(role.description)}
                   </li>
                 ))}
               </ul>
@@ -193,20 +196,20 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
               <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Email Address
+                    {t('Email Address')}
                   </label>
                   <input
                     type="email"
                     value={member.email}
                     onChange={(e) => updateMember(member.id, 'email', e.target.value)}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2d3b2d] focus:border-transparent"
-                    placeholder="team@example.com"
+                    placeholder={t('team@example.com')}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Role
+                    {t('Role')}
                   </label>
                   <select
                     value={member.role}
@@ -215,7 +218,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
                   >
                     {ROLES.map(role => (
                       <option key={role.value} value={role.value}>
-                        {role.label}
+                        {t(role.label)}
                       </option>
                     ))}
                   </select>
@@ -227,7 +230,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
                   type="button"
                   onClick={() => removeMember(member.id)}
                   className="mt-7 p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                  aria-label="Remove team member"
+                  aria-label={t('Remove team member')}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -244,15 +247,14 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
             className="w-full mb-6 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-gray-400 hover:text-gray-700 transition-colors flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" />
-            Add Another Team Member
+            {t('Add Another Team Member')}
           </button>
         )}
 
         {/* Note */}
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
           <p className="text-sm text-gray-600">
-            <strong>Note:</strong> Team members will receive an email invitation to join your workspace.
-            They'll need to create an account and accept the invitation to get access.
+            <strong>{t('Note:')}</strong> {t("Team members will receive an email invitation to join your workspace. They'll need to create an account and accept the invitation to get access.")}
           </p>
         </div>
 
@@ -263,7 +265,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
             className="px-6 py-2 text-gray-600 hover:text-gray-900 font-medium flex items-center gap-2 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back
+            {t('Back')}
           </button>
 
           <div className="flex items-center gap-3">
@@ -271,7 +273,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
               onClick={onSkip}
               className="px-6 py-2 text-gray-600 hover:text-gray-900 font-medium flex items-center gap-2 transition-colors"
             >
-              Skip for Now
+              {t('Skip for Now')}
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -280,7 +282,7 @@ export default function TeamSetupStep({ onNext, onBack, onSkip, currentStep, ten
               disabled={sending}
               className="bg-[#2d3b2d] text-white py-2 px-6 rounded-lg hover:bg-[#3d4b3d] disabled:opacity-50 disabled:cursor-not-allowed font-medium flex items-center gap-2 transition-colors"
             >
-              {sending ? 'Sending...' : 'Send Invites'}
+              {sending ? t('Sending...') : t('Send Invites')}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

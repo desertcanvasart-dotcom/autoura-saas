@@ -2,6 +2,8 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { msg } from '@/lib/i18n/core'
 import { 
   CheckCircle, 
   XCircle, 
@@ -10,6 +12,9 @@ import {
   Mail,
   Shield
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+
+const ROLES: Record<string, string> = { owner: msg('Owner'), admin: msg('Admin'), manager: msg('Manager'), member: msg('Member'), viewer: msg('Viewer') }
 
 interface InvitationData {
   email: string
@@ -21,6 +26,7 @@ interface InvitationData {
 }
 
 function AcceptInvitationContent() {
+  const { t, language } = useI18n()
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
@@ -42,7 +48,7 @@ function AcceptInvitationContent() {
     if (token) {
       verifyToken()
     } else {
-      setError('Invalid invitation link')
+      setError(msg('Invalid invitation link'))
       setLoading(false)
     }
   }, [token])
@@ -55,10 +61,10 @@ function AcceptInvitationContent() {
       if (data.success) {
         setInvitation(data.data)
       } else {
-        setError(data.error || 'Invalid or expired invitation')
+        setError(data.error || msg('Invalid or expired invitation'))
       }
     } catch (err) {
-      setError('Failed to verify invitation')
+      setError(msg('Failed to verify invitation'))
     } finally {
       setLoading(false)
     }
@@ -71,11 +77,11 @@ function AcceptInvitationContent() {
     // Validation — none for an existing login: nothing is created, and
     // their name and password stay as they are.
     if (!invitation?.has_account && !fullName.trim()) {
-      setError('Please enter your full name')
+      setError(msg('Please enter your full name'))
       return
     }
     if (!invitation?.has_account && !acceptedTerms) {
-      setError('Please agree to the Terms of Service and Privacy Policy to continue')
+      setError(msg('Please agree to the Terms of Service and Privacy Policy to continue'))
       return
     }
 
@@ -88,12 +94,12 @@ function AcceptInvitationContent() {
       const res = await fetch('/api/invitations/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(invitation?.has_account ? { token } : { token, full_name: fullName, accepted_terms: acceptedTerms })
+        body: JSON.stringify(invitation?.has_account ? { token } : { token, full_name: fullName, accepted_terms: acceptedTerms, language })
       })
       const payload = await res.json()
 
       if (!res.ok || !payload.success) {
-        throw new Error(payload.error || 'Could not accept the invitation')
+        throw new Error(payload.error || msg('Could not accept the invitation'))
       }
 
       setCompanyName(payload.data?.company_name ?? null)
@@ -109,7 +115,7 @@ function AcceptInvitationContent() {
       setSuccess(true)
       setTimeout(() => router.push('/login'), 3000)
     } catch (err: any) {
-      setError(err.message || 'Failed to create account')
+      setError(err.message || msg('Failed to create account'))
     } finally {
       setSubmitting(false)
     }
@@ -121,7 +127,7 @@ function AcceptInvitationContent() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <Loader2 className="w-10 h-10 text-primary-500 animate-spin mx-auto" />
-          <p className="mt-4 text-gray-600">Verifying invitation...</p>
+          <p className="mt-4 text-gray-600">{t('Verifying invitation...')}</p>
         </div>
       </div>
     )
@@ -135,13 +141,13 @@ function AcceptInvitationContent() {
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <XCircle className="w-8 h-8 text-red-600" />
           </div>
-          <h1 className="text-xl font-semibold text-gray-900 mb-2">Invalid Invitation</h1>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <h1 className="text-xl font-semibold text-gray-900 mb-2">{t('Invalid Invitation')}</h1>
+          <p className="text-gray-600 mb-6">{t(error)}</p>
           <a
             href="/login"
             className="inline-flex items-center justify-center px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-[#4f6339] transition-colors"
           >
-            Go to Login
+            {t('Go to Login')}
           </a>
         </div>
       </div>
@@ -157,27 +163,25 @@ function AcceptInvitationContent() {
             {checkEmail ? <Mail className="w-8 h-8 text-green-600" /> : <CheckCircle className="w-8 h-8 text-green-600" />}
           </div>
           <h1 className="text-xl font-semibold text-gray-900 mb-2">
-            {companyName ? `You've joined ${companyName}` : 'Welcome to Autoura!'}
+            {companyName ? t("You've joined {company}", { company: companyName }) : t('Welcome to Autoura!')}
           </h1>
           {checkEmail ? (
             <>
               <p className="text-gray-600 mb-4">
-                Your place on the team is ready. We&apos;ve emailed{' '}
-                <span className="font-medium text-gray-900">{invitation?.email}</span> a link to set your password.
+                <SentenceWith text={t("Your place on the team is ready. We've emailed {email} a link to set your password.")} parts={{ email: <span className="font-medium text-gray-900">{invitation?.email}</span> }} />
               </p>
               <p className="text-sm text-gray-500">
-                Open it from your inbox to finish. No email? Check spam, or use{' '}
-                <a href="/forgot-password" className="text-primary-500 hover:underline font-medium">Forgot password</a>.
+                <SentenceWith text={t('Open it from your inbox to finish. No email? Check spam, or use {link}.')} parts={{ link: <a href="/forgot-password" className="text-primary-500 hover:underline font-medium">{t('Forgot password')}</a> }} />
               </p>
             </>
           ) : (
             <>
               <p className="text-gray-600 mb-4">
                 {needsSignIn
-                  ? 'Your place on the team is set up. Please sign in with your existing password to continue.'
-                  : 'Your place on the team is set up.'}
+                  ? t('Your place on the team is set up. Please sign in with your existing password to continue.')
+                  : t('Your place on the team is set up.')}
               </p>
-              <p className="text-sm text-gray-500">Redirecting to sign in...</p>
+              <p className="text-sm text-gray-500">{t('Redirecting to sign in...')}</p>
             </>
           )}
         </div>
@@ -194,11 +198,11 @@ function AcceptInvitationContent() {
           <div className="w-16 h-16 bg-primary-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <Shield className="w-8 h-8 text-primary-500" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Accept Invitation</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{t('Accept Invitation')}</h1>
           <p className="text-gray-600 mt-2">
             {invitation?.has_account
-              ? 'You already have an Autoura login — accept to join this team'
-              : 'Create your account to join the team'}
+              ? t('You already have an Autoura login — accept to join this team')
+              : t('Create your account to join the team')}
           </p>
         </div>
 
@@ -211,13 +215,13 @@ function AcceptInvitationContent() {
           <div className="flex items-center gap-3 mb-3">
             <User className="w-5 h-5 text-primary-500" />
             <span className="text-sm text-gray-700">
-              Invited by <span className="font-medium">{invitation?.inviter?.full_name || invitation?.inviter?.email || 'Admin'}</span>
+              {t('Invited by')} <span className="font-medium">{invitation?.inviter?.full_name || invitation?.inviter?.email || t('Admin')}</span>
             </span>
           </div>
           <div className="flex items-center gap-3">
             <Shield className="w-5 h-5 text-primary-500" />
             <span className="text-sm text-gray-700">
-              Role: <span className="font-medium capitalize">{invitation?.role}</span>
+              {t('Role:')} <span className="font-medium">{ROLES[invitation?.role ?? ''] ? t(ROLES[invitation!.role]) : invitation?.role}</span>
             </span>
           </div>
         </div>
@@ -226,21 +230,25 @@ function AcceptInvitationContent() {
         <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-lg p-6 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg">
-              {error}
+              {t(error)}
             </div>
           )}
 
           {invitation?.has_account ? (
             <p className="text-sm text-gray-600">
-              <span className="font-medium text-gray-900">{invitation.email}</span> already has an
-              Autoura login. Accepting adds you to this team; afterwards, sign in with your
-              <span className="font-medium"> existing password</span>. Forgot it?{' '}
-              <a href="/forgot-password" className="text-primary-500 hover:underline font-medium">Reset it</a>.
+              <SentenceWith
+                text={t('{email} already has an Autoura login. Accepting adds you to this team; afterwards, sign in with your {password}. Forgot it? {link}.')}
+                parts={{
+                  email: <span className="font-medium text-gray-900">{invitation.email}</span>,
+                  password: <span className="font-medium">{t('existing password')}</span>,
+                  link: <a href="/forgot-password" className="text-primary-500 hover:underline font-medium">{t('Reset it')}</a>,
+                }}
+              />
             </p>
           ) : (<>
           <div>
             <label htmlFor="invite-full-name" className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name
+              {t('Full Name')}
             </label>
             <div className="relative">
               <input
@@ -249,7 +257,7 @@ function AcceptInvitationContent() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                placeholder="Enter your full name"
+                placeholder={t('Enter your full name')}
                 required
               />
             </div>
@@ -265,15 +273,15 @@ function AcceptInvitationContent() {
               className="mt-0.5 w-4 h-4 border-gray-300 rounded focus:ring-primary-500"
             />
             <label htmlFor="invite-terms" className="text-sm text-gray-600">
-              I agree to the{' '}
-              <a href="/terms" target="_blank" className="text-primary-500 font-medium hover:underline">Terms of Service</a>{' '}
-              and{' '}
-              <a href="/privacy" target="_blank" className="text-primary-500 font-medium hover:underline">Privacy Policy</a>.
+              <SentenceWith text={t('I agree to the {terms} and {privacy}.')} parts={{
+                terms: <a href="/terms" target="_blank" className="text-primary-500 font-medium hover:underline">{t('Terms of Service')}</a>,
+                privacy: <a href="/privacy" target="_blank" className="text-primary-500 font-medium hover:underline">{t('Privacy Policy')}</a>,
+              }} />
             </label>
           </div>
 
           <p className="text-xs text-gray-500">
-            Next, we&apos;ll email you a link to set your password.
+            {t("Next, we'll email you a link to set your password.")}
           </p>
           </>)}
 
@@ -285,18 +293,18 @@ function AcceptInvitationContent() {
             {submitting ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                {invitation?.has_account ? 'Joining...' : 'Setting up...'}
+                {invitation?.has_account ? t('Joining...') : t('Setting up...')}
               </>
             ) : (
-              invitation?.has_account ? 'Accept & Join Team' : 'Accept invitation'
+              invitation?.has_account ? t('Accept & Join Team') : t('Accept invitation')
             )}
           </button>
         </form>
 
         <p className="text-center text-sm text-gray-500 mt-6">
-          Already have an account?{' '}
+          {t('Already have an account?')}{' '}
           <a href="/login" className="text-primary-500 hover:underline font-medium">
-            Sign in
+            {t('Sign in')}
           </a>
         </p>
       </div>

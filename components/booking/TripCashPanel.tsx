@@ -488,7 +488,7 @@ function HolderPhone({ group, canEdit, busy, run }: { group: PersonGroup; canEdi
 
 /** The person's own link, to add what they paid from their phone (stage B). */
 function HolderLink({ group, data, bookingId, notify, reload }: { group: PersonGroup; data: CashData; bookingId: string; notify: Notify; reload: () => Promise<void> }) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const { confirm } = useConfirmDialog()
   const [busy, setBusy] = useState(false)
   const has = (data.links ?? []).some(l => l.role === group.role && l.name.trim().toLowerCase() === group.name.trim().toLowerCase())
@@ -501,7 +501,9 @@ function HolderLink({ group, data, bookingId, notify, reload }: { group: PersonG
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
       const out = await res.json().catch(() => ({}))
       if (!res.ok || !out.success) throw new Error(out.error || msg('The link could not be made.'))
-      const text = `${group.name}, this is your trip cash for ${data.booking.trip_name || data.booking.booking_number || 'the trip'}. Add what you pay here, with a photo of the receipt:\n${out.data.url}`
+      // In the sender's language, as the page then opens; the page also offers English.
+      const link = language === 'en' ? out.data.url : `${out.data.url}?lang=${language}`
+      const text = `${t('{name}, this is your trip cash for {trip}. Add what you pay here, with a photo of the receipt:', { name: group.name, trip: data.booking.trip_name || data.booking.booking_number || t('the trip') })}\n${link}`
       try { await navigator.clipboard.writeText(text) } catch { /* the WhatsApp window still carries it */ }
       if (out.data.phone) window.open(generateWhatsAppLink(out.data.phone, text), '_blank', 'noopener')
       notify('success', out.data.phone ? t('Link copied. WhatsApp opened with it.') : t('Link copied. Paste it in WhatsApp.'))
