@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { SUPPORTED_CURRENCIES } from '@/lib/currency'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -76,7 +77,7 @@ export async function PATCH(request: NextRequest) {
     const { supabase, tenant_id, user } = authResult
     if (!supabase || !user) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -92,7 +93,7 @@ export async function PATCH(request: NextRequest) {
     if (!currentMember || !['owner', 'admin'].includes(currentMember.role)) {
       return NextResponse.json({
         success: false,
-        error: 'Only owners and admins can update tenant settings'
+        error: msg('Only owners and admins can update tenant settings')
       }, { status: 403 })
     }
 
@@ -166,7 +167,7 @@ export async function PATCH(request: NextRequest) {
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({
         success: false,
-        error: 'No valid fields to update'
+        error: msg('No valid fields to update')
       }, { status: 400 })
     }
 

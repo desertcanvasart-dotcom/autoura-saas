@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) {
       return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
+        { success: false, error: msg('Not authenticated') },
         { status: 401 }
       )
     }
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
 
     if (!file) {
       return NextResponse.json(
-        { success: false, error: 'No file provided' },
+        { success: false, error: msg('No file provided') },
         { status: 400 }
       )
     }
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     // Security: Ensure user can only upload their own avatar
     if (requestedUserId && requestedUserId !== user.id) {
       return NextResponse.json(
-        { success: false, error: 'Unauthorized: Cannot upload avatar for another user' },
+        { success: false, error: msg('Unauthorized: Cannot upload avatar for another user') },
         { status: 403 }
       )
     }
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json(
-        { success: false, error: 'Invalid file type. Only JPG, PNG, GIF, WEBP allowed.' },
+        { success: false, error: msg('Invalid file type. Only JPG, PNG, GIF, WEBP allowed.') },
         { status: 400 }
       )
     }
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     const maxSize = 2 * 1024 * 1024 // 2MB
     if (file.size > maxSize) {
       return NextResponse.json(
-        { success: false, error: 'File too large. Maximum size is 2MB.' },
+        { success: false, error: msg('File too large. Maximum size is 2MB.') },
         { status: 400 }
       )
     }
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
       // If bucket doesn't exist, try to create it (this will fail if not admin, which is fine)
       if (uploadError.message?.includes('Bucket not found')) {
         return NextResponse.json(
-          { success: false, error: 'Avatar storage bucket not configured. Please contact administrator.' },
+          { success: false, error: msg('Avatar storage bucket not configured. Please contact administrator.') },
           { status: 500 }
         )
       }
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Avatar upload error:', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to upload avatar' },
+      { success: false, error: msg('Failed to upload avatar') },
       { status: 500 }
     )
   }

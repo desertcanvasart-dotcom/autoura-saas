@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react'
 import { Minus, Plus } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // The Settings area's building blocks: a card of rows (label and description
 // on the left, the control on the right, stacked below 720px), a segmented
@@ -81,11 +82,12 @@ export function NumberStepper({
   label: string
   disabled?: boolean
 }) {
+  const { t } = useI18n()
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n / step) * step))
   const btn = 'w-11 h-11 flex items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40'
   return (
     <div className="flex items-center gap-2">
-      <button type="button" className={btn} onClick={() => onChange(clamp(value - step))} disabled={disabled || value <= min} aria-label={`Decrease ${label}`}>
+      <button type="button" className={btn} onClick={() => onChange(clamp(value - step))} disabled={disabled || value <= min} aria-label={t('Decrease {label}', { label })}>
         <Minus size={16} strokeWidth={1.7} />
       </button>
       <label className="relative">
@@ -106,7 +108,7 @@ export function NumberStepper({
         />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none">{suffix}</span>
       </label>
-      <button type="button" className={btn} onClick={() => onChange(clamp(value + step))} disabled={disabled || value >= max} aria-label={`Increase ${label}`}>
+      <button type="button" className={btn} onClick={() => onChange(clamp(value + step))} disabled={disabled || value >= max} aria-label={t('Increase {label}', { label })}>
         <Plus size={16} strokeWidth={1.7} />
       </button>
     </div>
@@ -122,6 +124,7 @@ export function Note({ children }: { children: ReactNode }) {
  * the tab, and in-app links (the Settings sidebar, Back to app).
  */
 export function useUnsavedGuard(dirty: boolean) {
+  const { t } = useI18n()
   useEffect(() => {
     if (!dirty) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
@@ -131,7 +134,7 @@ export function useUnsavedGuard(dirty: boolean) {
       if (!a || a.target === '_blank') return
       const url = new URL(a.href, location.href)
       if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return
-      if (!window.confirm('You have unsaved changes. Leave without saving?')) {
+      if (!window.confirm(t('You have unsaved changes. Leave without saving?'))) {
         e.preventDefault()
         e.stopPropagation()
       }
@@ -142,7 +145,7 @@ export function useUnsavedGuard(dirty: boolean) {
       window.removeEventListener('beforeunload', onBeforeUnload)
       document.removeEventListener('click', onClick, true)
     }
-  }, [dirty])
+  }, [dirty, t])
 }
 
 export function SaveBar({
@@ -158,16 +161,18 @@ export function SaveBar({
   onSave: () => void
   error?: string | null
 }) {
+  const { tn } = useI18n()
+  const { t } = useI18n()
   if (changes === 0 && !error) return null
   return (
     <div className="sticky bottom-4 z-20 mt-6">
       <div
         role="region"
-        aria-label="Unsaved changes"
+        aria-label={t('Unsaved changes')}
         className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-3.5 rounded-xl bg-gray-900 text-white shadow-xl"
       >
         <p className="text-sm flex-1">
-          {error ? <span className="text-red-300">{error}</span> : `${changes} unsaved change${changes === 1 ? '' : 's'}`}
+          {error ? <span className="text-red-300">{error}</span> : tn(changes, { one: '{count} unsaved change', other: '{count} unsaved changes' })}
         </p>
         <div className="flex gap-2">
           <button
@@ -176,7 +181,7 @@ export function SaveBar({
             disabled={saving}
             className="h-10 px-4 rounded-lg border border-white/30 text-sm font-medium hover:bg-white/10 disabled:opacity-50"
           >
-            Discard
+            {t('Discard')}
           </button>
           <button
             type="button"
@@ -184,7 +189,7 @@ export function SaveBar({
             disabled={saving || changes === 0}
             className="h-10 px-4 rounded-lg bg-primary-300 text-gray-900 text-sm font-semibold hover:bg-primary-200 disabled:opacity-50"
           >
-            {saving ? 'Saving…' : 'Save changes'}
+            {saving ? t('Saving…') : t('Save changes')}
           </button>
         </div>
       </div>

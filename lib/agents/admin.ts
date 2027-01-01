@@ -11,6 +11,7 @@
 //   * a tenant_members row with role 'agent' (what row-level security reads);
 //   * an agents row (name, status), plus its tokens.
 
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -46,7 +47,7 @@ export async function agentAdmin(): Promise<AgentAdmin | NextResponse> {
 
 export function notEnabled(): NextResponse {
   return NextResponse.json(
-    { success: false, error: 'AI agents are not switched on for your company yet. Ask your Autoura administrator.' },
+    { success: false, error: msg('AI agents are not switched on for your company yet. Ask your Autoura administrator.') },
     { status: 403 },
   )
 }
@@ -61,7 +62,7 @@ export function validateCreate(body: unknown): { ok: true; value: CreateInput } 
   if (typeof body !== 'object' || body === null) return { ok: false, error: 'Send a JSON object.' }
   const b = body as Record<string, unknown>
   const name = typeof b.name === 'string' ? b.name.trim() : ''
-  if (!name || name.length > 80) return { ok: false, error: 'Give the agent a name (up to 80 characters).' }
+  if (!name || name.length > 80) return { ok: false, error: msg('Give the agent a name (up to 80 characters).') }
   const description = typeof b.description === 'string' && b.description.trim() ? b.description.trim().slice(0, 300) : null
   const preset = typeof b.preset === 'string' && b.preset in AGENT_PRESETS ? b.preset : null
   const scopes = normaliseScopes(b.scopes ?? (preset ? AGENT_PRESETS[preset as keyof typeof AGENT_PRESETS].scopes : undefined))
@@ -148,7 +149,7 @@ export async function removeStrayCompany(db: Db, agentId: string, email: string)
   const { data: strays } = await db.from('tenants').select('id').in('id', ids).eq('contact_email', email)
   const strayIds = ((strays ?? []) as Array<{ id: string }>).map(t => t.id)
   if (strayIds.length !== ids.length) {
-    return { removed: 0, error: 'The new agent user already belongs to a company it should not. Nothing was created.' }
+    return { removed: 0, error: msg('The new agent user already belongs to a company it should not. Nothing was created.') }
   }
   for (const id of strayIds) {
     const { error: delErr } = await db.from('tenants').delete().eq('id', id).eq('contact_email', email)
@@ -167,7 +168,7 @@ export async function removeStrayCompany(db: Db, agentId: string, email: string)
  */
 export async function removeAgent(ctx: AgentAdmin, agentId: string): Promise<{ ok: true } | { error: string; status: number }> {
   const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
-  if (!agent) return { error: 'No such agent.', status: 404 }
+  if (!agent) return { error: msg('No such agent.'), status: 404 }
   const now = new Date().toISOString()
   await ctx.db.from('agent_tokens').update({ revoked_at: now }).eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null)
   await ctx.db.from('tenant_members').delete().eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')
@@ -196,7 +197,7 @@ export async function setAgentScopes(
   const scopes = normaliseScopes(rawScopes)
   if (!scopes.ok) return { error: scopes.error, status: 400 }
   const { data: agent } = await ctx.db.from('agents').select('id').eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
-  if (!agent) return { error: 'No such agent.', status: 404 }
+  if (!agent) return { error: msg('No such agent.'), status: 404 }
 
   const { data: updated, error } = await ctx.db.from('agent_tokens').update({ scopes: scopes.scopes })
     .eq('agent_id', agentId).eq('tenant_id', ctx.tenantId).is('revoked_at', null).gt('expires_at', new Date().toISOString())
@@ -231,7 +232,7 @@ export async function setAgentStatus(ctx: AgentAdmin, agentId: string, status: '
   const { data, error } = await ctx.db.from('agents').update({ status, updated_at: new Date().toISOString() })
     .eq('id', agentId).eq('tenant_id', ctx.tenantId).neq('status', 'removed').select('id').maybeSingle()
   if (error) return { error: error.message, status: 500 }
-  if (!data) return { error: 'No such agent.', status: 404 }
+  if (!data) return { error: msg('No such agent.'), status: 404 }
   await ctx.db.from('tenant_members').update({ status }).eq('user_id', agentId).eq('tenant_id', ctx.tenantId).eq('role', 'agent')
   return { ok: true }
 }

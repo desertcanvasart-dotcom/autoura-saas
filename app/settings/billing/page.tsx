@@ -1,5 +1,7 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
+import { describeBand } from '@/lib/usage-grace'
 import { useState, useEffect } from 'react'
 import { useTenant } from '@/app/contexts/TenantContext'
 import Link from 'next/link'
@@ -21,6 +23,7 @@ import {
   Crown,
   ChevronRight,
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Subscription {
   plan_name: string
@@ -60,6 +63,11 @@ const USAGE_ICONS: Record<string, typeof Users> = {
 }
 
 export default function BillingPage() {
+  const { t, tn, language, locale } = useI18n()
+  // The server's sentence about a limit, in the reader's language.
+  const usageMessage = (m: UsageMetric) =>
+    describeBand({ band: m.band }, { metricLabel: language === 'en' ? m.label.toLowerCase() : t(m.label), current: m.used, limit: m.limit }, t)
+
   const { tenant, tenantMember, isOwner, isAdmin } = useTenant()
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [usage, setUsage] = useState<Usage | null>(null)
@@ -123,7 +131,7 @@ export default function BillingPage() {
       }
     } catch (err: any) {
       console.error('Error fetching billing data:', err)
-      setError('Failed to load billing data')
+      setError(msg('Failed to load billing data'))
     } finally {
       setLoading(false)
     }
@@ -145,20 +153,20 @@ export default function BillingPage() {
       if (data.success && portal) {
         window.location.href = portal
       } else {
-        setError(data.error || 'Failed to open billing portal')
+        setError(data.error || msg('Failed to open billing portal'))
       }
     } catch (err) {
-      setError('Failed to open billing portal')
+      setError(msg('Failed to open billing portal'))
     } finally {
       setActionLoading(null)
     }
   }
 
   const formatDate = (dateStr: string | null | undefined) => {
-    if (!dateStr) return 'Not set'
+    if (!dateStr) return t('Not set')
     const date = new Date(dateStr)
-    if (isNaN(date.getTime())) return 'Not set'
-    return date.toLocaleDateString('en-US', {
+    if (isNaN(date.getTime())) return t('Not set')
+    return date.toLocaleDateString(language === 'en' ? 'en-US' : locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric'
@@ -178,10 +186,10 @@ export default function BillingPage() {
       past_due: <AlertCircle className="w-3 h-3" />,
     }
     const labels: Record<string, string> = {
-      active: 'Active',
-      trialing: 'Trial',
-      past_due: 'Past Due',
-      canceled: 'Canceled',
+      active: t('Active'),
+      trialing: t('Trial'),
+      past_due: t('Past Due'),
+      canceled: t('Canceled'),
     }
     return (
       <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded border ${styles[status] || styles.canceled}`}>
@@ -220,8 +228,8 @@ export default function BillingPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-amber-900">Access Denied</p>
-              <p className="text-xs text-amber-700 mt-0.5">Only owners and admins can access billing.</p>
+              <p className="text-sm font-medium text-amber-900">{t('Access Denied')}</p>
+              <p className="text-xs text-amber-700 mt-0.5">{t('Only owners and admins can access billing.')}</p>
             </div>
           </div>
         </div>
@@ -245,7 +253,7 @@ export default function BillingPage() {
             ) : (
               <ExternalLink className="w-3.5 h-3.5" />
             )}
-            Manage Billing
+            {t('Manage Billing')}
           </button>
         </div>
       )}
@@ -254,23 +262,23 @@ export default function BillingPage() {
         {/* Error */}
         {activating === 'waiting' && (
           <div role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-            Thanks — activating your plan. This takes a few seconds…
+            {t('Thanks — activating your plan. This takes a few seconds…')}
           </div>
         )}
         {activating === 'done' && (
           <div role="status" className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-            Your plan is active.
+            {t('Your plan is active.')}
           </div>
         )}
         {activating === 'slow' && (
           <div role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            Your payment went through; the plan is taking longer than usual to show. Refresh in a minute — if it is still missing, message us via the support chat.
+            {t('Your payment went through; the plan is taking longer than usual to show. Refresh in a minute — if it is still missing, message us via the support chat.')}
           </div>
         )}
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-red-800">{error}</p>
+            <p className="text-sm text-red-800">{t(error)}</p>
           </div>
         )}
 
@@ -280,10 +288,10 @@ export default function BillingPage() {
             <div className="flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="text-sm font-medium text-amber-900">Usage Warnings</p>
+                <p className="text-sm font-medium text-amber-900">{t('Usage Warnings')}</p>
                 <ul className="mt-1 space-y-0.5">
-                  {usage.warnings.map((warning, index) => (
-                    <li key={index} className="text-xs text-amber-700">• {warning}</li>
+                  {usage.metrics.filter(m => !m.undetermined && m.band !== 'ok').map((m, index) => (
+                    <li key={index} className="text-xs text-amber-700">• {usageMessage(m)}</li>
                   ))}
                 </ul>
               </div>
@@ -304,7 +312,7 @@ export default function BillingPage() {
                     <span className="text-sm font-semibold text-gray-900">{subscription.plan_name}</span>
                     {getStatusBadge(subscription.status)}
                   </div>
-                  <p className="text-xs text-gray-500">Current plan</p>
+                  <p className="text-xs text-gray-500">{t('Current plan')}</p>
                 </div>
               </div>
               {subscription.plan_slug !== 'enterprise' && (
@@ -313,7 +321,7 @@ export default function BillingPage() {
                   className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-primary-500 bg-primary-500/10 rounded-lg hover:bg-primary-500/20 transition-colors"
                 >
                   <Crown className="w-3.5 h-3.5" />
-                  Upgrade
+                  {t('Upgrade', undefined, 'plan')}
                 </Link>
               )}
             </div>
@@ -322,13 +330,13 @@ export default function BillingPage() {
               <div>
                 <p className="text-xs text-gray-500 flex items-center gap-1">
                   <Calendar className="w-3 h-3" />
-                  Renewal Date
+                  {t('Renewal Date')}
                 </p>
                 <p className="text-sm font-medium text-gray-900 mt-0.5">
                   {formatDate(subscription.current_period_end)}
                 </p>
                 {subscription.days_until_renewal > 0 && (
-                  <p className="text-xs text-gray-400">{subscription.days_until_renewal} days left</p>
+                  <p className="text-xs text-gray-400">{tn(subscription.days_until_renewal, { one: '{count} days left', other: '{count} days left' })}</p>
                 )}
               </div>
 
@@ -336,7 +344,7 @@ export default function BillingPage() {
                 <div>
                   <p className="text-xs text-blue-600 flex items-center gap-1">
                     <Zap className="w-3 h-3" />
-                    Trial Ends
+                    {t('Trial Ends')}
                   </p>
                   <p className="text-sm font-medium text-gray-900 mt-0.5">
                     {formatDate(subscription.trial_end)}
@@ -348,7 +356,7 @@ export default function BillingPage() {
                 <div>
                   <p className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" />
-                    Cancels On
+                    {t('Cancels On')}
                   </p>
                   <p className="text-sm font-medium text-gray-900 mt-0.5">
                     {formatDate(subscription.current_period_end)}
@@ -364,16 +372,16 @@ export default function BillingPage() {
           <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-semibold text-gray-900">Current Usage</h2>
+                <h2 className="text-sm font-semibold text-gray-900">{t('Current Usage')}</h2>
                 <p className="text-xs text-gray-500">
-                  {usage.plan ? `${usage.plan.name} plan` : 'No active plan'}
+                  {usage.plan ? t('{name} plan', { name: usage.plan.name }) : t('No active plan')}
                 </p>
               </div>
               <Link
                 href="/settings/billing/usage"
                 className="text-xs font-medium text-primary-500 hover:text-[#4f613a] flex items-center gap-0.5"
               >
-                Details <ChevronRight className="w-3 h-3" />
+                {t('Details', undefined, 'plan')} <ChevronRight className="w-3 h-3" />
               </Link>
             </div>
 
@@ -386,10 +394,10 @@ export default function BillingPage() {
                   <div key={m.key} className="bg-gray-50 rounded-lg p-3">
                     <div className="flex items-center gap-2 mb-2">
                       <Icon className="w-3.5 h-3.5 text-gray-400" />
-                      <span className="text-xs font-medium text-gray-600">{m.label}</span>
+                      <span className="text-xs font-medium text-gray-600">{t(m.label)}</span>
                     </div>
                     <p className="text-lg font-semibold text-gray-900">
-                      {m.undetermined ? '—' : m.used.toLocaleString()}
+                      {m.undetermined ? '—' : m.used.toLocaleString(locale)}
                       {bounded && (
                         <span className="text-xs font-normal text-gray-400 ml-1">/ {m.limit}</span>
                       )}
@@ -420,8 +428,8 @@ export default function BillingPage() {
                 <TrendingUp className="w-4 h-4 text-blue-600" />
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-900">View Plans</p>
-                <p className="text-xs text-gray-500">Compare & upgrade</p>
+                <p className="text-sm font-medium text-gray-900">{t('View Plans')}</p>
+                <p className="text-xs text-gray-500">{t('Compare & upgrade')}</p>
               </div>
             </div>
           </Link>
@@ -435,8 +443,8 @@ export default function BillingPage() {
                 <FileText className="w-4 h-4 text-primary-600" />
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-900">Invoices</p>
-                <p className="text-xs text-gray-500">Download past invoices</p>
+                <p className="text-sm font-medium text-gray-900">{t('Invoices')}</p>
+                <p className="text-xs text-gray-500">{t('Download past invoices')}</p>
               </div>
             </div>
           </Link>
@@ -450,8 +458,8 @@ export default function BillingPage() {
                 <TrendingUp className="w-4 h-4 text-primary-600" />
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-900">Usage Details</p>
-                <p className="text-xs text-gray-500">Detailed statistics</p>
+                <p className="text-sm font-medium text-gray-900">{t('Usage Details')}</p>
+                <p className="text-xs text-gray-500">{t('Detailed statistics')}</p>
               </div>
             </div>
           </Link>

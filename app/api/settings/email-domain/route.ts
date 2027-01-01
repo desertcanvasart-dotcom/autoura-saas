@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
   }
   if (!canManage(auth.role)) {
     return NextResponse.json(
-      { success: false, error: 'Only owners and admins can change the sending domain' },
+      { success: false, error: msg('Only owners and admins can change the sending domain') },
       { status: 403 }
     )
   }
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: 'Enter a bare domain, e.g. sawatours.org — no https://, no @, no path.',
+        error: msg('Enter a bare domain, e.g. sawatours.org — no https://, no @, no path.'),
       },
       { status: 400 }
     )
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: 'The sender name before the @ may use only letters, digits, dots, hyphens and underscores, e.g. bookings.',
+        error: msg('The sender name before the @ may use only letters, digits, dots, hyphens and underscores, e.g. bookings.'),
       },
       { status: 400 }
     )
@@ -119,7 +120,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await client.domains.create({ name: domain })
     if (error) {
       return NextResponse.json(
-        { success: false, error: error.message || 'Resend rejected the domain' },
+        { success: false, error: error.message || msg('Resend rejected the domain') },
         { status: 400 }
       )
     }
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
     })
   } catch (err) {
     return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : 'Unknown error' },
+      { success: false, error: err instanceof Error ? err.message : msg('Unknown error') },
       { status: 500 }
     )
   }
@@ -169,7 +170,7 @@ export async function PUT() {
   }
   if (!canManage(auth.role)) {
     return NextResponse.json(
-      { success: false, error: 'Only owners and admins can change the sending domain' },
+      { success: false, error: msg('Only owners and admins can change the sending domain') },
       { status: 403 }
     )
   }
@@ -190,7 +191,7 @@ export async function PUT() {
 
   if (!tenant?.resend_domain_id) {
     return NextResponse.json(
-      { success: false, error: 'No domain has been claimed yet' },
+      { success: false, error: msg('No domain has been claimed yet') },
       { status: 400 }
     )
   }
@@ -203,7 +204,7 @@ export async function PUT() {
 
     if (error) {
       return NextResponse.json(
-        { success: false, error: error.message || 'Could not read the domain status' },
+        { success: false, error: error.message || msg('Could not read the domain status') },
         { status: 502 }
       )
     }
@@ -235,12 +236,12 @@ export async function PUT() {
         ? `${tenant.email_from_local || 'invoices'}@${tenant.email_domain}`
         : process.env.RESEND_FROM_EMAIL,
       message: verified
-        ? 'Verified — mail now sends from your domain.'
-        : 'Not verified yet. DNS can take up to 72 hours; mail keeps sending from the platform address until then.',
+        ? msg('Verified — mail now sends from your domain.')
+        : msg('Not verified yet. DNS can take up to 72 hours; mail keeps sending from the platform address until then.'),
     })
   } catch (err) {
     return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : 'Unknown error' },
+      { success: false, error: err instanceof Error ? err.message : msg('Unknown error') },
       { status: 500 }
     )
   }
@@ -260,7 +261,7 @@ export async function DELETE() {
   }
   if (!canManage(auth.role)) {
     return NextResponse.json(
-      { success: false, error: 'Only owners and admins can change the sending domain' },
+      { success: false, error: msg('Only owners and admins can change the sending domain') },
       { status: 403 }
     )
   }
@@ -290,7 +291,7 @@ export async function DELETE() {
     // Already gone at Resend is fine — the point is to release it here.
     if (error && !/not.?found/i.test(`${error.name ?? ''} ${error.message ?? ''}`)) {
       return NextResponse.json(
-        { success: false, error: error.message || 'Resend would not remove the domain' },
+        { success: false, error: error.message || msg('Resend would not remove the domain') },
         { status: 502 }
       )
     }

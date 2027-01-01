@@ -4,6 +4,7 @@
 // One function makes the email ready; showing it and sending it use the same
 // one, so what the approver sees is what goes, signed with their name.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { IntentRow, ReadyEmail } from './decide'
 import { loadRequestLine, supplierNotice, type RequestActor } from '@/lib/bookings/supplier-request'
@@ -66,7 +67,7 @@ export async function supplierMail(
           from: resolveSender((tenant ?? {}) as Parameters<typeof resolveSender>[0], process.env.RESEND_FROM_EMAIL || '').from,
           ...(replyTo ? { replyTo } : {}),
         })
-        if (!sent.success) return { ok: false, status: 502, error: sent.suppressed ? 'That address bounced before: check it on the client.' : `Email not sent: ${sent.error ?? 'unknown error'}` }
+        if (!sent.success) return { ok: false, status: 502, error: sent.suppressed ? msg('That address bounced before: check it on the client.') : `Email not sent: ${sent.error ?? 'unknown error'}` }
         const at = new Date().toISOString()
         const { error } = await admin.from('clients').update({ past_client_written_at: at, last_contacted_at: at, updated_at: at }).eq('id', clientId).eq('tenant_id', tenantId)
         if (error) console.error('past client: emailed, but not noted:', error.message)
@@ -92,7 +93,7 @@ export async function supplierMail(
   // About a service on a booking: under the person's own row security, as its buttons are.
   const bookingId = p.booking_id as string
   const line = await loadRequestLine(userDb, bookingId, p.line_id as string)
-  if (!line) return { ok: false, status: 404, error: 'Service booking not found' }
+  if (!line) return { ok: false, status: 404, error: msg('Service booking not found') }
   let what: Parameters<typeof supplierNotice>[4] = { kind: 'cancel' }
   if (intent.kind === 'supplier.message') {
     const { sender, replyTo } = await senderFor(admin, tenantId, user)

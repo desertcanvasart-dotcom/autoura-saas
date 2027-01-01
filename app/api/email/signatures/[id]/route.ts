@@ -3,6 +3,7 @@
 // DELETE /api/email/signatures/[id]
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { cleanSignature } from '@/lib/email/signature'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
@@ -27,7 +28,7 @@ export async function PATCH(
     .single()
 
   if (!existing || existing.tenant_id !== tenant_id || existing.user_id !== user.id) {
-    return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
   }
 
   const patch: Record<string, any> = {}
@@ -48,7 +49,7 @@ export async function PATCH(
   }
 
   if (Object.keys(patch).length === 0) {
-    return NextResponse.json({ success: false, error: 'Nothing to update' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Nothing to update') }, { status: 400 })
   }
 
   const { data, error } = await supabase

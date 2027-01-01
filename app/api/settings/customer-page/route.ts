@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -57,6 +58,6 @@ export async function PUT(request: NextRequest) {
     .from('tenants')
     .update({ customer_page: value as never })
     .eq('id', auth.tenant_id!)
-  if (error) return NextResponse.json({ success: false, error: 'Could not save the look' }, { status: 500 })
+  if (error) return NextResponse.json({ success: false, error: msg('Could not save the look') }, { status: 500 })
   return NextResponse.json({ success: true })
 }

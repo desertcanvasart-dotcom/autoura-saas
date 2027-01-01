@@ -1,5 +1,6 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect } from 'react'
 import { useTenant } from '@/app/contexts/TenantContext'
 import {
@@ -14,6 +15,7 @@ import {
   Calendar,
   CreditCard,
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Invoice {
   id: string
@@ -31,6 +33,7 @@ interface Invoice {
 }
 
 export default function BillingInvoicesPage() {
+  const { t, money, language, locale } = useI18n()
   const { tenant, tenantMember, isAdmin } = useTenant()
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [loading, setLoading] = useState(true)
@@ -59,11 +62,11 @@ export default function BillingInvoicesPage() {
       if (data.success) {
         setInvoices(data.invoices || [])
       } else {
-        setError(data.error || 'Failed to load invoices')
+        setError(data.error || msg('Failed to load invoices'))
       }
     } catch (err: any) {
       console.error('Error fetching invoices:', err)
-      setError('Failed to load invoices')
+      setError(msg('Failed to load invoices'))
     } finally {
       setLoading(false)
     }
@@ -75,28 +78,28 @@ export default function BillingInvoicesPage() {
         return (
           <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-800 border border-green-200 rounded-md text-xs font-medium">
             <CheckCircle2 className="w-3 h-3" />
-            Paid
+            {t('Paid', undefined, 'invoice')}
           </span>
         )
       case 'open':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 border border-blue-200 rounded-md text-xs font-medium">
             <Clock className="w-3 h-3" />
-            Open
+            {t('Open', undefined, 'invoice')}
           </span>
         )
       case 'void':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-800 border border-gray-200 rounded-md text-xs font-medium">
             <XCircle className="w-3 h-3" />
-            Void
+            {t('Void')}
           </span>
         )
       case 'uncollectible':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 text-red-800 border border-red-200 rounded-md text-xs font-medium">
             <XCircle className="w-3 h-3" />
-            Uncollectible
+            {t('Uncollectible')}
           </span>
         )
       default:
@@ -109,12 +112,13 @@ export default function BillingInvoicesPage() {
   }
 
   const formatAmount = (amount: number, currency: string) => {
+    if (language !== 'en') return money(amount / 100, currency.toUpperCase())
     const symbol = currency === 'eur' ? '€' : currency === 'usd' ? '$' : currency.toUpperCase()
     return `${symbol}${(amount / 100).toFixed(2)}`
   }
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return new Date(dateString).toLocaleDateString(language === 'en' ? 'en-US' : locale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -129,9 +133,9 @@ export default function BillingInvoicesPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-semibold text-amber-900">Access Denied</h3>
+              <h3 className="font-semibold text-amber-900">{t('Access Denied')}</h3>
               <p className="text-sm text-amber-700 mt-1">
-                Only owners and admins can access invoice information.
+                {t('Only owners and admins can access invoice information.')}
               </p>
             </div>
           </div>
@@ -145,11 +149,11 @@ export default function BillingInvoicesPage() {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Invoice history</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('Invoice history')}</h2>
         </div>
 
         {/* Filter Tabs */}
-        <div className="bg-white border border-gray-200 rounded-lg p-1 inline-flex gap-1">
+        <div className="bg-white border border-gray-200 rounded-lg p-1 inline-flex flex-wrap gap-1">
           <button
             onClick={() => setFilter('all')}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -158,7 +162,7 @@ export default function BillingInvoicesPage() {
                 : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
             }`}
           >
-            All Invoices
+            {t('All Invoices')}
           </button>
           <button
             onClick={() => setFilter('paid')}
@@ -168,7 +172,7 @@ export default function BillingInvoicesPage() {
                 : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
             }`}
           >
-            Paid
+            {t('Paid', undefined, 'invoice')}
           </button>
           <button
             onClick={() => setFilter('open')}
@@ -178,7 +182,7 @@ export default function BillingInvoicesPage() {
                 : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
             }`}
           >
-            Open
+            {t('Open', undefined, 'invoice')}
           </button>
           <button
             onClick={() => setFilter('void')}
@@ -188,14 +192,14 @@ export default function BillingInvoicesPage() {
                 : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
             }`}
           >
-            Void
+            {t('Void')}
           </button>
         </div>
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-red-800">{error}</p>
+            <p className="text-sm text-red-800">{t(error)}</p>
           </div>
         )}
 
@@ -204,14 +208,14 @@ export default function BillingInvoicesPage() {
           {loading ? (
             <div className="p-8 text-center">
               <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
-              <p className="text-sm text-gray-600 mt-2">Loading invoices...</p>
+              <p className="text-sm text-gray-600 mt-2">{t('Loading invoices...')}</p>
             </div>
           ) : invoices.length === 0 ? (
             <div className="p-8 text-center">
               <FileText className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-gray-600">No invoices found</p>
+              <p className="text-gray-600">{t('No invoices found')}</p>
               <p className="text-sm text-gray-500 mt-1">
-                Invoices will appear here once you have a subscription
+                {t('Invoices will appear here once you have a subscription')}
               </p>
             </div>
           ) : (
@@ -220,19 +224,19 @@ export default function BillingInvoicesPage() {
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Invoice
+                      {t('Invoice')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
+                      {t('Status')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Amount
+                      {t('Amount')}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
+                      {t('Date')}
                     </th>
                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
+                      {t('Actions')}
                     </th>
                   </tr>
                 </thead>
@@ -246,7 +250,7 @@ export default function BillingInvoicesPage() {
                           </div>
                           <div>
                             <p className="text-sm font-medium text-gray-900">
-                              Invoice #{invoice.stripe_invoice_id.slice(-8)}
+                              {t('Invoice #{number}', { number: invoice.stripe_invoice_id.slice(-8) })}
                             </p>
                             <p className="text-xs text-gray-500">
                               {formatDate(invoice.invoice_date)}
@@ -264,12 +268,12 @@ export default function BillingInvoicesPage() {
                           </p>
                           {invoice.status === 'paid' && invoice.paid_at && (
                             <p className="text-xs text-gray-500">
-                              Paid {formatDate(invoice.paid_at)}
+                              {t('Paid {date}', { date: formatDate(invoice.paid_at) })}
                             </p>
                           )}
                           {invoice.status === 'open' && invoice.due_date && (
                             <p className="text-xs text-gray-500">
-                              Due {formatDate(invoice.due_date)}
+                              {t('Due {date}', { date: formatDate(invoice.due_date) })}
                             </p>
                           )}
                         </div>
@@ -288,7 +292,7 @@ export default function BillingInvoicesPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                              title="Download PDF"
+                              title={t('Download PDF')}
                             >
                               <Download className="w-4 h-4" />
                             </a>
@@ -299,7 +303,7 @@ export default function BillingInvoicesPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-2 text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
-                              title="View online"
+                              title={t('View online')}
                             >
                               <ExternalLink className="w-4 h-4" />
                             </a>
@@ -326,7 +330,7 @@ export default function BillingInvoicesPage() {
                   <p className="text-2xl font-bold text-gray-900">
                     {invoices.filter((inv) => inv.status === 'paid').length}
                   </p>
-                  <p className="text-sm text-gray-600">Paid Invoices</p>
+                  <p className="text-sm text-gray-600">{t('Paid Invoices')}</p>
                 </div>
               </div>
             </div>
@@ -340,7 +344,7 @@ export default function BillingInvoicesPage() {
                   <p className="text-2xl font-bold text-gray-900">
                     {invoices.filter((inv) => inv.status === 'open').length}
                   </p>
-                  <p className="text-sm text-gray-600">Open Invoices</p>
+                  <p className="text-sm text-gray-600">{t('Open Invoices')}</p>
                 </div>
               </div>
             </div>
@@ -359,7 +363,7 @@ export default function BillingInvoicesPage() {
                       invoices[0]?.currency || 'eur'
                     )}
                   </p>
-                  <p className="text-sm text-gray-600">Total Paid</p>
+                  <p className="text-sm text-gray-600">{t('Total Paid')}</p>
                 </div>
               </div>
             </div>

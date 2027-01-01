@@ -9,6 +9,8 @@
 // The pure rules live here (tests: lib/__tests__/seats.test.ts); the routes
 // under app/api/settings/seats only read, check and write.
 
+import { msg } from '@/lib/i18n/core'
+
 export const SEAT_COLS = 'id, tenant_id, department_id, name, description, holder_member_id, holder_agent_id, backup_member_id, takes_generated, takes_trip_checks, takes_enquiries, takes_past_clients, sort_order, created_at, updated_at'
 
 export interface SeatRow {
@@ -84,18 +86,18 @@ export function validateSeat(body: unknown, create: boolean): { ok: true; value:
   const b = body as Record<string, unknown>
   const out: SeatInput = {}
   if (create || b.department_id !== undefined) {
-    if (typeof b.department_id !== 'string' || !UUID.test(b.department_id)) return { ok: false, error: 'Choose the department this seat is in.' }
+    if (typeof b.department_id !== 'string' || !UUID.test(b.department_id)) return { ok: false, error: msg('Choose the department this seat is in.') }
     out.department_id = b.department_id
   }
   if (create || b.name !== undefined) {
     const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : ''
-    if (!name) return { ok: false, error: 'Give the seat a name, for example "Reservations desk".' }
-    if (name.length > 80) return { ok: false, error: 'Keep the name under 80 characters.' }
+    if (!name) return { ok: false, error: msg('Give the seat a name, for example "Reservations desk".') }
+    if (name.length > 80) return { ok: false, error: msg('Keep the name under 80 characters.') }
     out.name = name
   }
   if (b.description !== undefined) {
     const d = typeof b.description === 'string' ? b.description.trim() : ''
-    if (d.length > 300) return { ok: false, error: 'Keep the description under 300 characters.' }
+    if (d.length > 300) return { ok: false, error: msg('Keep the description under 300 characters.') }
     out.description = d || null
   }
   if (b.holder !== undefined) {
@@ -106,7 +108,7 @@ export function validateSeat(body: unknown, create: boolean): { ok: true; value:
   if (b.backup_member_id !== undefined) {
     if (b.backup_member_id === null || b.backup_member_id === '') out.backup_member_id = null
     else if (typeof b.backup_member_id === 'string' && UUID.test(b.backup_member_id)) out.backup_member_id = b.backup_member_id
-    else return { ok: false, error: 'Choose a backup person from your team, or none.' }
+    else return { ok: false, error: msg('Choose a backup person from your team, or none.') }
   }
   if (b.takes_generated !== undefined) {
     if (typeof b.takes_generated !== 'boolean') return { ok: false, error: 'takes_generated is true or false.' }
@@ -133,11 +135,11 @@ export function validateSeat(body: unknown, create: boolean): { ok: true; value:
 
 /** A database refusal, in words. */
 export function seatWriteError(message: string): string {
-  if (/seats_name_per_department/.test(message)) return 'That department already has a seat with this name.'
-  if (/seats_one_generated_per_department/.test(message)) return 'Another seat in this department already takes its generated tasks.'
-  if (/seats_one_trip_check_per_company/.test(message)) return 'Another seat already gets the trip checks.'
-  if (/seats_one_enquiry_per_company/.test(message)) return 'Another seat already follows up enquiries.'
-  if (/another company|not an agent of this company/.test(message)) return 'That department, person or agent is not one of your company’s.'
+  if (/seats_name_per_department/.test(message)) return msg('That department already has a seat with this name.')
+  if (/seats_one_generated_per_department/.test(message)) return msg('Another seat in this department already takes its generated tasks.')
+  if (/seats_one_trip_check_per_company/.test(message)) return msg('Another seat already gets the trip checks.')
+  if (/seats_one_enquiry_per_company/.test(message)) return msg('Another seat already follows up enquiries.')
+  if (/another company|not an agent of this company/.test(message)) return msg('That department, person or agent is not one of your company’s.')
   return message
 }
 

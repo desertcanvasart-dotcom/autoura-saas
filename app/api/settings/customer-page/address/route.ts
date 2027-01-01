@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -33,7 +34,7 @@ export async function PUT(request: NextRequest) {
     host = tripHost(typed)
     if (!host) {
       return NextResponse.json(
-        { success: false, error: 'Use an address that starts with "trips." and then your website, for example trips.yourwebsite.com.' },
+        { success: false, error: msg('Use an address that starts with "trips." and then your website, for example trips.yourwebsite.com.') },
         { status: 400 },
       )
     }
@@ -49,20 +50,20 @@ export async function PUT(request: NextRequest) {
       .neq('id', auth.tenant_id!)
       .limit(1)
     if (taken?.length) {
-      return NextResponse.json({ success: false, error: `${host} is already used by another company.` }, { status: 409 })
+      return NextResponse.json({ success: false, error: `${host} is already used by another company.`, text: msg('{address} is already used by another company.'), address: host }, { status: 409 })
     }
     const check = await checkTripAddress(host)
-    if (!check.ok) return NextResponse.json({ success: false, error: check.reason }, { status: 422 })
+    if (!check.ok) return NextResponse.json({ success: false, error: check.reason, text: check.text, address: host }, { status: 422 })
   }
 
   const { data: current, error: readErr } = await admin.from('tenants').select('customer_page').eq('id', auth.tenant_id!).maybeSingle()
-  if (readErr) return NextResponse.json({ success: false, error: 'Could not read your settings' }, { status: 500 })
+  if (readErr) return NextResponse.json({ success: false, error: msg('Could not read your settings') }, { status: 500 })
   const stored = { ...(((current as { customer_page?: Record<string, unknown> | null } | null)?.customer_page) ?? {}) }
   if (host) stored.pageHost = host
   else delete stored.pageHost
   const value = Object.keys(stored).length ? stored : null
 
   const { error } = await admin.from('tenants').update({ customer_page: value as never }).eq('id', auth.tenant_id!)
-  if (error) return NextResponse.json({ success: false, error: 'Could not save the address' }, { status: 500 })
+  if (error) return NextResponse.json({ success: false, error: msg('Could not save the address') }, { status: 500 })
   return NextResponse.json({ success: true, pageHost: host })
 }

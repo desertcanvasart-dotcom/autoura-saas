@@ -1,4 +1,5 @@
 // Settings › Agents: make a new token for an agent (shown once).
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { agentAdmin, notEnabled, bad, issueToken, MAX_LIVE_TOKENS_PER_AGENT, keyScopesAllowed } from '@/lib/agents/admin'
 import { normaliseScopes } from '@/lib/agents/scopes'
@@ -11,7 +12,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!ctx.enabled) return notEnabled()
   const { id } = await params
   const { data: agent } = await ctx.db.from('agents').select('id, scopes').eq('id', id).eq('tenant_id', ctx.tenantId).neq('status', 'removed').maybeSingle()
-  if (!agent) return bad('No such agent.', 404)
+  if (!agent) return bad(msg('No such agent.'), 404)
   const body = (await req.json().catch(() => null)) as { scopes?: unknown } | null
   const scopes = normaliseScopes(body?.scopes)
   if (!scopes.ok) return bad(scopes.error)

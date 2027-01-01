@@ -6,6 +6,7 @@
 // scope=me: the signed-in person's own account data (anyone signed in).
 // What goes in, and what is left out, is lib/account/data-export.ts.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient, createAuthenticatedClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
   try {
     if (scope === 'me') {
       const { data: { user } } = await (await createAuthenticatedClient()).auth.getUser()
-      if (!user) return NextResponse.json({ success: false, error: 'Not signed in' }, { status: 401 })
+      if (!user) return NextResponse.json({ success: false, error: msg('Not signed in') }, { status: 401 })
       const limited = await checkSharedRateLimit(user.id, 'dataExport')
       if (!limited.success) return rateLimitResponse(limited)
       const tables = await collectPersonalData(createAdminClient(), user)
@@ -63,6 +64,6 @@ export async function GET(request: NextRequest) {
     return zipResponse(await buildExportZip(tables, COMPANY_README), fileName(name))
   } catch (err) {
     console.error('[account/export]', err)
-    return NextResponse.json({ success: false, error: 'The export could not be built. Please try again.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The export could not be built. Please try again.') }, { status: 500 })
   }
 }

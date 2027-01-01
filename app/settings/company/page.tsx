@@ -1,4 +1,6 @@
 'use client'
+import { msg } from '@/lib/i18n/core'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import { cleanPayLink } from '@/lib/quotes/deposit-pay'
 import CompanyDataCard from '@/components/account/CompanyDataCard'
 
@@ -28,12 +30,13 @@ import { DocumentFooter } from '@/components/documents/Letterhead'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { LOGO_ACCEPT, logoFileProblem } from '@/lib/logo-file'
 import { SaveBar, useUnsavedGuard } from '@/components/settings/SettingsUI'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const supabase = createClient()
 
 const LETTERHEAD_LABELS: Record<string, string> = {
-  tagline: 'Tagline', company_phone: 'Phone', company_website: 'Website', company_address: 'Address',
-  license_number: 'Tourism license no.', tax_number: 'Tax / registration no.', document_footer_text: 'Footer note',
+  tagline: msg('Tagline'), company_phone: msg('Phone'), company_website: msg('Website'), company_address: msg('Address'),
+  license_number: msg('Tourism license no.'), tax_number: msg('Tax / registration no.'), document_footer_text: msg('Footer note'),
 }
 
 type TenantRow = NonNullable<ReturnType<typeof useTenant>['tenant']>
@@ -83,6 +86,7 @@ function isMissingColumnError(err: { code?: string; message?: string }, columns:
 }
 
 export default function TenantSettingsPage() {
+  const { t } = useI18n()
   const dialog = useConfirmDialog()
   const { tenant, tenantMember, features, isAdmin, loading, refetchTenant } = useTenant()
 
@@ -231,7 +235,7 @@ export default function TenantSettingsPage() {
       })
       const data = await response.json()
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update setting')
+        throw new Error(t(data.error || 'Failed to update setting'))
       }
       setActivityEnabled(data.enabled === true)
       setActivityEnableRequested(false)
@@ -239,13 +243,13 @@ export default function TenantSettingsPage() {
       setMessage({
         type: 'success',
         text: enabled
-          ? `Enabled — ${data.notified} team members notified in-app`
-          : 'Activity summaries disabled.',
+          ? t('Enabled — {count} team members notified in-app', { count: data.notified })
+          : t('Activity summaries disabled.'),
       })
       await refetchTenant()
     } catch (error: any) {
       console.error('Error updating activity summaries:', error)
-      setMessage({ type: 'error', text: error.message || 'Failed to update setting' })
+      setMessage({ type: 'error', text: error.message || t('Failed to update setting') })
     } finally {
       setActivitySaving(false)
     }
@@ -272,7 +276,7 @@ export default function TenantSettingsPage() {
     // PNG or JPEG, at most 2MB (lib/logo-file.ts).
     const problem = logoFileProblem(file)
     if (problem) {
-      setMessage({ type: 'error', text: problem })
+      setMessage({ type: 'error', text: t(problem) })
       return
     }
 
@@ -337,20 +341,20 @@ export default function TenantSettingsPage() {
     const num = (v: string) => (v.trim() === '' ? null : Number(v))
     const pct = (v: string) => { const n = num(v); return n === null || (Number.isFinite(n) && n >= 0 && n <= 100) }
     const problems: string[] = []
-    if (!companyName) problems.push('Company name is required')
-    if (!pct(defaultMargin)) problems.push('House margin is a percentage from 0 to 100')
-    if (!pct(minMargin)) problems.push('Minimum margin is a percentage from 0 to 100')
+    if (!companyName) problems.push(t('Company name is required'))
+    if (!pct(defaultMargin)) problems.push(t('House margin is a percentage from 0 to 100'))
+    if (!pct(minMargin)) problems.push(t('Minimum margin is a percentage from 0 to 100'))
     const house = num(defaultMargin), floor = num(minMargin)
-    if (house !== null && floor !== null && floor > house) problems.push('The minimum margin cannot be above the markup (Settings › Pricing defaults)')
-    if (!pct(depositPercent)) problems.push('Deposit is a percentage from 0 to 100')
-    if (!pct(dayTourDepositPercent)) problems.push('Day tour deposit is a percentage from 0 to 100')
+    if (house !== null && floor !== null && floor > house) problems.push(t('The minimum margin cannot be above the markup (Settings › Pricing defaults)'))
+    if (!pct(depositPercent)) problems.push(t('Deposit is a percentage from 0 to 100'))
+    if (!pct(dayTourDepositPercent)) problems.push(t('Day tour deposit is a percentage from 0 to 100'))
     const due = num(depositDueDays)
-    if (due !== null && !(Number.isInteger(due) && due >= 0 && due <= 365)) problems.push('Deposit due days is a whole number from 0 to 365')
+    if (due !== null && !(Number.isInteger(due) && due >= 0 && due <= 365)) problems.push(t('Deposit due days is a whole number from 0 to 365'))
     const before = num(balanceDaysBefore)
-    if (balanceDue === 'before_trip' && !(before !== null && Number.isInteger(before) && before >= 1 && before <= 365)) problems.push('Days before the trip is a whole number from 1 to 365')
-    if (depositPayLink.trim() && !cleanPayLink(depositPayLink)) problems.push('The payment link must start with https://')
-    for (const [label, c] of [['Primary colour', primaryColor], ['Secondary colour', secondaryColor]] as const) {
-      if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) problems.push(`${label} must be a hex colour like #647C47`)
+    if (balanceDue === 'before_trip' && !(before !== null && Number.isInteger(before) && before >= 1 && before <= 365)) problems.push(t('Days before the trip is a whole number from 1 to 365'))
+    if (depositPayLink.trim() && !cleanPayLink(depositPayLink)) problems.push(t('The payment link must start with https://'))
+    for (const [label, c] of [[t('Primary colour'), primaryColor], [t('Secondary colour'), secondaryColor]] as const) {
+      if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) problems.push(t('{label} must be a hex colour like {example}', { label, example: '#647C47' }))
     }
     if (problems.length) {
       setSaveError(problems.join('. ') + '.')
@@ -360,10 +364,10 @@ export default function TenantSettingsPage() {
     const storedRates = (tenant as { rates_currency?: string | null }).rates_currency || ''
     if ((ratesCurrency || '') !== storedRates) {
       const ok = await dialog.confirm({
-        title: 'Change the rates currency?',
-        message: `Every stored rate will be read as ${ratesCurrency || 'EUR'} instead of ${storedRates || 'EUR'}. The amounts are not converted. Continue?`,
+        title: t('Change the rates currency?'),
+        message: t('Every stored rate will be read as {new} instead of {old}. The amounts are not converted. Continue?', { new: ratesCurrency || 'EUR', old: storedRates || 'EUR' }),
         variant: 'warning',
-        confirmText: 'Change it',
+        confirmText: t('Change it'),
       })
       if (!ok) return
     }
@@ -375,7 +379,7 @@ export default function TenantSettingsPage() {
       if (logoFile) {
         const uploaded = await uploadLogo()
         if (!uploaded) {
-          setSaveError('The logo could not be uploaded, so nothing was saved. Try a smaller PNG or JPG.')
+          setSaveError(t('The logo could not be uploaded, so nothing was saved. Try a smaller PNG or JPG.'))
           return
         }
         finalLogoUrl = uploaded
@@ -444,7 +448,7 @@ export default function TenantSettingsPage() {
 
       if (tenantError) throw tenantError
       if (!saved || saved.length === 0) {
-        throw new Error('Nothing was saved — your account may not have permission to change the organization. Ask the owner, or sign out and in again.')
+        throw new Error(t('Nothing was saved — your account may not have permission to change the organization. Ask the owner, or sign out and in again.'))
       }
 
       // The minimum margin arrives with migration 399. Saved on its own, and
@@ -485,38 +489,38 @@ export default function TenantSettingsPage() {
       const stored = saved[0] as Record<string, unknown>
       const notKept = letterheadMissing ? [] : Object.entries(letterhead)
         .filter(([k, v]) => (stored[k] ?? null) !== v)
-        .map(([k]) => LETTERHEAD_LABELS[k] || k)
+        .map(([k]) => t(LETTERHEAD_LABELS[k] || k))
 
       // Refetch tenant data
       await refetchTenant()
 
       if (contractTermsMissing) {
         setSaveError(
-          'Saved — except the contract country and governing law: the database has not been updated for them yet. Run the database migration (npm run migrate), then save again.',
+          t('Saved — except the contract country and governing law: the database has not been updated for them yet. Run the database migration (npm run migrate), then save again.'),
         )
         return
       }
       if (minMarginMissing) {
         setSaveError(
-          'Saved — except the minimum margin: the database has not been updated for it yet. Run the database migration (npm run migrate), then save again.',
+          t('Saved — except the minimum margin: the database has not been updated for it yet. Run the database migration (npm run migrate), then save again.'),
         )
         return
       }
       if (letterheadMissing) {
         setSaveError(
-          'Saved — except the document header & footer fields (tagline, phone, website, address, licence, tax, footer note): the database has not been updated for them yet. Run the database migration (npm run migrate), then save again.',
+          t('Saved — except the document header & footer fields (tagline, phone, website, address, licence, tax, footer note): the database has not been updated for them yet. Run the database migration (npm run migrate), then save again.'),
         )
         return
       }
       if (notKept.length > 0) {
-        setSaveError(`Saved, but these fields were not kept by the database: ${notKept.join(', ')}.`)
+        setSaveError(t('Saved, but these fields were not kept by the database: {fields}.', { fields: notKept.join(', ') }))
         return
       }
       // Refetch tenant data
       await refetchTenant()
     } catch (error: any) {
       console.error('Error saving settings:', error)
-      setSaveError(error.message || 'Failed to save settings')
+      setSaveError(error.message || t('Failed to save settings'))
     } finally {
       setSaving(false)
     }
@@ -541,9 +545,9 @@ export default function TenantSettingsPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-sm font-semibold text-amber-900">Access Denied</h3>
+              <h3 className="text-sm font-semibold text-amber-900">{t('Access Denied')}</h3>
               <p className="text-xs text-amber-700 mt-0.5">
-                Only owners and admins can access tenant settings.
+                {t('Only owners and admins can access tenant settings.')}
               </p>
             </div>
           </div>
@@ -557,8 +561,7 @@ export default function TenantSettingsPage() {
       <div className="space-y-4">
         {/* Where this agency books suppliers from lives in Settings › Supplier network. */}
         <p className="text-sm text-gray-600">
-          Where you book suppliers from — your own list, the Autoura network, or both — is in{' '}
-          <Link href="/settings/supplier-network" className="text-primary-700 underline">Settings › Supplier network</Link>.
+          <SentenceWith text={t('Where you book suppliers from — your own list, the Autoura network, or both — is in {link}.')} parts={{ link: <Link href="/settings/supplier-network" className="text-primary-700 underline">{t('Settings › Supplier network')}</Link> }} />
         </p>
 
         {/* Message */}
@@ -589,26 +592,26 @@ export default function TenantSettingsPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <div className="flex items-center gap-2 mb-3">
             <Building className="w-4 h-4 text-gray-600" />
-            <h2 className="text-sm font-semibold text-gray-900">Basic Information</h2>
+            <h2 className="text-sm font-semibold text-gray-900">{t('Basic Information')}</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Company Name <span className="text-red-500">*</span>
+                {t('Company Name')} <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="Your Company Name"
+                placeholder={t('Your Company Name')}
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Contact Email
+                {t('Contact Email')}
               </label>
               <input
                 type="email"
@@ -621,19 +624,19 @@ export default function TenantSettingsPage() {
 
             {/* The markup is set once, in Settings › Pricing defaults (456). */}
             <div>
-              <p className="block text-xs font-medium text-gray-700 mb-1">Markup on supplier cost</p>
+              <p className="block text-xs font-medium text-gray-700 mb-1">{t('Markup on supplier cost')}</p>
               <p className="px-3 py-1.5 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg">
-                {defaultMargin.trim() === '' ? 'Not set — uses 25%' : `${defaultMargin}%`}
+                {defaultMargin.trim() === '' ? t('Not set — uses 25%') : `${defaultMargin}%`}
               </p>
               <p className="mt-1 text-xs text-gray-400">
-                Set in <Link href="/settings/pricing" className="underline">Settings › Pricing defaults</Link>.
+                {t('Set in')} <Link href="/settings/pricing" className="underline">{t('Settings › Pricing defaults')}</Link>.
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Minimum Margin %
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Warn below this)</span>
+                {t('Minimum Margin %')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(Warn below this)')}</span>
               </label>
               <input
                 type="number"
@@ -643,18 +646,17 @@ export default function TenantSettingsPage() {
                 value={minMargin}
                 onChange={(e) => setMinMargin(e.target.value)}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="Not set — no warning"
+                placeholder={t('Not set — no warning')}
               />
               <p className="mt-1 text-xs text-gray-400">
-                On cost, like the markup. An itinerary whose quoted margin, or profit so far,
-                is below this shows it under Needs attention. A trip losing money is always shown.
+                {t('On cost, like the markup. An itinerary whose quoted margin, or profit so far, is below this shows it under Needs attention. A trip losing money is always shown.')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Deposit %
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(New bookings)</span>
+                {t('Deposit %')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(New bookings)')}</span>
               </label>
               <input
                 type="number"
@@ -664,16 +666,16 @@ export default function TenantSettingsPage() {
                 value={depositPercent}
                 onChange={(e) => setDepositPercent(e.target.value)}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="Not set — uses 30%"
+                placeholder={t('Not set — uses 30%')}
               />
               <p className="mt-1 text-xs text-gray-400">
-                Applied when a confirmed itinerary creates its booking.
+                {t('Applied when a confirmed itinerary creates its booking.')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Deposit due within (days)
+                {t('Deposit due within (days)')}
               </label>
               <input
                 type="number"
@@ -683,17 +685,17 @@ export default function TenantSettingsPage() {
                 value={depositDueDays}
                 onChange={(e) => setDepositDueDays(e.target.value)}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="Not set — uses 7"
+                placeholder={t('Not set — uses 7')}
               />
               <p className="mt-1 text-xs text-gray-400">
-                Days from booking creation until the deposit deadline.
+                {t('Days from booking creation until the deposit deadline.')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Day tour deposit %
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Day Trips quotes)</span>
+                {t('Day tour deposit %')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(Day Trips quotes)')}</span>
               </label>
               <input
                 type="number"
@@ -703,16 +705,16 @@ export default function TenantSettingsPage() {
                 value={dayTourDepositPercent}
                 onChange={(e) => setDayTourDepositPercent(e.target.value)}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="Not set — uses Deposit %"
+                placeholder={t('Not set — uses Deposit %')}
               />
               <p className="mt-1 text-xs text-gray-400">
-                Shown on a day tour&rsquo;s quote page and used for its booking. With Deposit % blank, a package&rsquo;s page says the deposit is as agreed.
+                {t('Shown on a day tour’s quote page and used for its booking. With Deposit % blank, a package’s page says the deposit is as agreed.')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1" htmlFor="balance-due">
-                The rest is paid
+                {t('The rest is paid')}
               </label>
               <div className="flex gap-2">
                 <select
@@ -721,9 +723,9 @@ export default function TenantSettingsPage() {
                   onChange={(e) => setBalanceDue(e.target.value)}
                   className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                 >
-                  <option value="">As agreed (not set)</option>
-                  <option value="on_arrival">On arrival</option>
-                  <option value="before_trip">Before the trip</option>
+                  <option value="">{t('As agreed (not set)')}</option>
+                  <option value="on_arrival">{t('On arrival')}</option>
+                  <option value="before_trip">{t('Before the trip')}</option>
                 </select>
                 {balanceDue === 'before_trip' && (
                   <input
@@ -733,21 +735,21 @@ export default function TenantSettingsPage() {
                     step="1"
                     value={balanceDaysBefore}
                     onChange={(e) => setBalanceDaysBefore(e.target.value)}
-                    aria-label="Days before the trip"
+                    aria-label={t('Days before the trip')}
                     className="w-24 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                    placeholder="Days"
+                    placeholder={t('Days')}
                   />
                 )}
               </div>
               <p className="mt-1 text-xs text-gray-400">
-                Said on the quote page and in the &ldquo;accept to confirm&rdquo; message, with the amount left after the deposit.
+                {t('Said on the quote page and in the “accept to confirm” message, with the amount left after the deposit.')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1" htmlFor="deposit-pay-link">
-                General payment link
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Optional)</span>
+                {t('General payment link')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(Optional)')}</span>
               </label>
               <input
                 id="deposit-pay-link"
@@ -758,7 +760,7 @@ export default function TenantSettingsPage() {
                 placeholder="https://"
               />
               <p className="mt-1 text-xs text-gray-400">
-                Shown with &ldquo;Pay the deposit&rdquo; after a customer accepts, when the quote has no link of its own. Leave blank if you make a link for each customer.
+                {t('Shown with “Pay the deposit” after a customer accepts, when the quote has no link of its own. Leave blank if you make a link for each customer.')}
               </p>
             </div>
           </div>
@@ -766,7 +768,7 @@ export default function TenantSettingsPage() {
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Company timezone
+                {t('Company timezone')}
               </label>
               <select
                 value={companyTimezone}
@@ -774,7 +776,7 @@ export default function TenantSettingsPage() {
                 disabled={!isAdmin}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white disabled:bg-gray-50"
               >
-                <option value="">Not set (UTC)</option>
+                <option value="">{t('Not set (UTC)')}</option>
                 {TIMEZONES.filter(tz => tz.value !== 'UTC').map(tz => (
                   <option key={tz.value} value={tz.value}>{tz.label}</option>
                 ))}
@@ -783,7 +785,7 @@ export default function TenantSettingsPage() {
                 )}
               </select>
               <p className="mt-1 text-xs text-gray-400">
-                What &ldquo;today&rdquo; means for due dates, reminders and emails sent by the system.
+                {t('What “today” means for due dates, reminders and emails sent by the system.')}
               </p>
             </div>
           </div>
@@ -791,8 +793,8 @@ export default function TenantSettingsPage() {
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Country you operate in
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Contracts)</span>
+                {t('Country you operate in')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(Contracts)')}</span>
               </label>
               <input
                 type="text"
@@ -801,17 +803,16 @@ export default function TenantSettingsPage() {
                 onChange={(e) => setOperatingCountry(e.target.value)}
                 disabled={!isAdmin}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50"
-                placeholder="e.g. Egypt"
+                placeholder={t('e.g. Egypt')}
               />
               <p className="mt-1 text-xs text-gray-400">
-                Contracts say the balance is paid on arrival here, and that clients need visas for travel here.
-                Blank: no country is named.
+                {t('Contracts say the balance is paid on arrival here, and that clients need visas for travel here. Blank: no country is named.')}
               </p>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Governing law
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(Contracts)</span>
+                {t('Governing law')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(Contracts)')}</span>
               </label>
               <input
                 type="text"
@@ -820,17 +821,17 @@ export default function TenantSettingsPage() {
                 onChange={(e) => setGoverningLaw(e.target.value)}
                 disabled={!isAdmin}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-50"
-                placeholder="e.g. Egyptian law"
+                placeholder={t('e.g. Egyptian law')}
               />
               <p className="mt-1 text-xs text-gray-400">
-                Disputes go to arbitration under this law. Blank: the law of the country you are registered in.
+                {t('Disputes go to arbitration under this law. Blank: the law of the country you are registered in.')}
               </p>
             </div>
           </div>
 
           <div className="mt-3">
             <label htmlFor="agency-currency" className="block text-xs font-medium text-gray-700 mb-1">
-              Agency currency
+              {t('Agency currency')}
             </label>
             <select
               id="agency-currency"
@@ -839,20 +840,19 @@ export default function TenantSettingsPage() {
               disabled={!isAdmin}
               className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-500"
             >
-              {!agencyCurrency && <option value="">Choose…</option>}
+              {!agencyCurrency && <option value="">{t('Choose…')}</option>}
               {SUPPORTED_CURRENCIES.map(c => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
             <p className="mt-1.5 text-xs text-gray-500">
-              Your company&apos;s own currency: invoices, commissions, the P&amp;L and new quotes
-              start in it. Documents already issued keep their currency.
+              {t("Your company's own currency: invoices, commissions, the P&L and new quotes start in it. Documents already issued keep their currency.")}
             </p>
           </div>
 
           <div className="mt-3">
             <label className="block text-xs font-medium text-gray-700 mb-1">
-              Rates currency
+              {t('Rates currency')}
             </label>
             <select
               value={ratesCurrency}
@@ -860,16 +860,13 @@ export default function TenantSettingsPage() {
               disabled={!isAdmin}
               className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-500"
             >
-              <option value="">EUR (default)</option>
+              <option value="">{t('EUR (default)')}</option>
               {SUPPORTED_CURRENCIES.filter(c => c !== 'EUR').map(c => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
             <p className="mt-1.5 text-xs text-gray-500">
-              The currency all your stored rates are read in and pricing runs in. Individual
-              rates entered in another currency (the per-rate selector) are converted into
-              this one automatically. Changing this does NOT convert existing numbers — it
-              reinterprets them, so set it before entering rates.
+              {t('The currency all your stored rates are read in and pricing runs in. Individual rates entered in another currency (the per-rate selector) are converted into this one automatically. Changing this does NOT convert existing numbers — it reinterprets them, so set it before entering rates.')}
             </p>
           </div>
         </div>
@@ -881,21 +878,20 @@ export default function TenantSettingsPage() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-gray-600" />
-                <h2 className="text-sm font-semibold text-gray-900">Limits</h2>
+                <h2 className="text-sm font-semibold text-gray-900">{t('Limits')}</h2>
               </div>
-              <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">Plan controlled</span>
+              <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{t('Plan controlled')}</span>
             </div>
 
             <p className="text-xs text-gray-600">
-              Your seat, quote and partner limits come from your plan, alongside
-              how much of each you have used this period.
+              {t('Your seat, quote and partner limits come from your plan, alongside how much of each you have used this period.')}
             </p>
             <Link
               href="/settings/billing/usage"
               className="mt-3 inline-flex items-center gap-1 text-xs text-primary-500 hover:text-[#4f613a] font-medium"
             >
               <FileText className="w-3 h-3" />
-              View limits and usage
+              {t('View limits and usage')}
             </Link>
 
             <Link
@@ -903,7 +899,7 @@ export default function TenantSettingsPage() {
               className="mt-3 inline-flex items-center gap-1 text-xs text-primary-500 hover:text-[#4f613a] font-medium"
             >
               <FileText className="w-3 h-3" />
-              Upgrade plan for higher limits
+              {t('Upgrade plan for higher limits')}
             </Link>
           </div>
         </div>
@@ -913,21 +909,19 @@ export default function TenantSettingsPage() {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-gray-600" />
-              <h2 className="text-sm font-semibold text-gray-900">Team Activity</h2>
+              <h2 className="text-sm font-semibold text-gray-900">{t('Team Activity')}</h2>
             </div>
             <span
               className={`text-xs px-1.5 py-0.5 rounded ${
                 activityEnabled ? 'text-green-700 bg-green-50' : 'text-gray-400 bg-gray-100'
               }`}
             >
-              {activityEnabled ? 'On' : 'Off'}
+              {activityEnabled ? t('On', undefined, 'feature') : t('Off', undefined, 'feature')}
             </span>
           </div>
 
           <p className="text-xs text-gray-600 mb-3">
-            Activity Summaries show admins and managers each team member&apos;s last login,
-            last seen, approximate focused time, and work counts. Every member can always
-            see their own summary.
+            {t("Activity Summaries show admins and managers each team member's last login, last seen, approximate focused time, and work counts. Every member can always see their own summary.")}
           </p>
 
           <label className="flex items-center gap-2 cursor-pointer">
@@ -940,8 +934,8 @@ export default function TenantSettingsPage() {
             />
             <span className="text-xs text-gray-700">
               {activitySaving && !activityEnableRequested
-                ? 'Updating...'
-                : 'Enable Activity Summaries'}
+                ? t('Updating...')
+                : t('Enable Activity Summaries')}
             </span>
           </label>
 
@@ -955,7 +949,7 @@ export default function TenantSettingsPage() {
                   className="mt-0.5 w-3.5 h-3.5 text-primary-500 border-gray-300 rounded focus:ring-primary-500"
                 />
                 <span className="text-xs text-gray-700">
-                  My team has been informed that activity summaries will be visible
+                  {t('My team has been informed that activity summaries will be visible')}
                 </span>
               </label>
               <button
@@ -967,18 +961,17 @@ export default function TenantSettingsPage() {
                 {activitySaving ? (
                   <>
                     <Loader2 className="w-3 h-3 animate-spin" />
-                    Enabling...
+                    {t('Enabling...')}
                   </>
                 ) : (
-                  'Enable'
+                  t('Enable')
                 )}
               </button>
             </div>
           )}
 
           <p className="mt-3 text-xs text-gray-400">
-            Activity reflects work inside Autoura only. Phone calls, meetings, and off-app
-            work are not captured.
+            {t('Activity reflects work inside Autoura only. Phone calls, meetings, and off-app work are not captured.')}
           </p>
         </div>
 
@@ -986,16 +979,16 @@ export default function TenantSettingsPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <div className="flex items-center gap-2 mb-3">
             <Palette className="w-4 h-4 text-gray-600" />
-            <h2 className="text-sm font-semibold text-gray-900">Branding</h2>
+            <h2 className="text-sm font-semibold text-gray-900">{t('Branding')}</h2>
           </div>
 
           {/* Logo Upload */}
           <div className="mb-4">
             <label className="block text-xs font-medium text-gray-700 mb-1">
-              Company Logo
+              {t('Company Logo')}
             </label>
             <p className="text-xs text-gray-400 mb-2">
-              Recommended: Square image (500x500px), PNG or JPEG. Max 2MB
+              {t('Recommended: Square image (500x500px), PNG or JPEG. Max 2MB')}
             </p>
 
             {!logoPreview ? (
@@ -1014,7 +1007,7 @@ export default function TenantSettingsPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                 >
                   <Upload className="w-3 h-3" />
-                  Upload Logo
+                  {t('Upload Logo')}
                 </button>
               </div>
             ) : (
@@ -1023,14 +1016,14 @@ export default function TenantSettingsPage() {
                   <div className="relative w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
                     <Image
                       src={logoPreview}
-                      alt="Logo preview"
+                      alt={t('Logo preview')}
                       fill
                       className="object-contain p-1.5"
                     />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-gray-900 truncate">
-                      {logoFile?.name || 'Current logo'}
+                      {logoFile?.name || t('Current logo')}
                     </p>
                     {logoFile && (
                       <p className="text-xs text-gray-500">
@@ -1043,7 +1036,7 @@ export default function TenantSettingsPage() {
                       className="inline-flex items-center gap-1 mt-1 text-xs text-red-600 hover:text-red-700 font-medium"
                     >
                       <X className="w-3 h-3" />
-                      Remove
+                      {t('Remove')}
                     </button>
                   </div>
                 </div>
@@ -1054,7 +1047,7 @@ export default function TenantSettingsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Primary Color
+                {t('Primary Color')}
               </label>
               <div className="flex gap-2">
                 <input
@@ -1075,7 +1068,7 @@ export default function TenantSettingsPage() {
 
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Secondary Color
+                {t('Secondary Color')}
               </label>
               <div className="flex gap-2">
                 <input
@@ -1097,7 +1090,7 @@ export default function TenantSettingsPage() {
 
           {/* Color Preview */}
           <div className="mt-3 p-3 bg-gray-50 rounded-lg">
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Preview</p>
+            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">{t('Preview')}</p>
             <div className="flex items-center gap-2">
               <div
                 className="w-8 h-8 rounded-lg shadow-sm"
@@ -1108,7 +1101,7 @@ export default function TenantSettingsPage() {
                 style={{ backgroundColor: secondaryColor }}
               />
               <div className="ml-2 text-xs text-gray-600">
-                Primary & Secondary colors
+                {t('Primary & Secondary colors')}
               </div>
             </div>
           </div>
@@ -1118,19 +1111,19 @@ export default function TenantSettingsPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <div className="flex items-center gap-2 mb-1">
             <FileText className="w-4 h-4 text-gray-600" />
-            <h2 className="text-sm font-semibold text-gray-900">Document header &amp; footer</h2>
+            <h2 className="text-sm font-semibold text-gray-900">{t('Document header & footer')}</h2>
           </div>
           <p className="text-xs text-gray-500 mb-3">
-            Printed on the documents you send suppliers (vouchers, service orders). The header shows your logo, company name and tagline; the footer shows the details below. Leave a field blank to leave it off.
+            {t('Printed on the documents you send suppliers (vouchers, service orders). The header shows your logo, company name and tagline; the footer shows the details below. Leave a field blank to leave it off.')}
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {([
-              ['Tagline', tagline, setTagline, 'e.g. Tailor-made journeys across Egypt'],
-              ['Phone', companyPhone, setCompanyPhone, '+20 2 1234 5678'],
-              ['Website', companyWebsite, setCompanyWebsite, 'www.yourcompany.com'],
-              ['Tourism license no.', licenseNumber, setLicenseNumber, 'e.g. 1234'],
-              ['Tax / registration no.', taxNumber, setTaxNumber, 'e.g. 123-456-789'],
+              [t('Tagline'), tagline, setTagline, t('e.g. Tailor-made journeys across Egypt')],
+              [t('Phone'), companyPhone, setCompanyPhone, '+20 2 1234 5678'],
+              [t('Website'), companyWebsite, setCompanyWebsite, 'www.yourcompany.com'],
+              [t('Tourism license no.'), licenseNumber, setLicenseNumber, t('e.g. 1234')],
+              [t('Tax / registration no.'), taxNumber, setTaxNumber, t('e.g. 123-456-789')],
             ] as const).map(([label, value, set, placeholder]) => (
               <div key={label}>
                 <label className="block text-xs font-medium text-gray-700 mb-1">{label}</label>
@@ -1144,19 +1137,19 @@ export default function TenantSettingsPage() {
               </div>
             ))}
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-gray-700 mb-1">Address</label>
+              <label className="block text-xs font-medium text-gray-700 mb-1">{t('Address')}</label>
               <textarea
                 value={companyAddress}
                 onChange={(e) => setCompanyAddress(e.target.value)}
                 rows={2}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="Street, city, country"
+                placeholder={t('Street, city, country')}
               />
             </div>
             <div className="md:col-span-2">
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Footer note
-                <span className="ml-1.5 text-xs text-gray-400 font-normal">(bank details, a legal note — printed at the bottom of every page)</span>
+                {t('Footer note')}
+                <span className="ml-1.5 text-xs text-gray-400 font-normal">{t('(bank details, a legal note — printed at the bottom of every page)')}</span>
               </label>
               <textarea
                 value={footerText}
@@ -1164,14 +1157,14 @@ export default function TenantSettingsPage() {
                 rows={2}
                 maxLength={400}
                 className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                placeholder="e.g. Bank: CIB · IBAN EG00 0000 0000 0000 0000 0000 000"
+                placeholder={t('e.g. Bank: CIB · IBAN EG00 0000 0000 0000 0000 0000 000')}
               />
             </div>
           </div>
 
           {/* Live preview of exactly what the footer will print */}
           <div className="mt-3 p-3 bg-gray-50 rounded-lg">
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Footer preview</p>
+            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">{t('Footer preview')}</p>
             <DocumentFooter
               company={identityFromTenant({
                 company_name: companyName, contact_email: contactEmail, company_phone: companyPhone,

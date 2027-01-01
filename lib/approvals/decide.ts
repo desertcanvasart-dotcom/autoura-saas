@@ -18,6 +18,7 @@
 // approving gives them the chat ready to send, and the proposal is done when
 // they say they sent it (/sent).
 
+import { msg } from '@/lib/i18n/core'
 import { CHANNEL_DEFAULT, isSendParts, type SendParts } from '@/lib/quotes/send-parts'
 import { confirmedKeys } from '@/lib/pricing/expired-prices'
 import { roleAllows, type RoleLevel } from '@/lib/api-role-gate'
@@ -117,15 +118,15 @@ export function channelOf(intent: Pick<IntentRow, 'payload'>): IntentChannel {
 /** The proposal can be decided now, by this person — or why not. */
 export async function checkDecidable(store: ApprovalStore, person: Person, id: string, now = new Date()): Promise<{ ok: true; intent: IntentRow } | { ok: false; outcome: Outcome }> {
   const intent = await store.getIntent(person.tenantId, id)
-  if (!intent) return { ok: false, outcome: refuse(404, 'not_found', 'No such proposal in this company.') }
-  if (!isIntentKind(intent.kind)) return { ok: false, outcome: refuse(409, 'unknown_kind', 'This kind of proposal can\'t be decided here.') }
+  if (!intent) return { ok: false, outcome: refuse(404, 'not_found', msg('No such proposal in this company.')) }
+  if (!isIntentKind(intent.kind)) return { ok: false, outcome: refuse(409, 'unknown_kind', msg('This kind of proposal can\'t be decided here.')) }
   if (!roleAllows(person.role, requiredRole(intent))) {
-    return { ok: false, outcome: refuse(403, 'not_allowed', 'You can only approve what you could do yourself.') }
+    return { ok: false, outcome: refuse(403, 'not_allowed', msg('You can only approve what you could do yourself.')) }
   }
   if (intent.status !== 'proposed') return { ok: false, outcome: refuse(409, 'decided', `This proposal is already ${intent.status}.`, { intent_status: intent.status }) }
   if (new Date(intent.expires_at).getTime() <= now.getTime()) {
     await store.finish(person.tenantId, id, 'proposed', { status: 'expired' })
-    return { ok: false, outcome: refuse(409, 'expired', 'This proposal waited more than 7 days and has expired.') }
+    return { ok: false, outcome: refuse(409, 'expired', msg('This proposal waited more than 7 days and has expired.')) }
   }
   return { ok: true, intent }
 }
@@ -209,7 +210,7 @@ async function planApproval(store: ApprovalStore, run: Executors, person: Person
   // Words the agent wrote: the approver may change them.
   let words: { from: string; to: string } | null = null
   if (body.message !== undefined && body.message !== null) {
-    if (!hasMessage(kind)) return refused(refuse(400, 'invalid', 'This email uses your company\'s own wording: there is no text to change here.'))
+    if (!hasMessage(kind)) return refused(refuse(400, 'invalid', msg('This email uses your company\'s own wording: there is no text to change here.')))
     const m = cleanMessage(body.message)
     if (!m.ok) return refused(refuse(400, 'invalid', m.message))
     const was = String(target.payload.message ?? '')
@@ -232,7 +233,7 @@ export async function previewIntent(store: ApprovalStore, run: Executors, person
   const planned = await planApproval(store, run, person, intent, body)
   if (!planned.ok) return planned.outcome
   const { kind, channel, target, parts } = planned.plan
-  if (channel !== 'email') return refuse(409, 'not_email', 'Only an email can be shown before it goes.')
+  if (channel !== 'email') return refuse(409, 'not_email', msg('Only an email can be shown before it goes.'))
   if (kind === 'quote.send' || kind === 'supplier.request') {
     const shown = await run.previewSend(kind, target.payload, { allowIncomplete: body.allow_incomplete === true, parts })
     return shown.ok ? out(200, { success: true, preview: shown.emails }) : refuse(shown.status, 'not_ready', shown.error)
@@ -252,7 +253,7 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
     decided_by: person.id, decided_by_name: person.name, decided_at: now.toISOString(), decision_note: note,
     edited: edit !== null, edit_diff: edit,
   })
-  if (!claimed) return refuse(409, 'decided', 'Someone else has just decided this proposal.')
+  if (!claimed) return refuse(409, 'decided', msg('Someone else has just decided this proposal.'))
 
   // 5. Run it.
   const p = target.payload
@@ -313,10 +314,10 @@ export async function approveIntent(store: ApprovalStore, run: Executors, person
 /** A supplier asked from the person's own WhatsApp: they say it went. */
 export async function confirmSent(store: ApprovalStore, run: Executors, person: Person, id: string, now = new Date()): Promise<Outcome> {
   const intent = await store.getIntent(person.tenantId, id)
-  if (!intent) return refuse(404, 'not_found', 'No such proposal in this company.')
-  if (!roleAllows(person.role, requiredRole(intent))) return refuse(403, 'not_allowed', 'You can only do what you could do yourself.')
+  if (!intent) return refuse(404, 'not_found', msg('No such proposal in this company.'))
+  if (!roleAllows(person.role, requiredRole(intent))) return refuse(403, 'not_allowed', msg('You can only do what you could do yourself.'))
   if (intent.kind !== 'supplier.request' || intent.status !== 'approved' || !intent.result?.whatsapp_url) {
-    return refuse(409, 'not_waiting', 'Only an approved WhatsApp request to a supplier waits to be marked sent.')
+    return refuse(409, 'not_waiting', msg('Only an approved WhatsApp request to a supplier waits to be marked sent.'))
   }
   const ran = (intent.result.ran ?? intent.payload) as Record<string, unknown>
   const marked = await run.markSupplierSent({ bookingId: ran.booking_id as string, lineId: ran.line_id as string })
@@ -334,6 +335,6 @@ export async function rejectIntent(store: ApprovalStore, person: Person, intent:
   const claimed = await store.claim(person.tenantId, intent.id, 'rejected', {
     decided_by: person.id, decided_by_name: person.name, decided_at: now.toISOString(), decision_note: note, edited: false, edit_diff: null,
   })
-  if (!claimed) return refuse(409, 'decided', 'Someone else has just decided this proposal.')
+  if (!claimed) return refuse(409, 'decided', msg('Someone else has just decided this proposal.'))
   return out(200, { success: true, status: 'rejected' })
 }

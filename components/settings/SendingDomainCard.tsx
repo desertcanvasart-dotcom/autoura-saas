@@ -1,7 +1,9 @@
 'use client'
 
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 type DnsRecord = { record?: string; name?: string; type?: string; value?: string; priority?: number; status?: string }
 type DomainState = {
@@ -18,6 +20,7 @@ type DomainState = {
  * verify — but no page called it, so every company sent as the platform.
  */
 export default function SendingDomainCard({ canManage }: { canManage: boolean }) {
+  const { t } = useI18n()
   const [state, setState] = useState<DomainState | null>(null)
   const [domain, setDomain] = useState('')
   const [fromLocal, setFromLocal] = useState('invoices')
@@ -43,11 +46,11 @@ export default function SendingDomainCard({ canManage }: { canManage: boolean })
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
-        setMessage({ ok: false, text: data.error || 'That did not work. Please try again.' })
+        setMessage({ ok: false, text: t(data.error || 'That did not work. Please try again.') })
         return
       }
       if (Array.isArray(data.dns_records)) setRecords(data.dns_records)
-      if (data.message) setMessage({ ok: Boolean(data.verified), text: data.message })
+      if (data.message) setMessage({ ok: Boolean(data.verified), text: t(data.message) })
       if (method === 'DELETE') setRecords([])
       await load()
     } finally {
@@ -60,10 +63,10 @@ export default function SendingDomainCard({ canManage }: { canManage: boolean })
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4">
-      <h2 className="text-base font-semibold text-gray-900 mb-1">Sending domain</h2>
+      <h2 className="text-base font-semibold text-gray-900 mb-1">{t('Sending domain')}</h2>
       <p className="text-sm text-gray-600 mb-3">
-        Quotes, invoices and reminders go out as <strong>{state.sending_as || 'the platform address'}</strong>.
-        {!configured && ' Send them from your own domain instead, so clients see your name and replies reach you.'}
+        {t('Quotes, invoices and reminders go out as')} <strong>{state.sending_as || t('the platform address')}</strong>.
+        {!configured && t(' Send them from your own domain instead, so clients see your name and replies reach you.')}
       </p>
 
       {configured ? (
@@ -71,23 +74,23 @@ export default function SendingDomainCard({ canManage }: { canManage: boolean })
           <p className="text-sm">
             <span className="font-medium">{state.domain}</span>{' '}
             <span className={`ml-1 px-2 py-0.5 rounded text-xs ${state.status === 'verified' ? 'bg-green-100 text-green-800' : state.status === 'failed' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
-              {state.status === 'verified' ? 'Verified' : state.status === 'failed' ? 'Verification failed' : 'Waiting for DNS'}
+              {state.status === 'verified' ? t('Verified') : state.status === 'failed' ? t('Verification failed') : t('Waiting for DNS')}
             </span>
           </p>
           {state.status !== 'verified' && state.will_send_as && (
-            <p className="text-xs text-gray-500">Once verified, mail goes out as {state.will_send_as}.</p>
+            <p className="text-xs text-gray-500">{t('Once verified, mail goes out as {address}.', { address: state.will_send_as ?? '' })}</p>
           )}
           {canManage && (
             <div className="flex flex-wrap gap-2">
               {state.status !== 'verified' && (
                 <button type="button" disabled={busy} onClick={() => call('PUT')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#263A29] rounded-lg disabled:opacity-50">
-                  {busy && <Loader2 className="w-4 h-4 animate-spin" />} Check DNS now
+                  {busy && <Loader2 className="w-4 h-4 animate-spin" />} {t('Check DNS now')}
                 </button>
               )}
               <button type="button" disabled={busy} onClick={() => call('DELETE')}
                 className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50">
-                Stop using this domain
+                {t('Stop using this domain')}
               </button>
             </div>
           )}
@@ -95,35 +98,34 @@ export default function SendingDomainCard({ canManage }: { canManage: boolean })
       ) : canManage ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm">
-            <span className="block text-xs text-gray-600 mb-1">Address</span>
-            <input value={fromLocal} onChange={e => setFromLocal(e.target.value)} aria-label="Address before the @"
+            <span className="block text-xs text-gray-600 mb-1">{t('Address')}</span>
+            <input value={fromLocal} onChange={e => setFromLocal(e.target.value)} aria-label={t('Address before the @')}
               className="w-32 px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
           </label>
           <span className="pb-2 text-sm text-gray-500">@</span>
           <label className="text-sm flex-1 min-w-[10rem]">
-            <span className="block text-xs text-gray-600 mb-1">Your domain</span>
-            <input value={domain} onChange={e => setDomain(e.target.value)} placeholder="youragency.com" aria-label="Your domain"
+            <span className="block text-xs text-gray-600 mb-1">{t('Your domain')}</span>
+            <input value={domain} onChange={e => setDomain(e.target.value)} placeholder={t('youragency.com')} aria-label={t('Your domain')}
               className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
           </label>
           <button type="button" disabled={busy || !domain.trim()} onClick={() => call('POST', { domain, from_local: fromLocal })}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-white bg-[#263A29] rounded-lg disabled:opacity-50">
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Set up
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />} {t('Set up')}
           </button>
         </div>
       ) : (
-        <p className="text-xs text-gray-500">An owner or admin can set up your own sending domain.</p>
+        <p className="text-xs text-gray-500">{t('An owner or admin can set up your own sending domain.')}</p>
       )}
 
       {records.length > 0 && (
         <div className="mt-4">
           <p className="text-sm text-gray-700 mb-2">
-            Add these records at your domain provider, then press <strong>Check DNS now</strong>. Changes can take up to 72 hours;
-            mail keeps going out from the platform address until then.
+            <SentenceWith text={t('Add these records at your domain provider, then press {button}. Changes can take up to 72 hours; mail keeps going out from the platform address until then.')} parts={{ button: <strong>{t('Check DNS now')}</strong> }} />
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs border border-gray-200">
               <thead className="bg-gray-50">
-                <tr><th className="p-2 text-left">Type</th><th className="p-2 text-left">Name</th><th className="p-2 text-left">Value</th><th className="p-2 text-left">Priority</th></tr>
+                <tr><th className="p-2 text-left">{t('Type')}</th><th className="p-2 text-left">{t('Name')}</th><th className="p-2 text-left">{t('Value')}</th><th className="p-2 text-left">{t('Priority')}</th></tr>
               </thead>
               <tbody>
                 {records.map((r, i) => (

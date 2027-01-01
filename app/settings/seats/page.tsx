@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Armchair, Bot, CheckCircle2, Loader2, Pencil, Plus, Trash2, User, X } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Department { id: string; name: string; is_active: boolean | null }
 interface Person { id: string; name: string; is_active: boolean | null }
@@ -33,6 +34,8 @@ const holderBody = (v: HolderValue) =>
   v.startsWith('p:') ? { kind: 'person', id: v.slice(2) } : v.startsWith('a:') ? { kind: 'agent', id: v.slice(2) } : { kind: 'vacant' }
 
 export default function SeatsPage() {
+  const { tn } = useI18n()
+  const { t } = useI18n()
   const dialog = useConfirmDialog()
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [enabled, setEnabled] = useState(false)
@@ -67,10 +70,10 @@ export default function SeatsPage() {
   useEffect(() => { load() }, [load])
 
   const holderLabel = useCallback((v: HolderValue) => {
-    if (v.startsWith('p:')) return people.find(p => p.id === v.slice(2))?.name ?? 'someone'
-    if (v.startsWith('a:')) return agents.find(a => a.id === v.slice(2))?.name ?? 'an agent'
-    return 'nobody'
-  }, [people, agents])
+    if (v.startsWith('p:')) return people.find(p => p.id === v.slice(2))?.name ?? t('someone')
+    if (v.startsWith('a:')) return agents.find(a => a.id === v.slice(2))?.name ?? t('an agent')
+    return t('nobody')
+  }, [people, agents, t])
 
   const send = async (key: string, url: string, method: string, body?: unknown): Promise<{ ok: boolean; data?: Record<string, unknown> }> => {
     setBusy(key)
@@ -78,10 +81,10 @@ export default function SeatsPage() {
     try {
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
       const json = await res.json()
-      if (!json.success) { setNotice({ kind: 'error', text: json.error || 'That did not work.' }); return { ok: false } }
+      if (!json.success) { setNotice({ kind: 'error', text: t(json.error || 'That did not work.') }); return { ok: false } }
       return { ok: true, data: json.data }
     } catch {
-      setNotice({ kind: 'error', text: 'Could not reach the server. Try again.' })
+      setNotice({ kind: 'error', text: t('Could not reach the server. Try again.') })
       return { ok: false }
     } finally {
       setBusy(null)
@@ -95,7 +98,7 @@ export default function SeatsPage() {
       takes_generated: !seats.some(s => s.department_id === adding.departmentId && s.takes_generated),
       sort_order: seats.filter(s => s.department_id === adding.departmentId).length,
     })
-    if (r.ok) { setAdding(null); setNotice({ kind: 'success', text: `Seat “${adding.name.trim()}” added.` }); load() }
+    if (r.ok) { setAdding(null); setNotice({ kind: 'success', text: t('Seat “{name}” added.', { name: adding.name.trim() }) }); load() }
   }
 
   const changeHolder = async (seat: Seat, holder: HolderValue, move: boolean) => {
@@ -105,8 +108,8 @@ export default function SeatsPage() {
     const moved = Number(r.data?.moved ?? 0)
     const moveError = r.data?.move_error as string | undefined
     setNotice(moveError
-      ? { kind: 'error', text: `${seat.name} is now held by ${holderLabel(holder)}, but its open tasks could not be moved: ${moveError}` }
-      : { kind: 'success', text: `${seat.name} is now held by ${holderLabel(holder)}.${moved ? ` ${moved} open task${moved === 1 ? '' : 's'} moved.` : ''}` })
+      ? { kind: 'error', text: t('{seat} is now held by {holder}, but its open tasks could not be moved: {reason}', { seat: seat.name, holder: holderLabel(holder), reason: t(moveError) }) }
+      : { kind: 'success', text: [t('{seat} is now held by {holder}.', { seat: seat.name, holder: holderLabel(holder) }), moved ? tn(moved, { one: '{count} open task moved.', other: '{count} open tasks moved.' }) : ''].filter(Boolean).join(' ') })
     load()
   }
 
@@ -139,15 +142,15 @@ export default function SeatsPage() {
 
   const remove = async (seat: Seat) => {
     const ok = await dialog.confirm({
-      title: `Remove the seat “${seat.name}”?`,
+      title: t('Remove the seat “{name}”?', { name: seat.name }),
       message: seat.open_tasks
-        ? `Its ${seat.open_tasks} open task${seat.open_tasks === 1 ? '' : 's'} keep${seat.open_tasks === 1 ? 's' : ''} whoever has ${seat.open_tasks === 1 ? 'it' : 'them'} now, without a seat.`
-        : 'Its tasks keep whoever has them now.',
-      confirmText: 'Remove seat',
+        ? tn(seat.open_tasks, { one: 'Its {count} open task keeps whoever has it now, without a seat.', other: 'Its {count} open tasks keep whoever has them now, without a seat.' })
+        : t('Its tasks keep whoever has them now.'),
+      confirmText: t('Remove seat'),
     })
     if (!ok) return
     const r = await send(seat.id, `/api/settings/seats/${seat.id}`, 'DELETE')
-    if (r.ok) { setNotice({ kind: 'success', text: `Seat “${seat.name}” removed.` }); load() }
+    if (r.ok) { setNotice({ kind: 'success', text: t('Seat “{name}” removed.', { name: seat.name }) }); load() }
   }
 
   const byDepartment = useMemo(() => {
@@ -158,38 +161,37 @@ export default function SeatsPage() {
   const shownDepartments = departments.filter(d => d.is_active !== false || byDepartment.has(d.id))
   const activePeople = people.filter(p => p.is_active !== false)
 
-  const holderSelect = (value: HolderValue, onChange: (v: HolderValue) => void, disabled = false, label = 'Held by') => (
+  const holderSelect = (value: HolderValue, onChange: (v: HolderValue) => void, disabled = false, label = t('Held by')) => (
     <select aria-label={label} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} className={inputCls}>
-      <option value="">Vacant</option>
+      <option value="">{t('Vacant')}</option>
       {activePeople.length > 0 && (
-        <optgroup label="People">
+        <optgroup label={t('People')}>
           {activePeople.map(p => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}
         </optgroup>
       )}
       {agents.length > 0 && (
-        <optgroup label="AI agents">
-          {agents.map(a => <option key={a.id} value={`a:${a.id}`} disabled={a.status !== 'active' && value !== `a:${a.id}`}>{a.name}{a.status !== 'active' ? ' (paused)' : ''}</option>)}
+        <optgroup label={t('AI agents')}>
+          {agents.map(a => <option key={a.id} value={`a:${a.id}`} disabled={a.status !== 'active' && value !== `a:${a.id}`}>{a.name}{a.status !== 'active' ? t(' (paused)') : ''}</option>)}
         </optgroup>
       )}
     </select>
   )
 
-  if (state === 'loading') return <div className="p-8 flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading seats…</div>
-  if (state === 'failed') return <div className="p-8 text-red-700">Could not load seats. Only owners and admins can open this page.</div>
+  if (state === 'loading') return <div className="p-8 flex items-center gap-2 text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> {t('Loading seats…')}</div>
+  if (state === 'failed') return <div className="p-8 text-red-700">{t('Could not load seats. Only owners and admins can open this page.')}</div>
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2"><Armchair className="w-6 h-6" /> Seats</h1>
+        <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2"><Armchair className="w-6 h-6" /> {t('Seats')}</h1>
         <p className="text-sm text-gray-600 mt-1 max-w-3xl">
-          A seat is a job in a department, such as “Reservations desk”. One person or one AI agent holds it. The seat that gets a
-          department’s generated tasks gives them to its holder, so nobody has to pick an assignee each time.
+          {t('A seat is a job in a department, such as “Reservations desk”. One person or one AI agent holds it. The seat that gets a department’s generated tasks gives them to its holder, so nobody has to pick an assignee each time.')}
         </p>
       </div>
 
       {!enabled && (
         <div className="p-3 rounded-lg bg-amber-50 text-amber-900 text-sm flex gap-2">
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> My Company is not switched on for your company yet. Ask your Autoura administrator.
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {t('My Company is not switched on for your company yet. Ask your Autoura administrator.')}
         </div>
       )}
 
@@ -197,13 +199,13 @@ export default function SeatsPage() {
         <div className={`p-3 rounded-lg text-sm flex gap-2 ${notice.kind === 'success' ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-800'}`}>
           {notice.kind === 'success' ? <CheckCircle2 className="w-4 h-4 mt-0.5" /> : <AlertCircle className="w-4 h-4 mt-0.5" />}
           <span className="flex-1">{notice.text}</span>
-          <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-4 h-4" /></button>
+          <button onClick={() => setNotice(null)} aria-label={t('Dismiss')}><X className="w-4 h-4" /></button>
         </div>
       )}
 
       {enabled && shownDepartments.length === 0 && (
         <div className="p-6 text-center text-sm text-gray-500 border border-dashed border-gray-300 rounded-lg">
-          Add a department under Settings › Departments first.
+          {t('Add a department under Settings › Departments first.')}
         </div>
       )}
 
@@ -214,25 +216,25 @@ export default function SeatsPage() {
             return (
               <section key={d.id} className={`p-4 border border-gray-200 rounded-lg bg-white space-y-3 ${d.is_active === false ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-medium text-gray-900">{d.name}{d.is_active === false ? ' (switched off)' : ''}</h2>
+                  <h2 className="font-medium text-gray-900">{d.name}{d.is_active === false ? t(' (switched off)') : ''}</h2>
                   {(!adding || adding.departmentId !== d.id) && (
-                    <button className={smallBtn} onClick={() => setAdding({ departmentId: d.id, name: '', holder: '' })}><Plus className="w-3.5 h-3.5" /> Add seat</button>
+                    <button className={smallBtn} onClick={() => setAdding({ departmentId: d.id, name: '', holder: '' })}><Plus className="w-3.5 h-3.5" /> {t('Add seat')}</button>
                   )}
                 </div>
 
                 {list.length === 0 && (!adding || adding.departmentId !== d.id) && (
-                  <p className="text-sm text-gray-500">No seats yet. Generated tasks for {d.name} go to whoever is picked each time.</p>
+                  <p className="text-sm text-gray-500">{t('No seats yet. Generated tasks for {department} go to whoever is picked each time.', { department: d.name })}</p>
                 )}
 
                 {list.map(s => (
                   <div key={s.id} className="p-3 border border-gray-100 rounded-lg bg-gray-50 space-y-2">
                     {renaming?.id === s.id ? (
                       <div className="space-y-2">
-                        <input className={inputCls} value={renaming.name} maxLength={80} onChange={e => setRenaming({ ...renaming, name: e.target.value })} aria-label="Seat name" />
-                        <input className={inputCls} value={renaming.description} maxLength={300} placeholder="What this seat does (optional)" onChange={e => setRenaming({ ...renaming, description: e.target.value })} aria-label="Description" />
+                        <input className={inputCls} value={renaming.name} maxLength={80} onChange={e => setRenaming({ ...renaming, name: e.target.value })} aria-label={t('Seat name')} />
+                        <input className={inputCls} value={renaming.description} maxLength={300} placeholder={t('What this seat does (optional)')} onChange={e => setRenaming({ ...renaming, description: e.target.value })} aria-label={t('Description')} />
                         <div className="flex justify-end gap-2">
-                          <button className={smallBtn} onClick={() => setRenaming(null)}>Cancel</button>
-                          <button className={smallBtn} disabled={!renaming.name.trim() || busy === s.id} onClick={saveRename}>Save</button>
+                          <button className={smallBtn} onClick={() => setRenaming(null)}>{t('Cancel')}</button>
+                          <button className={smallBtn} disabled={!renaming.name.trim() || busy === s.id} onClick={saveRename}>{t('Save')}</button>
                         </div>
                       </div>
                     ) : (
@@ -243,52 +245,55 @@ export default function SeatsPage() {
                             {s.name}
                           </div>
                           {s.description && <div className="text-xs text-gray-600">{s.description}</div>}
-                          <div className="text-xs text-gray-500 mt-0.5">{s.open_tasks} open task{s.open_tasks === 1 ? '' : 's'}</div>
+                          <div className="text-xs text-gray-500 mt-0.5">{tn(s.open_tasks, { one: '{count} open task', other: '{count} open tasks' })}</div>
                         </div>
                         <div className="flex gap-1.5 shrink-0">
-                          <button className={smallBtn} aria-label={`Rename ${s.name}`} onClick={() => setRenaming({ id: s.id, name: s.name, description: s.description ?? '' })}><Pencil className="w-3.5 h-3.5" /></button>
-                          <button className={smallBtn} aria-label={`Remove ${s.name}`} disabled={busy === s.id} onClick={() => remove(s)}><Trash2 className="w-3.5 h-3.5" /></button>
+                          <button className={smallBtn} aria-label={t('Rename {name}', { name: s.name })} onClick={() => setRenaming({ id: s.id, name: s.name, description: s.description ?? '' })}><Pencil className="w-3.5 h-3.5" /></button>
+                          <button className={smallBtn} aria-label={t('Remove {name}', { name: s.name })} disabled={busy === s.id} onClick={() => remove(s)}><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </div>
                     )}
 
-                    {holderSelect(holderValue(s), v => pickHolder(s, v), busy === s.id || pending?.seat.id === s.id, `${s.name} is held by`)}
+                    {holderSelect(holderValue(s), v => pickHolder(s, v), busy === s.id || pending?.seat.id === s.id, t('{seat} is held by', { seat: s.name }))}
 
                     {pending?.seat.id === s.id && (
                       <div className="p-2 rounded border border-amber-200 bg-amber-50 text-sm text-amber-900 space-y-2">
                         <div>
-                          Give {s.name} to {holderLabel(pending.holder)}. Its {s.open_tasks} open task{s.open_tasks === 1 ? '' : 's'} held by {holderLabel(holderValue(s))} or nobody can move too.
+                          {tn(s.open_tasks, {
+                            one: 'Give {seat} to {new}. Its {count} open task held by {old} or nobody can move too.',
+                            other: 'Give {seat} to {new}. Its {count} open tasks held by {old} or nobody can move too.',
+                          }, { seat: s.name, new: holderLabel(pending.holder), old: holderLabel(holderValue(s)) })}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <button className={smallBtn} onClick={() => changeHolder(s, pending.holder, true)}>Change and move the tasks</button>
-                          <button className={smallBtn} onClick={() => changeHolder(s, pending.holder, false)}>Change, leave the tasks</button>
-                          <button className={smallBtn} onClick={() => setPending(null)}>Cancel</button>
+                          <button className={smallBtn} onClick={() => changeHolder(s, pending.holder, true)}>{t('Change and move the tasks')}</button>
+                          <button className={smallBtn} onClick={() => changeHolder(s, pending.holder, false)}>{t('Change, leave the tasks')}</button>
+                          <button className={smallBtn} onClick={() => setPending(null)}>{t('Cancel')}</button>
                         </div>
                       </div>
                     )}
 
                     <label className="flex items-center gap-2 text-xs text-gray-700">
                       <input type="checkbox" checked={s.takes_generated} disabled={busy === s.id} onChange={e => setGenerated(s, e.target.checked)} />
-                      Gets {d.name}’s generated tasks
+                      {t('Gets {department}’s generated tasks', { department: d.name })}
                     </label>
                     <label className="flex items-start gap-2 text-xs text-gray-700">
                       <input type="checkbox" className="mt-0.5" checked={!!s.takes_trip_checks} disabled={busy === s.id} onChange={e => setCompanyJob(s, 'takes_trip_checks', e.target.checked)} />
-                      <span>Chases the trip checks: one task for each booked trip with a supplier or traveller to write to. One seat for the whole company.</span>
+                      <span>{t('Chases the trip checks: one task for each booked trip with a supplier or traveller to write to. One seat for the whole company.')}</span>
                     </label>
                     <label className="flex items-start gap-2 text-xs text-gray-700">
                       <input type="checkbox" className="mt-0.5" checked={!!s.takes_enquiries} disabled={busy === s.id} onChange={e => setCompanyJob(s, 'takes_enquiries', e.target.checked)} />
-                      <span>Follows up enquiries: a task for each customer who waits too long or goes silent before booking. One seat for the whole company.</span>
+                      <span>{t('Follows up enquiries: a task for each customer who waits too long or goes silent before booking. One seat for the whole company.')}</span>
                     </label>
                     <label className="flex items-start gap-2 text-xs text-gray-700">
                       <input type="checkbox" className="mt-0.5" checked={!!s.takes_past_clients} disabled={busy === s.id} onChange={e => setCompanyJob(s, 'takes_past_clients', e.target.checked)} />
-                      <span>Writes to past clients: a task for each one due a message about a new trip (Clients → Past clients), at most 5 a day. One seat for the whole company.</span>
+                      <span>{t('Writes to past clients: a task for each one due a message about a new trip (Clients → Past clients), at most 5 a day. One seat for the whole company.')}</span>
                     </label>
                     {s.holder_agent_id && (
                       <label className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
-                        If the agent hands a task back, tell
-                        <select aria-label={`${s.name} backup person`} value={s.backup_member_id ?? ''} disabled={busy === s.id}
+                        {t('If the agent hands a task back, tell')}
+                        <select aria-label={t('{seat} backup person', { seat: s.name })} value={s.backup_member_id ?? ''} disabled={busy === s.id}
                           onChange={e => setBackup(s, e.target.value)} className={inputCls}>
-                          <option value="">Owners and admins</option>
+                          <option value="">{t('Owners and admins')}</option>
                           {people.filter(p => p.is_active !== false).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </select>
                       </label>
@@ -298,13 +303,13 @@ export default function SeatsPage() {
 
                 {adding?.departmentId === d.id && (
                   <div className="p-3 border border-primary-200 rounded-lg space-y-2">
-                    <input className={inputCls} autoFocus value={adding.name} maxLength={80} placeholder="Seat name, e.g. Reservations desk" onChange={e => setAdding({ ...adding, name: e.target.value })} aria-label="New seat name" />
-                    {holderSelect(adding.holder, v => setAdding({ ...adding, holder: v }), false, 'New seat is held by')}
+                    <input className={inputCls} autoFocus value={adding.name} maxLength={80} placeholder={t('Seat name, e.g. Reservations desk')} onChange={e => setAdding({ ...adding, name: e.target.value })} aria-label={t('New seat name')} />
+                    {holderSelect(adding.holder, v => setAdding({ ...adding, holder: v }), false, t('New seat is held by'))}
                     <div className="flex justify-end gap-2">
-                      <button className={smallBtn} onClick={() => setAdding(null)}>Cancel</button>
+                      <button className={smallBtn} onClick={() => setAdding(null)}>{t('Cancel')}</button>
                       <button className="px-3 py-1.5 text-xs bg-primary-600 text-white rounded-lg hover:bg-primary-700 inline-flex items-center gap-1 disabled:opacity-40"
                         disabled={!adding.name.trim() || busy === 'create'} onClick={create}>
-                        {busy === 'create' && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Add seat
+                        {busy === 'create' && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {t('Add seat')}
                       </button>
                     </div>
                   </div>

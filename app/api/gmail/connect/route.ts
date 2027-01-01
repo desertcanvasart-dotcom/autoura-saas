@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthUrl } from '@/lib/gmail'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
     const { data: { user }, error: authError } = await authClient.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+      return NextResponse.json({ error: msg('Not authenticated') }, { status: 401 })
     }
 
     const { userId } = await request.json()
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     // Verify authenticated user matches requested userId
     if (user.id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized access to this user data' }, { status: 403 })
+      return NextResponse.json({ error: msg('Unauthorized access to this user data') }, { status: 403 })
     }
 
     // Refuse to start the flow on a broken redirect. Google honours whatever
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
     // company), not whichever the callback would guess.
     const { tenantId } = await currentTenantId(authClient as unknown as MembershipDb)
     if (!tenantId) {
-      return NextResponse.json({ error: 'No active company' }, { status: 403 })
+      return NextResponse.json({ error: msg('No active company') }, { status: 403 })
     }
     const authUrl = getAuthUrl(signState(`${userId}:${tenantId}`))
 
@@ -76,9 +77,9 @@ export async function DELETE() {
   const { requireAuth } = await import('@/lib/supabase-server')
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ error: auth.error }, { status: auth.status })
-  if (!auth.tenant_id) return NextResponse.json({ error: 'No active company' }, { status: 403 })
+  if (!auth.tenant_id) return NextResponse.json({ error: msg('No active company') }, { status: 403 })
   const { revokeAndForgetMailbox } = await import('@/lib/gmail-revoke')
   const result = await revokeAndForgetMailbox(auth.user!.id, auth.tenant_id)
-  if (result.error) return NextResponse.json({ error: 'Could not disconnect Gmail' }, { status: 500 })
+  if (result.error) return NextResponse.json({ error: msg('Could not disconnect Gmail') }, { status: 500 })
   return NextResponse.json({ success: true, revoked: result.revoked })
 }

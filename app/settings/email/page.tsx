@@ -1,5 +1,6 @@
 'use client'
 
+import { msg } from '@/lib/i18n/core'
 import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/app/contexts/AuthContext'
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/app/supabase'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // The tiptap editor is only used inside the template modal, so it is fetched
 // when the modal opens rather than in this page's first load.
@@ -33,6 +35,11 @@ const TemplateEditor = dynamic(
   () => import('@/components/email/RichTextEditor').then(m => m.TemplateEditor),
   { ssr: false, loading: () => <div className="min-h-[200px] rounded-lg border border-gray-200 bg-gray-50 animate-pulse" /> },
 )
+
+// What a template is for. The key is what is stored.
+const CATEGORIES: Record<string, string> = {
+  general: msg('General'), quote: msg('Quote'), confirmation: msg('Confirmation'), 'follow-up': msg('Follow-up'), 'thank-you': msg('Thank-you'),
+}
 
 interface EmailTemplate {
   id: string
@@ -43,6 +50,7 @@ interface EmailTemplate {
 }
 
 function EmailSettingsContent({ section }: { section: 'connection' | 'templates' }) {
+  const { t } = useI18n()
   const { user } = useAuth()
   const { tenant } = useTenant()
   const { isAdmin } = useRole()
@@ -52,7 +60,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
   const [connecting, setConnecting] = useState(false)
   const [gmailConnected, setGmailConnected] = useState(false)
   const [connectedEmail, setConnectedEmail] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
+  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string, failed?: boolean } | null>(null)
 
   const loadOfficeAddresses = async () => {
     try {
@@ -81,10 +89,10 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
         setSavedOfficeAddresses(entries.join('\n'))
         setOfficeAddresses(entries.join('\n'))
       } else {
-        setOfficeError(data.error || 'Could not save the addresses')
+        setOfficeError(t(data.error || 'Could not save the addresses'))
       }
     } catch (e) {
-      setOfficeError(e instanceof Error ? e.message : 'Could not save the addresses')
+      setOfficeError(e instanceof Error ? e.message : t('Could not save the addresses'))
     } finally {
       setSavingOffice(false)
     }
@@ -114,22 +122,22 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
     const error = searchParams.get('error')
     
     if (success) {
-      setMessage({ type: 'success', text: 'Gmail connected successfully!' })
+      setMessage({ type: 'success', text: msg('Gmail connected successfully!') })
     } else if (error === 'missing_scopes') {
       // Google's consent screen lets each permission be unticked; the
       // callback refuses such a connection (documents audit, round 12).
       setMessage({
         type: 'error',
-        text: 'Gmail was not connected: some permissions were left unticked on the Google consent screen. Connect again and tick every box (read, send and manage email).',
+        text: msg('Gmail was not connected: some permissions were left unticked on the Google consent screen. Connect again and tick every box (read, send and manage email).'),
       })
     } else if (error === 'no_company') {
-      setMessage({ type: 'error', text: 'Gmail was not connected: you are not an active member of the company you were working in. Switch to your company and connect again.' })
+      setMessage({ type: 'error', text: msg('Gmail was not connected: you are not an active member of the company you were working in. Switch to your company and connect again.') })
     } else if (error === 'session_mismatch') {
-      setMessage({ type: 'error', text: 'Gmail was not connected: the Google sign-in was finished by a different account than the one that started it. Sign in to Autoura as yourself and click Connect again — never use a Connect link someone else sent you.' })
+      setMessage({ type: 'error', text: msg('Gmail was not connected: the Google sign-in was finished by a different account than the one that started it. Sign in to Autoura as yourself and click Connect again — never use a Connect link someone else sent you.') })
     } else if (error === 'encryption_not_configured') {
-      setMessage({ type: 'error', text: 'Gmail was not connected: this server cannot store the connection safely yet (its encryption key is not set). Nothing was saved. Please contact support.' })
+      setMessage({ type: 'error', text: msg('Gmail was not connected: this server cannot store the connection safely yet (its encryption key is not set). Nothing was saved. Please contact support.') })
     } else if (error) {
-      setMessage({ type: 'error', text: `Connection failed: ${error}` })
+      setMessage({ type: 'error', text: error, failed: true })
     }
   }, [searchParams])
 
@@ -193,7 +201,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
       if (data.authUrl) {
         window.location.href = data.authUrl
       } else {
-        throw new Error(data.error || 'Failed to get auth URL')
+        throw new Error(t(data.error || 'Failed to get auth URL'))
       }
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message })
@@ -203,7 +211,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
 
   const handleDisconnectGmail = async () => {
     if (!user) return
-    if (!(await dialog.confirm({ message: 'Are you sure you want to disconnect Gmail?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to disconnect Gmail?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       // Only this company's mailbox: the same person's mailbox in another
@@ -214,12 +222,12 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
       const res = await fetch('/api/gmail/connect', { method: 'DELETE' })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || 'Could not disconnect Gmail')
+        throw new Error(t(body.error || 'Could not disconnect Gmail'))
       }
 
       setGmailConnected(false)
       setConnectedEmail(null)
-      setMessage({ type: 'success', text: 'Gmail disconnected successfully' })
+      setMessage({ type: 'success', text: t('Gmail disconnected successfully') })
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message })
     }
@@ -227,7 +235,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
 
   const handleDeleteTemplate = async (id: string) => {
     if (!user) return
-    if (!(await dialog.confirm({ message: 'Delete this template?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Delete this template?'), variant: 'danger', confirmText: t('Delete') }))) return
     
     try {
       const res = await fetch('/api/email/templates', {
@@ -236,11 +244,11 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
         body: JSON.stringify({ id }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) setMessage({ type: 'error', text: data.error || 'Could not delete the template' })
+      if (!res.ok || !data.success) setMessage({ type: 'error', text: t(data.error || 'Could not delete the template') })
       fetchTemplates()
     } catch (err) {
       console.error('Error deleting template:', err)
-      setMessage({ type: 'error', text: 'Could not delete the template' })
+      setMessage({ type: 'error', text: t('Could not delete the template') })
     }
   }
 
@@ -257,7 +265,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                 : 'bg-red-50 border-red-200 text-red-700'
             }`}>
               {message.type === 'success' ? <Check className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-              <span className="text-sm">{message.text}</span>
+              <span className="text-sm">{message.failed ? t('Connection failed: {reason}', { reason: message.text }) : t(message.text)}</span>
               <button onClick={() => setMessage(null)} className="ml-auto">
                 <X className="w-4 h-4" />
               </button>
@@ -275,22 +283,22 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                 </div>
                 
                 <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-gray-900">Gmail</h3>
+                  <h3 className="text-sm font-semibold text-gray-900">{t('Gmail')}</h3>
                   <p className="text-xs text-gray-500 mt-0.5 mb-3">
-                    Connect your Gmail account to read and send emails directly from Autoura
+                    {t('Connect your Gmail account to read and send emails directly from Autoura')}
                   </p>
 
                   {loading ? (
                     <div className="flex items-center gap-2 text-xs text-gray-500">
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Checking connection...
+                      {t('Checking connection...')}
                     </div>
                   ) : gmailConnected ? (
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-lg">
                         <Check className="w-4 h-4 text-green-600" />
                         <span className="text-sm text-green-700">
-                          Connected as <strong>{connectedEmail}</strong>
+                          {t('Connected as')} <strong>{connectedEmail}</strong>
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -299,14 +307,14 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 transition-colors"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          Open Inbox
+                          {t('Open Inbox')}
                         </Link>
                         <button
                           onClick={handleDisconnectGmail}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 border border-red-200 rounded-md hover:bg-red-50 transition-colors"
                         >
                           <Unlink className="w-3.5 h-3.5" />
-                          Disconnect
+                          {t('Disconnect')}
                         </button>
                       </div>
                     </div>
@@ -319,12 +327,12 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                       {connecting ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          Connecting...
+                          {t('Connecting...')}
                         </>
                       ) : (
                         <>
                           <ExternalLink className="w-4 h-4" />
-                          Connect Gmail
+                          {t('Connect Gmail')}
                         </>
                       )}
                     </button>
@@ -336,12 +344,9 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
               {/* Company-wide, so admins only (the API is too); everyone connects their own Gmail above. */}
               {isAdmin && (
               <div className="bg-white rounded-lg border border-gray-200 p-4 mt-4">
-                <h3 className="text-sm font-semibold text-gray-900">Our other email addresses</h3>
+                <h3 className="text-sm font-semibold text-gray-900">{t('Our other email addresses')}</h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  Replies sent from the connected mailbox, or from any address on its domain, are
-                  already recognised as ours. Add anything else your office answers from — a
-                  colleague&rsquo;s address on another domain, or a partner office. One per line; a
-                  whole domain works too.
+                  {t('Replies sent from the connected mailbox, or from any address on its domain, are already recognised as ours. Add anything else your office answers from — a colleague’s address on another domain, or a partner office. One per line; a whole domain works too.')}
                 </p>
                 <textarea
                   value={officeAddresses}
@@ -351,7 +356,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                   className="mt-2 w-full text-sm border border-gray-300 rounded-lg px-3 py-2 font-mono"
                 />
                 <p className="mt-2 text-xs text-gray-500">
-                  Used to tell our reply from a customer&rsquo;s message.
+                  {t('Used to tell our reply from a customer’s message.')}
                 </p>
               </div>
               )}
@@ -363,23 +368,23 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-gray-900">Email Templates</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">Create reusable email templates</p>
+                  <h3 className="text-sm font-semibold text-gray-900">{t('Email Templates')}</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">{t('Create reusable email templates')}</p>
                 </div>
                 <button
                   onClick={() => { setEditingTemplate(null); setShowTemplateModal(true); }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  New Template
+                  {t('New Template')}
                 </button>
               </div>
 
               {templates.length === 0 ? (
                 <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
                   <FileText className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                  <p className="text-sm text-gray-600">No templates yet</p>
-                  <p className="text-xs text-gray-400 mt-1">Create templates for quotes, confirmations, and more</p>
+                  <p className="text-sm text-gray-600">{t('No templates yet')}</p>
+                  <p className="text-xs text-gray-400 mt-1">{t('Create templates for quotes, confirmations, and more')}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -388,7 +393,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                       <div className="flex items-start justify-between mb-2">
                         <div>
                           <span className="text-xs px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded font-medium uppercase">
-                            {template.category}
+                            {t(CATEGORIES[template.category] ?? template.category)}
                           </span>
                           <h4 className="text-sm font-medium text-gray-900 mt-1">{template.name}</h4>
                         </div>
@@ -407,7 +412,7 @@ function EmailSettingsContent({ section }: { section: 'connection' | 'templates'
                           </button>
                         </div>
                       </div>
-                      <p className="text-xs text-gray-600 truncate">Subject: {template.subject}</p>
+                      <p className="text-xs text-gray-600 truncate">{t('Subject: {subject}', { subject: template.subject })}</p>
                     </div>
                   ))}
                 </div>
@@ -459,6 +464,7 @@ function TemplateModal({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useI18n()
   const [name, setName] = useState(template?.name || '')
   const [subject, setSubject] = useState(template?.subject || '')
   const [content, setContent] = useState(template?.content || '')
@@ -484,26 +490,25 @@ function TemplateModal({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
-        setSaveError(data.error || 'Could not save the template')
+        setSaveError(t(data.error || 'Could not save the template'))
         return
       }
       onSaved()
     } catch (err) {
       console.error('Error saving template:', err)
-      setSaveError('Could not save the template')
+      setSaveError(t('Could not save the template'))
     } finally {
       setSaving(false)
     }
   }
 
-  const categories = ['general', 'quote', 'confirmation', 'follow-up', 'thank-you']
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
           <h3 className="text-sm font-semibold text-gray-900">
-            {template ? 'Edit Template' : 'New Template'}
+            {template ? t('Edit Template') : t('New Template')}
           </h3>
           <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg">
             <X className="w-4 h-4 text-gray-500" />
@@ -513,51 +518,49 @@ function TemplateModal({
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Name</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Name')}</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md focus:ring-1 focus:ring-primary-500 outline-none"
-                placeholder="e.g., Quote Template"
+                placeholder={t('e.g., Quote Template')}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('Category')}</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-md focus:ring-1 focus:ring-primary-500 outline-none bg-white"
               >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                  </option>
+                {Object.entries(CATEGORIES).map(([value, label]) => (
+                  <option key={value} value={value}>{t(label)}</option>
                 ))}
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Subject Line</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">{t('Subject Line')}</label>
             <input
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               className="w-full h-9 px-3 text-sm border border-gray-200 rounded-md focus:ring-1 focus:ring-primary-500 outline-none"
-              placeholder="e.g., Your Custom Egypt Itinerary"
+              placeholder={t('e.g., Your Custom Egypt Itinerary')}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Content</label>
+            <label className="block text-xs font-medium text-gray-600 mb-1">{t('Content')}</label>
             <TemplateEditor
               content={content}
               onChange={setContent}
-              placeholder="Write your template content..."
+              placeholder={t('Write your template content...')}
             />
             <p className="text-xs text-gray-400 mt-1">
-              Tip: Use placeholders like {"{{client_name}}"}, {"{{dates}}"}, {"{{total}}"} for dynamic content
+              {t('Tip: Use placeholders like {examples} for dynamic content', { examples: '{{client_name}}, {{dates}}, {{total}}' })}
             </p>
           </div>
         </div>
@@ -568,14 +571,14 @@ function TemplateModal({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200 rounded-lg"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             onClick={handleSave}
             disabled={saving || !name || !subject || !content}
             className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
           >
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? t('Saving...') : t('Save')}
           </button>
         </div>
       </div>
@@ -586,19 +589,20 @@ function TemplateModal({
 // Email & signature: the Gmail connection, signatures and templates, each a
 // tab held in ?tab= (the old /settings/email-signatures redirects here).
 const TABS: UrlTab[] = [
-  { key: 'connection', label: 'Connection', roles: ['admin', 'manager', 'member'], render: () => <EmailSettingsContent section="connection" /> },
-  { key: 'signatures', label: 'Signatures', roles: ['admin', 'manager', 'member'], render: () => <SignaturesView /> },
-  { key: 'templates', label: 'Templates', roles: ['admin', 'manager', 'member'], render: () => <EmailSettingsContent section="templates" /> },
+  { key: 'connection', label: msg('Connection'), roles: ['admin', 'manager', 'member'], render: () => <EmailSettingsContent section="connection" /> },
+  { key: 'signatures', label: msg('Signatures'), roles: ['admin', 'manager', 'member'], render: () => <SignaturesView /> },
+  { key: 'templates', label: msg('Templates'), context: 'email', roles: ['admin', 'manager', 'member'], render: () => <EmailSettingsContent section="templates" /> },
 ]
 
 export default function EmailSettingsPage() {
+  const { t } = useI18n()
   return (
     <Suspense fallback={
       <div className="px-4 sm:px-6 lg:px-8 py-12 max-w-5xl flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
       </div>
     }>
-      <UrlTabs tabs={TABS} label="Email & signature" />
+      <UrlTabs tabs={TABS} label={t('Email & signature')} />
     </Suspense>
   )
 }

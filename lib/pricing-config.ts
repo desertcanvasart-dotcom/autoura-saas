@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { Zap, Sparkles, Crown, Building2, LucideIcon } from 'lucide-react'
 
 // ============================================
@@ -102,7 +103,7 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     annualPrice: 1990,
     onboardingFeeUsd: 500,
     publiclyPriced: true,
-    description: 'For the operator who is still the whole operation.',
+    description: msg('For the operator who is still the whole operation.'),
     limits: {
       users: 3,
       itinerariesPerYear: 120,
@@ -120,7 +121,7 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     onboardingFeeUsd: 1000,
     publiclyPriced: true,
     popular: true,
-    description: 'For a growing DMC with a real ops team.',
+    description: msg('For a growing DMC with a real ops team.'),
     limits: {
       users: 12,
       itinerariesPerYear: 500,
@@ -138,7 +139,7 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     annualPrice: 4990,
     onboardingFeeUsd: 1500,
     publiclyPriced: true,
-    description: 'For operators running serious B2B volume.',
+    description: msg('For operators running serious B2B volume.'),
     limits: {
       users: 30,
       itinerariesPerYear: 2000,
@@ -155,7 +156,7 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
     annualPrice: null,
     onboardingFeeUsd: null,
     publiclyPriced: false,
-    description: 'For groups running multiple companies on one system.',
+    description: msg('For groups running multiple companies on one system.'),
     limits: {
       users: null,
       itinerariesPerYear: null,

@@ -1,5 +1,6 @@
 // Settings › Agents: suspend / resume / rename an agent, change its
 // permissions (every live token, from its next call), or remove it.
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { agentAdmin, notEnabled, bad, removeAgent, setAgentStatus, setAgentScopes } from '@/lib/agents/admin'
 
@@ -27,7 +28,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const patch: Record<string, unknown> = {}
   if (typeof body.name === 'string') {
     const name = body.name.trim()
-    if (!name || name.length > 80) return bad('Give the agent a name (up to 80 characters).')
+    if (!name || name.length > 80) return bad(msg('Give the agent a name (up to 80 characters).'))
     patch.name = name
   }
   // Running in Autoura (migration 492, RUNNING-AGENTS.md).
@@ -38,7 +39,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (body.instructions !== undefined) {
     if (body.instructions !== null && typeof body.instructions !== 'string') return bad('instructions is text.')
     const text = typeof body.instructions === 'string' ? body.instructions.trim() : ''
-    if (text.length > 4000) return bad('Instructions are up to 4,000 characters.')
+    if (text.length > 4000) return bad(msg('Instructions are up to 4,000 characters.'))
     patch.instructions = text || null
   }
   if (body.daily_run_limit !== undefined) {
@@ -51,7 +52,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const { data, error } = await ctx.db.from('agents').update({ ...patch, updated_at: new Date().toISOString() })
       .eq('id', id).eq('tenant_id', ctx.tenantId).neq('status', 'removed').select('id').maybeSingle()
     if (error) return bad(error.message, 500)
-    if (!data) return bad('No such agent.', 404)
+    if (!data) return bad(msg('No such agent.'), 404)
   }
   return NextResponse.json({ success: true, data: changed ? { scopes: changed.scopes, tokens_updated: changed.tokens } : null })
 }
