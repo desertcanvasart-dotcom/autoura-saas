@@ -1,5 +1,5 @@
 // The person deciding, and the store and actions they decide with (lib/approvals/decide.ts).
-import { msg } from '@/lib/i18n/core'
+import { msg, resolveUiLanguage } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { appRedirectBase } from '@/lib/oauth-config'
@@ -18,7 +18,7 @@ export async function approvalSession(request: Request): Promise<
   const { data: profile } = await admin.from('user_profiles').select('full_name').eq('id', auth.user.id).maybeSingle()
   const name = (profile?.full_name as string | null)?.trim() || auth.user.email || null
   const person: Person = { id: auth.user.id, name, role: auth.role, tenantId: auth.tenant_id }
-  const actor = { tenantId: auth.tenant_id, userId: auth.user.id, userLabel: auth.user.email ?? null }
+  const actor = { tenantId: auth.tenant_id, userId: auth.user.id, userLabel: auth.user.email ?? null, language: resolveUiLanguage(auth.user.user_metadata?.ui_language, null) }
   const appBase = appRedirectBase(process.env.NEXT_PUBLIC_APP_URL, request.url)
   return {
     ok: true, person, store: approvalStore(admin), run: approvalExecutors(admin, auth.supabase, actor, appBase, auth.user),

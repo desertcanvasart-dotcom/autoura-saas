@@ -26,7 +26,7 @@ export function agencyTimeZone(timezone: string | null | undefined, operatingCou
 }
 
 /** "30 Oct, 22:03" in the agency's clock ("30 Oct, 20:03 UTC" when it has none). */
-export function agencyDateTime(iso: string, timeZone: string): string {
-  const s = new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone })
+export function agencyDateTime(iso: string, timeZone: string, locale = 'en-GB'): string {
+  const s = new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone })
   return timeZone === 'UTC' ? `${s} UTC` : s
 }

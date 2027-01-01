@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera, Check, Clock, Loader2, Trash2, X } from 'lucide-react'
+import LinkLanguage from '@/components/i18n/LinkLanguage'
 import { useI18n } from '@/components/i18n/LanguageProvider'
-import { UI_LANGUAGES, msg } from '@/lib/i18n/core'
+import { msg } from '@/lib/i18n/core'
 import type { HolderView } from '@/lib/trip-cash-link'
 
 const STATUS = {
@@ -14,19 +15,10 @@ const STATUS = {
 } as const
 
 export default function CashForm({ token, view, today }: { token: string; view: HolderView; today: string }) {
-  const { t, date, language, locale, setLanguage } = useI18n()
+  const { t, date, locale } = useI18n()
   const router = useRouter()
   const money = (n: number, c: string) => `${c} ${n.toLocaleString(locale, { maximumFractionDigits: 2 })}`
   const day = (iso: string | null) => (iso ? date(`${iso.slice(0, 10)}T00:00:00Z`, { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '')
-  // The link opens in the language of whoever sent it, which the guide or
-  // driver may not read: once it was not English, both are offered.
-  const [sentIn, setSentIn] = useState<typeof language>('en')
-  useEffect(() => { if (language !== 'en') setSentIn(language) }, [language])
-  const change = (next: typeof language) => {
-    // Else ?lang= would bring the first language back on every reload.
-    window.history.replaceState(null, '', window.location.pathname)
-    void setLanguage(next)
-  }
   const open = view.cash.filter(c => !c.settled)
   const [floatId, setFloatId] = useState(open[0]?.id ?? '')
   const [what, setWhat] = useState('')
@@ -79,14 +71,7 @@ export default function CashForm({ token, view, today }: { token: string; view: 
         <header>
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs text-gray-500">{view.company}</p>
-            {sentIn !== 'en' && (
-              <div className="flex shrink-0 gap-3 text-xs">
-                {(['en', sentIn] as const).map(code => (
-                  <button key={code} type="button" lang={code} aria-pressed={language === code} onClick={() => change(code)}
-                    className={language === code ? 'font-semibold text-gray-900' : 'text-gray-500 underline'}>{UI_LANGUAGES[code].name}</button>
-                ))}
-              </div>
-            )}
+            <LinkLanguage />
           </div>
           <h1 className="text-lg font-semibold text-gray-900">{t('Trip cash: {name}', { name: view.holder.name })}</h1>
           <p className="text-sm text-gray-600">

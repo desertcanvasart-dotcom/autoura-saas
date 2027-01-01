@@ -20,7 +20,7 @@ describe("deadlines on supplier pages read in the agency's clock", () => {
   })
 
   it('the shared supplier view uses it', () => {
-    expect(read('components/supplier/SupplierAgencyView.tsx')).toContain('agencyDateTime(l.replyBy, data.timeZone)')
+    expect(read('components/supplier/SupplierAgencyView.tsx')).toContain('agencyDateTime(l.replyBy, data.timeZone, locale)')
     expect(read('lib/supplier-page-data.ts')).toContain('agencyTimeZone(')
   })
 })

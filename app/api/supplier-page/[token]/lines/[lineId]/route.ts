@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { resolvePortalLink } from '@/lib/supplier-link-lookup'
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { token, lineId } = await params
     const db = adminDb()
     const link = await resolvePortalLink(db, token)
-    if (!link) return NextResponse.json({ success: false, error: 'This link no longer works — please contact the agency' }, { status: 404 })
+    if (!link) return NextResponse.json({ success: false, error: msg('This link no longer works — please contact the agency') }, { status: 404 })
 
     const { data: line } = await db
       .from('booking_supplier_status')
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('tenant_id', link.tenant_id)
       .eq('supplier_id', link.supplier_id)
       .maybeSingle()
-    if (!line || line.resource_kind === 'own') return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    if (!line || line.resource_kind === 'own') return NextResponse.json({ success: false, error: msg('Not found') }, { status: 404 })
 
     const result = await applySupplierAnswer(
       db, { tenantId: link.tenant_id, bookingId: line.booking_id, line, via: 'link' }, await request.json().catch(() => ({})),
@@ -36,6 +37,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, status: result.status })
   } catch (error) {
     console.error('[supplier page] error:', error)
-    return NextResponse.json({ success: false, error: 'Could not save — please try again' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not save — please try again') }, { status: 500 })
   }
 }

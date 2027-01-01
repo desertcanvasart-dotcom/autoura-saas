@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { adminDb } from '@/lib/supabase-server'
@@ -23,7 +24,7 @@ async function signedIn(request: NextRequest, db: SupabaseClient) {
 export async function GET(request: NextRequest) {
   const db = adminDb()
   const me = await signedIn(request, db)
-  if (!me) return NextResponse.json({ success: false, error: 'Please sign in again' }, { status: 401 })
+  if (!me) return NextResponse.json({ success: false, error: msg('Please sign in again') }, { status: 401 })
   const [{ data: profile }, { data: papers }] = await Promise.all([
     db.from('supplier_network_profiles').select('display_name, kinds, cities, languages, about, listed, verification_status, verification_note, verified_at')
       .eq('account_id', me.account.id).maybeSingle(),
@@ -49,19 +50,19 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const db = adminDb()
   const me = await signedIn(request, db)
-  if (!me) return NextResponse.json({ success: false, error: 'Please sign in again' }, { status: 401 })
+  if (!me) return NextResponse.json({ success: false, error: msg('Please sign in again') }, { status: 401 })
   const body = await request.json().catch(() => ({}))
   const { data: current } = await db.from('supplier_network_profiles')
     .select('display_name, kinds, verification_status').eq('account_id', me.account.id).maybeSingle()
 
   if (body.submit === true) {
-    if (!current) return NextResponse.json({ success: false, error: 'Save your profile first' }, { status: 409 })
-    if (current.verification_status === 'verified') return NextResponse.json({ success: false, error: 'Already verified' }, { status: 409 })
+    if (!current) return NextResponse.json({ success: false, error: msg('Save your profile first') }, { status: 409 })
+    if (current.verification_status === 'verified') return NextResponse.json({ success: false, error: msg('Already verified') }, { status: 409 })
     const { count } = await db.from('supplier_network_documents').select('id', { count: 'exact', head: true }).eq('account_id', me.account.id)
-    if (!count) return NextResponse.json({ success: false, error: 'Upload at least one paper (licence or vehicle papers) first' }, { status: 409 })
+    if (!count) return NextResponse.json({ success: false, error: msg('Upload at least one paper (licence or vehicle papers) first') }, { status: 409 })
     const { error } = await db.from('supplier_network_profiles')
       .update({ verification_status: 'pending', verification_note: null, updated_at: new Date().toISOString() }).eq('account_id', me.account.id)
-    if (error) return NextResponse.json({ success: false, error: 'Could not send — please try again' }, { status: 500 })
+    if (error) return NextResponse.json({ success: false, error: msg('Could not send — please try again') }, { status: 500 })
     await tellAutouraTeam(current.display_name as string)
     return NextResponse.json({ success: true, status: 'pending' })
   }
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
     ...(recheck ? { verification_status: 'pending', verified_at: null, verified_by: null } : {}),
   }
   const { error } = await db.from('supplier_network_profiles').upsert(row, { onConflict: 'account_id' })
-  if (error) return NextResponse.json({ success: false, error: 'Could not save — please try again' }, { status: 500 })
+  if (error) return NextResponse.json({ success: false, error: msg('Could not save — please try again') }, { status: 500 })
   if (recheck) await tellAutouraTeam(p.display_name)
   return NextResponse.json({ success: true, rechecking: recheck })
 }

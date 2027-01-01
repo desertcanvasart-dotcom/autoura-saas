@@ -1,4 +1,5 @@
-import { msg } from '@/lib/i18n/core'
+import { msg, resolveUiLanguage } from '@/lib/i18n/core'
+import { letterWords } from '@/lib/i18n/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { previewResponse } from '@/lib/email/email-preview'
 import { requireAuth } from '@/lib/supabase-server'
@@ -38,6 +39,7 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
   if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const { id, lineId } = await params
   const body = await request.json().catch(() => ({}))
+  const language = resolveUiLanguage(user?.user_metadata?.ui_language, null)
 
   const line = await loadRequestLine(supabase, id, lineId)
   if (!line) return NextResponse.json({ success: false, error: msg('Service booking not found') }, { status: 404 })
@@ -60,7 +62,7 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
     }
     if (body.channel === 'email' || preview) {
       // The same notice by email, sent now (the office pressed it).
-      const notice = await supplierNotice(supabase, { tenantId: tenant_id, userId: user?.id ?? null, userLabel: user?.email ?? null }, id, line, { kind: 'cancel' })
+      const notice = await supplierNotice(supabase, { tenantId: tenant_id, userId: user?.id ?? null, userLabel: user?.email ?? null, language }, id, line, { kind: 'cancel' })
       if (!notice.ok) return NextResponse.json({ success: false, error: notice.error }, { status: notice.status })
       if (preview) return previewResponse(notice.email)
       const sent = await notice.send()
@@ -68,14 +70,14 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
       return NextResponse.json({ success: true, told: true, emailed: sent.emailed })
     }
     const { data: tenant } = await supabase.from('tenants').select(REQUEST_TENANT_SELECT).eq('id', tenant_id).maybeSingle()
-    const message = cancelMessage(line, tenant?.company_name as string | null)
+    const message = cancelMessage(line, tenant?.company_name as string | null, await letterWords(language))
     const { phone, warning } = await supplierPhone(supabase, line.supplier_id as string | null, line.contact_phone as string | null, tenant?.operating_country as string | null)
     return NextResponse.json({ success: true, data: { message, phone, phone_warning: warning, whatsapp_url: waUrl(phone, message) } })
   }
 
   const askable = checkAskable(line)
   if (!askable.ok) return NextResponse.json({ success: false, error: askable.error }, { status: askable.status })
-  const actor = { tenantId: tenant_id, userId: user?.id ?? null, userLabel: user?.email ?? null }
+  const actor = { tenantId: tenant_id, userId: user?.id ?? null, userLabel: user?.email ?? null, language }
 
   if (body.sent === true && !preview) {
     const marked = await markRequestSent(supabase, actor, id, line, askable.status)

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getClientIdentifier } from '@/lib/rate-limit'
 import { checkSharedRateLimit } from '@/lib/rate-limit-shared'
@@ -9,7 +10,7 @@ import { checkSharedRateLimit } from '@/lib/rate-limit-shared'
 // up: a known supplier's number and a number nobody has hit the same limit
 // and get the same answer, so the limit itself can't tell them apart.
 
-export const SIGN_IN_SLOW_DOWN = 'Too many tries — please wait 15 minutes and try again'
+export const SIGN_IN_SLOW_DOWN = msg('Too many tries — please wait 15 minutes and try again')
 
 function tooMany(message: string, resetTime: number) {
   const retryAfter = Math.max(1, Math.ceil((resetTime - Date.now()) / 1000))
@@ -28,5 +29,5 @@ export async function supplierSignInLimited(request: NextRequest, phone: string,
 /** Taps on a supplier's reply link or own page, per address. */
 export async function supplierLinkLimited(request: NextRequest): Promise<NextResponse | null> {
   const byIp = await checkSharedRateLimit(`supplier-link:${getClientIdentifier(request)}`, 'supplierLink')
-  return byIp.success ? null : tooMany('Too many taps — please wait a minute and try again', byIp.resetTime)
+  return byIp.success ? null : tooMany(msg('Too many taps — please wait a minute and try again'), byIp.resetTime)
 }

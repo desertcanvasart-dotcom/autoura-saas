@@ -5,6 +5,7 @@ import { Link2, MessageCircle } from 'lucide-react'
 import { useI18n } from '@/components/i18n/LanguageProvider'
 import DaysOffEditor from '@/components/DaysOffEditor'
 import LoadError from '@/components/LoadError'
+import { linkIn } from '@/lib/i18n/core'
 
 // The supplier's own page (migration 449): one standing link listing every
 // request and job from this agency. Send it from the office's own WhatsApp
@@ -66,7 +67,7 @@ export default function SupplierPageLink({ supplierId, canEdit }: { supplierId: 
           </button>
         )}
         {link?.url && (
-          <button type="button" onClick={() => { void navigator.clipboard?.writeText(link.url ?? ''); setNote(t('Link copied')) }} className="text-xs text-blue-700 hover:underline">{t('Copy link')}</button>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(linkIn(link.url ?? '', language)); setNote(t('Link copied')) }} className="text-xs text-blue-700 hover:underline">{t('Copy link')}</button>
         )}
         {link && canEdit && (
           <button type="button" disabled={busy} onClick={stop} className="text-xs text-red-700 hover:underline disabled:opacity-50">{t('Switch off')}</button>

@@ -27,7 +27,7 @@ export function normalizeLoginPhone(input: unknown): { ok: true; phone: string }
   const raw = typeof input === 'string' ? input.trim().replace(/[\s\-().]/g, '') : ''
   const intl = raw.startsWith('+') ? raw.slice(1) : raw.startsWith('00') ? raw.slice(2) : null
   if (intl === null || !/^[0-9]{8,15}$/.test(intl)) {
-    return { ok: false, error: 'Type your number with the country code, for example +20 100 123 4567' }
+    return { ok: false, error: msg('Type your number with the country code, for example +20 100 123 4567') }
   }
   return { ok: true, phone: intl }
 }
@@ -79,11 +79,11 @@ type CodeRow = { code_hash: string; expires_at: string; attempts: number; used_a
  * parallel guesses can't all slip in under the cap.
  */
 export function canTryCode(row: CodeRow | null, typed: unknown, now: Date): CodeCheck {
-  if (!row || row.used_at) return { ok: false, error: 'Ask for a new code', spend: false }
-  if (Date.parse(row.expires_at) < now.getTime()) return { ok: false, error: 'That code has expired — ask for a new one', spend: false }
-  if (row.attempts >= CODE_MAX_ATTEMPTS) return { ok: false, error: 'Too many tries — ask for a new code', spend: false }
+  if (!row || row.used_at) return { ok: false, error: msg('Ask for a new code'), spend: false }
+  if (Date.parse(row.expires_at) < now.getTime()) return { ok: false, error: msg('That code has expired — ask for a new one'), spend: false }
+  if (row.attempts >= CODE_MAX_ATTEMPTS) return { ok: false, error: msg('Too many tries — ask for a new code'), spend: false }
   const code = typeof typed === 'string' ? typed.replace(/\s/g, '') : ''
-  if (!/^[0-9]{6}$/.test(code)) return { ok: false, error: 'Type the 6-digit code', spend: false }
+  if (!/^[0-9]{6}$/.test(code)) return { ok: false, error: msg('Type the 6-digit code'), spend: false }
   return { ok: true }
 }
 
@@ -95,11 +95,11 @@ export function checkLoginCode(
   now: Date,
 ): CodeCheck {
   const allowed = canTryCode(row, typed, now)
-  if (!allowed.ok || !row) return allowed.ok ? { ok: false, error: 'Ask for a new code', spend: false } : allowed
+  if (!allowed.ok || !row) return allowed.ok ? { ok: false, error: msg('Ask for a new code'), spend: false } : allowed
   const code = (typed as string).replace(/\s/g, '')
   const a = Buffer.from(hashLoginCode(code, accountId), 'hex')
   const b = Buffer.from(row.code_hash, 'hex')
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return { ok: false, error: 'That code is not right', spend: true }
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return { ok: false, error: msg('That code is not right'), spend: true }
   return { ok: true }
 }
 

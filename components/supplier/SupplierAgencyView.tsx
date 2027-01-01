@@ -1,3 +1,5 @@
+'use client'
+
 import type { PortalLine } from '@/lib/supplier-portal'
 import type { SupplierView } from '@/lib/supplier-reply-link'
 import { OWED_LABEL } from '@/lib/supplier-owed'
@@ -5,16 +7,12 @@ import { agencyDateTime } from '@/lib/agency-time'
 import type { SupplierAgencyData } from '@/lib/supplier-page-data'
 import ReplyButtons from '@/app/reply/[token]/ReplyButtons'
 import DaysOffEditor from '@/components/DaysOffEditor'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { formatAmount } from '@/lib/i18n/format'
 
 // One agency's bookings for a supplier: to answer, upcoming, days off, done,
 // what they're owed. Shared by the per-agency page (2A) and the signed-in
 // inbox (2B); only the endpoints the buttons post to differ.
-
-function when(l: PortalLine): string | null {
-  if (!l.date) return null
-  const d = new Date(`${l.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-  return l.time ? `${d} · ${l.time}` : d
-}
 
 function asView(l: PortalLine, operatorName: string, supplierName: string): SupplierView {
   return {
@@ -24,8 +22,6 @@ function asView(l: PortalLine, operatorName: string, supplierName: string): Supp
   }
 }
 
-const money = (amount: number, currency: string) => `${currency} ${amount.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-
 export default function SupplierAgencyView({
   data,
   answerUrl,
@@ -33,31 +29,37 @@ export default function SupplierAgencyView({
   daysOffBody,
 }: {
   data: SupplierAgencyData
-  /** Where a tap on a line posts. */
-  answerUrl: (lineId: string) => string
+  /** Where a tap on a line posts: this, then the line. */
+  answerUrl: string
   daysOffUrl: string
   /** Added to every days-off request (the inbox names the agency). */
   daysOffBody?: Record<string, unknown>
 }) {
+  const { t, date, language, locale } = useI18n()
   const { operatorName, supplierName, sections, daysOff, owed } = data
+  const day = (d: string, weekday?: 'short') => date(`${d}T00:00:00Z`, { weekday, day: 'numeric', month: 'short', timeZone: 'UTC' })
+  const when = (l: PortalLine) => (l.date ? `${day(l.date, 'short')}${l.time ? ` · ${l.time}` : ''}` : null)
+  const money = (amount: number, currency: string) => language === 'en'
+    ? `${currency} ${amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : formatAmount(amount, currency, language)
 
   const card = (l: PortalLine, answerable: boolean) => (
     <li key={l.id} className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
       <div>
-        <p className="font-semibold text-gray-900">{l.service}</p>
-        <p className="text-sm text-gray-600">{when(l) ?? 'Date to be confirmed'}</p>
+        <p className="font-semibold text-gray-900">{t(l.service)}</p>
+        <p className="text-sm text-gray-600">{when(l) ?? t('Date to be confirmed')}</p>
         <div className="mt-1 text-sm text-gray-700 space-y-0.5">
-          {l.pickup && <p>Pickup: {l.pickup}</p>}
-          {l.dropoff && <p>Drop-off: {l.dropoff}</p>}
-          {l.guests && <p>Guests: {l.guests}</p>}
-          {l.clientName && <p>Client: {l.clientName}</p>}
+          {l.pickup && <p>{t('Pickup: {place}', { place: l.pickup })}</p>}
+          {l.dropoff && <p>{t('Drop-off: {place}', { place: l.dropoff })}</p>}
+          {l.guests && <p>{t('Guests: {count}', { count: l.guests })}</p>}
+          {l.clientName && <p>{t('Client: {name}', { name: l.clientName })}</p>}
           {l.status === 'requested' && l.replyBy && (
-            <p className="text-amber-700">Please answer by {agencyDateTime(l.replyBy, data.timeZone)}</p>
+            <p className="text-amber-700">{t('Please answer by {when}', { when: agencyDateTime(l.replyBy, data.timeZone, locale) })}</p>
           )}
-          {!answerable && (l.plate || l.guideName) && <p>{l.plate ? `Car: ${l.plate}` : `Guide: ${l.guideName}`}{l.driverNote ? ` · Driver: ${l.driverNote}` : ''}</p>}
+          {!answerable && (l.plate || l.guideName) && <p>{l.plate ? t('Car: {plate}', { plate: l.plate }) : t('Guide: {name}', { name: l.guideName ?? '' })}{l.driverNote ? ` · ${t('Driver: {name}', { name: l.driverNote })}` : ''}</p>}
         </div>
       </div>
-      {answerable && <ReplyButtons token="" view={asView(l, operatorName, supplierName)} endpoint={answerUrl(l.id)} />}
+      {answerable && <ReplyButtons token="" view={asView(l, operatorName, supplierName)} endpoint={`${answerUrl}/${l.id}`} />}
     </li>
   )
 
@@ -70,30 +72,30 @@ export default function SupplierAgencyView({
 
   return (
     <div className="space-y-8">
-      {section('To answer', sections.requests, true, 'No requests waiting — thank you.')}
-      {section('Upcoming', sections.upcoming, true, 'Nothing booked yet.')}
+      {section(t('To answer'), sections.requests, true, t('No requests waiting — thank you.'))}
+      {section(t('Upcoming', undefined, 'jobs'), sections.upcoming, true, t('Nothing booked yet.'))}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Days you can’t work</h2>
-        <p className="text-sm text-gray-600">Mark them here and {operatorName} will see it before asking you.</p>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">{t('Days you can’t work')}</h2>
+        <p className="text-sm text-gray-600">{t('Mark them here and {name} will see it before asking you.', { name: operatorName })}</p>
         <DaysOffEditor url={daysOffUrl} who="supplier" initial={daysOff} extraBody={daysOffBody} />
       </section>
-      {section('Done', sections.done, false, 'Nothing in the last two months.')}
+      {section(t('Done', undefined, 'jobs'), sections.done, false, t('Nothing in the last two months.'))}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">What you’re owed</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">{t('What you’re owed')}</h2>
         {owed.unpaid.length > 0 && (
           <p className="rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm text-gray-900">
-            Not yet paid: <span className="font-semibold">{owed.unpaid.map(u => money(u.amount, u.currency)).join(' + ')}</span>
+            {t('Not yet paid:')} <span className="font-semibold">{owed.unpaid.map(u => money(u.amount, u.currency)).join(' + ')}</span>
           </p>
         )}
-        {owed.items.length === 0 ? <p className="text-sm text-gray-500">Nothing recorded yet.</p> : (
+        {owed.items.length === 0 ? <p className="text-sm text-gray-500">{t('Nothing recorded yet.')}</p> : (
           <ul className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100 text-sm">
             {owed.items.map(o => (
               <li key={o.id} className="px-4 py-2.5 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-gray-900 truncate">{o.service}</p>
+                  <p className="text-gray-900 truncate">{t(o.service)}</p>
                   <p className="text-xs text-gray-500">
-                    {o.date ? new Date(`${o.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''}
-                    {' · '}{OWED_LABEL[o.state]}{o.paidOn ? ` on ${new Date(`${o.paidOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}
+                    {o.date ? day(o.date) : ''}
+                    {' · '}{o.paidOn ? t('{state} on {day}', { state: t(OWED_LABEL[o.state]), day: day(o.paidOn) }) : t(OWED_LABEL[o.state])}
                   </p>
                 </div>
                 <span className={`flex-shrink-0 font-medium ${o.state === 'paid' ? 'text-green-700' : 'text-gray-900'}`}>{money(o.amount, o.currency)}</span>
@@ -101,7 +103,7 @@ export default function SupplierAgencyView({
             ))}
           </ul>
         )}
-        <p className="text-xs text-gray-500">Questions about a payment? Contact {operatorName}.</p>
+        <p className="text-xs text-gray-500">{t('Questions about a payment? Contact {name}.', { name: operatorName })}</p>
       </section>
     </div>
   )

@@ -2,6 +2,9 @@ import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase-server'
 import { isValidStaffToken, toStaffView } from '@/lib/staff-link'
 import TapButtons from './TapButtons'
+import LinkLanguage from '@/components/i18n/LinkLanguage'
+import Say from '@/components/i18n/Say'
+import { msg } from '@/lib/i18n/core'
 
 // The tap-link page: no login, the token is the credential (middleware opens
 // the path; this page 404s anything that does not resolve to an active link
@@ -57,21 +60,22 @@ export default async function StaffPage({ params }: { params: Promise<{ token: s
     (events ?? []) as Array<Record<string, unknown>>
   )
 
-  const fmtDate = (d: string | null) =>
-    d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null
+  const from = view.assignmentStart
+  const to = view.assignmentEnd && view.assignmentEnd !== from ? view.assignmentEnd : null
+  const day = (value: string) => ({ value, options: { day: 'numeric', month: 'short' } as const })
 
   return (
     <main className="min-h-screen bg-gray-50">
       <header className="bg-gray-900 text-white px-5 py-6">
-        <p className="text-xs uppercase tracking-widest text-gray-400">{view.operatorName}</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs uppercase tracking-widest text-gray-400">{view.operatorName}</p>
+          <LinkLanguage dark />
+        </div>
         <h1 className="text-xl font-semibold mt-1 text-white">{view.tripTitle}</h1>
         <p className="text-sm text-gray-300 mt-1">
-          Hi {view.memberName}
-          {view.assignmentStart && (
-            <> — your dates: {fmtDate(view.assignmentStart)}
-              {view.assignmentEnd && view.assignmentEnd !== view.assignmentStart && <> – {fmtDate(view.assignmentEnd)}</>}
-            </>
-          )}
+          {from && to ? <Say text={msg('Hi {name} — your dates: {from} – {to}')} vars={{ name: view.memberName }} days={{ from: day(from), to: day(to) }} />
+            : from ? <Say text={msg('Hi {name} — your dates: {from}')} vars={{ name: view.memberName }} days={{ from: day(from) }} />
+            : <Say text={msg('Hi {name}')} vars={{ name: view.memberName }} />}
         </p>
       </header>
       <div className="max-w-md mx-auto px-4 py-6">

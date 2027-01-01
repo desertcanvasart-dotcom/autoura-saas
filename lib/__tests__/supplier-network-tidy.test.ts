@@ -95,8 +95,7 @@ describe('panels say when they fail to load (SN-13)', () => {
     ['components/SupplierSignInRequests.tsx', 'suppliers asking to sign in'],
   ])('%s', (file, what) => {
     const src = read(file)
-    // Staff panels say it in the reader's language; the supplier's own page is English.
-    expect(src).toContain(file.startsWith('app/supplier-home/') ? `<LoadError compact what="${what}"` : `<LoadError compact what={t('${what}')}`)
+    expect(src).toContain(`<LoadError compact what={t('${what}')}`)
     expect(src).not.toContain('.catch(() => {})')
   })
 

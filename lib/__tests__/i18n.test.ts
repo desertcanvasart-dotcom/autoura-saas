@@ -1,3 +1,4 @@
+import { NETWORK_CITIES } from '@/lib/supplier-network-lists'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript'
@@ -20,6 +21,9 @@ const ROOT = join(__dirname, '../..')
  * on English typed straight into it fails this test.
  */
 const TRANSLATED = [
+  'app/staff/[token]/page.tsx', 'app/staff/[token]/TapButtons.tsx', 'app/reply/[token]/page.tsx', 'app/reply/[token]/ReplyButtons.tsx',
+  'app/supplier/[token]/page.tsx', 'app/supplier-home/page.tsx', 'app/supplier-home/NetworkJoin.tsx', 'app/supplier-home/SignOutButton.tsx',
+  'app/supplier-login/page.tsx', 'app/supplier-login/SignInForm.tsx', 'components/supplier/SupplierAgencyView.tsx',
   'app/error.tsx', 'app/global-error.tsx', 'components/NotFoundPage.tsx', 'app/invite/accept/page.tsx', 'app/signup/signup-content.tsx',
   'app/onboarding/onboarding-content.tsx', 'app/onboarding/steps/WelcomeStep.tsx', 'app/onboarding/steps/BusinessStep.tsx',
   'app/onboarding/steps/VocabularyStep.tsx', 'app/onboarding/steps/BrandingStep.tsx', 'app/onboarding/steps/TeamSetupStep.tsx',
@@ -375,7 +379,7 @@ const TRANSLATED = [
 ]
 
 /** The same in every language: names, keys, examples. */
-const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo',
+const SAME_EVERYWHERE = new Set(['Autoura', 'Autoura by Online Era', 'you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo',
   'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…', 'https://example.com',
   // Codes, names of fields and units, the same in every language.
   'km', 'pax', 'IATA', 'MS', 'WINTER10', 'booking_follow_up', 'POST', 'HTTP {}{}', 'X-Autoura-Signature', 'X-Autoura-Signature: t=unix,v1=hex', '`${t}.${rawBody}`', 'X-Request-Id', 'https://www.youragency.com', 'tours.youragency.com', 'Nile & Co Travel S.A.E.', '/tours/', 'id', 'sequence', 'v1'])
@@ -420,6 +424,8 @@ const FROM_SERVICES = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Dutch', 'Russian', 'Chinese', 'Korean', 'Not translated.',
   // The traveller's flight form, as the office reads it (components/flights/FlightsForm).
   ...FLIGHT_WORDS.map(k => TRIP_WORDS_EN[k]),
+  // The cities a supplier picks (lib/supplier-network-lists).
+  ...NETWORK_CITIES,
 ]
 
 function sources(dir: string): string[] {

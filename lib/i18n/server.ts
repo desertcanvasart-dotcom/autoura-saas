@@ -3,7 +3,13 @@
 // this: mark it with msg() and the screen translates it.
 
 import { formatAmount, formatDate } from './format'
-import { DICTIONARY_AREAS, ENGLISH, isUiLanguage, translate, translatePlural, type Dictionary, type TripWords } from './core'
+import { DICTIONARY_AREAS, ENGLISH, isUiLanguage, translate, translatePlural, type Dictionary, type LetterWords, type TripWords } from './core'
+
+/** The words a person's messages go out in: the language of their own screens. */
+export async function letterWords(language: unknown): Promise<LetterWords> {
+  const known = isUiLanguage(language) ? language : 'en'
+  return { ...(await serverWords(known)), language: known }
+}
 
 /** `language` is what the screen asked for; anything unknown is English. */
 export async function serverWords(language: unknown): Promise<TripWords> {
