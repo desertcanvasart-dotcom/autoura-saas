@@ -111,7 +111,7 @@ function Group({ group, onDone }: { group: DuplicateGroup; onDone: () => Promise
   }
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white" aria-label={`${t(group.why)}: ${group.clients.map(c => c.name).join(', ')}`}>
+    <section className="rounded-lg border border-gray-200 bg-white" aria-label={`${t(group.why)}: ${group.clients.map(c => person(c.name)).join(', ')}`}>
       <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-gray-900">{t(group.why)}</h2>
         <button type="button" disabled={busy} onClick={() => void run(() => send({ different: group.clients.map(c => c.id) }), t('Noted. They are not suggested again'))} className="text-sm text-gray-600 hover:text-gray-900 hover:underline disabled:opacity-50">

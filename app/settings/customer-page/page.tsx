@@ -321,7 +321,7 @@ export default function CustomerPageSettings() {
               <h2 className="text-sm font-semibold text-gray-900">{t('Included and not included')}</h2>
               <p className="text-xs text-gray-500 mt-0.5">{t('Lines added to every trip, on the quote page, the trip page, the quote PDF and the itinerary PDF. What each trip’s own services include is listed already. A line named like one already there replaces it. Write them in English: they are translated and approved with each quote. Links you already sent change too.')}</p>
             </div>
-            {([['alwaysIncluded', msg('Always included'), 'Bottled water', 'One bottle per person each day.'], ['neverIncluded', msg('Never included'), 'Drinks at restaurants', 'Unless clearly stated as included.']] as const).map(([key, title, exHeading, exText]) => {
+            {([['alwaysIncluded', msg('Always included'), msg('Bottled water'), msg('One bottle per person each day.')], ['neverIncluded', msg('Never included'), msg('Drinks at restaurants'), msg('Unless clearly stated as included.')]] as const).map(([key, title, exHeading, exText]) => {
               const lines = form[key]
               const change = (i: number, patch: Partial<Line>) => set({ [key]: lines.map((x, j) => (j === i ? { ...x, ...patch } : x)) } as Partial<Form>)
               return (
@@ -331,8 +331,8 @@ export default function CustomerPageSettings() {
                     {lines.map((l, i) => (
                       <div key={i} className="flex items-start gap-2">
                         <div className="flex-1 min-w-0 space-y-1.5">
-                          <input className="block w-full rounded-md border-gray-300 text-sm" maxLength={80} placeholder={exHeading} aria-label={t('{title}, line {n}', { title: t(title), n: i + 1 })} value={l.heading} onChange={e => change(i, { heading: e.target.value })} />
-                          <input className="block w-full rounded-md border-gray-300 text-sm" maxLength={240} placeholder={t('{example} (optional)', { example: exText })} aria-label={t('{title}, explanation {n}', { title: t(title), n: i + 1 })} value={l.text} onChange={e => change(i, { text: e.target.value })} />
+                          <input className="block w-full rounded-md border-gray-300 text-sm" maxLength={80} placeholder={t(exHeading)} aria-label={t('{title}, line {n}', { title: t(title), n: i + 1 })} value={l.heading} onChange={e => change(i, { heading: e.target.value })} />
+                          <input className="block w-full rounded-md border-gray-300 text-sm" maxLength={240} placeholder={t('{example} (optional)', { example: t(exText) })} aria-label={t('{title}, explanation {n}', { title: t(title), n: i + 1 })} value={l.text} onChange={e => change(i, { text: e.target.value })} />
                           <label className="flex items-center gap-2 text-xs text-gray-600">
                             <input type="checkbox" checked={l.vehicleOnly} onChange={e => change(i, { vehicleOnly: e.target.checked })} />
                             {t('Only on trips with a vehicle')}

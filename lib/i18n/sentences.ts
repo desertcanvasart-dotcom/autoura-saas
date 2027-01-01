@@ -46,7 +46,7 @@ export function sentenceFinder(phrases: readonly string[], locale: string, look:
 
   /** The sentence in the reader's language; undefined when it is none of ours. */
   function find(text: string): string | undefined {
-    if (text.length > 1500) return undefined
+    if (typeof text !== 'string' || !text || text.length > 1500) return undefined
     if (seen.has(text)) return seen.get(text)
     let said: string | undefined
     for (const p of list) {

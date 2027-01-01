@@ -4,9 +4,11 @@ import { useState, useCallback } from 'react'
 import { PenSquare } from 'lucide-react'
 import { UnifiedConversationList, UnifiedMessageThread, ComposeEmailModal } from '@/components/unified'
 import { useAuth } from '@/app/contexts/AuthContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 export default function UnifiedCommunicationsPage() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const [selectedConversation, setSelectedConversation] = useState<any>(null)
   const [showCompose, setShowCompose] = useState(false)
 
@@ -32,7 +34,7 @@ export default function UnifiedCommunicationsPage() {
         <button
           onClick={() => setShowCompose(true)}
           className="absolute bottom-5 right-5 w-12 h-12 bg-primary-500 text-white rounded-full shadow-lg hover:bg-[#566b3c] transition-all flex items-center justify-center z-10"
-          title="Compose Email"
+          title={t('Compose Email')}
         >
           <PenSquare className="w-5 h-5" />
         </button>

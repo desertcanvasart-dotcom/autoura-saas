@@ -1,12 +1,13 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { createClient } from '@/app/supabase'
 import {
   DICTIONARY_AREAS,
   REMEMBERED_LANGUAGE as STORED,
+  msg,
   UI_LANGUAGES,
   isUiLanguage,
   resolveUiLanguage,
@@ -55,6 +56,13 @@ export function ScreenLanguage({ children }: { children: React.ReactNode }) {
   const outside = useI18n()
   return <LanguageContext.Provider value={onScreen ?? outside}>{children}</LanguageContext.Provider>
 }
+
+// The browser tab's titles. The server writes them in English, before it can
+// know the reader's language, so the screen says them again in its own.
+const TAB_TITLES = new Set([
+  msg('Autoura — Run Your Whole Travel Agency from One Place'), msg('Ops'), msg('Page not found'),
+  msg('Supplier sign-in'), msg('Trip cash'), msg('Your bookings'),
+])
 
 const loaded = new Map<UiLanguage, Promise<Dictionary>>()
 
@@ -127,6 +135,31 @@ export function LanguageProvider({ enabled, children }: { enabled: boolean; chil
   }, [wanted])
 
   useEffect(() => { document.documentElement.lang = current.language }, [current.language])
+
+  // Each title this screen translated, to put the English back with the language.
+  const titles = useRef(new Map<string, string>())
+  useEffect(() => {
+    const said = titles.current
+    const apply = () => {
+      const now = document.title
+      if (current.language === 'en') {
+        const english = said.get(now)
+        if (english) document.title = english
+        return
+      }
+      // "Ops · Autoura": the page's own words, then the product's name.
+      const [name, ...rest] = now.split(' · ')
+      if (!TAB_TITLES.has(name)) return
+      const own = [translate(current.dict, name), ...rest].join(' · ')
+      if (own === now) return
+      said.set(own, now)
+      document.title = own
+    }
+    apply()
+    const watch = new MutationObserver(apply)
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [current])
 
   const value = useMemo<I18n>(() => ({
     ...english(current.dict, current.language),

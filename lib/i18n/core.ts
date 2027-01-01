@@ -59,6 +59,8 @@ export const finders = new WeakMap<Dictionary, (english: string) => string | und
  * then holds "context::English".
  */
 export function translate(dict: Dictionary, english: string, vars?: Vars, context?: string): string {
+  // An empty label (a value the screen has no word for) is shown as it is.
+  if (!english) return english
   const entry = (context ? dict[`${context}::${english}`] : undefined) ?? dict[english]
   if (typeof entry === 'string') return fill(entry, vars)
   return (vars ? undefined : finders.get(dict)?.(english)) ?? fill(english, vars)
