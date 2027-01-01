@@ -69,6 +69,8 @@ const TRANSLATED = [
   'components/inbox/TranslatableEmail.tsx',
   'components/email/RichTextEditor.tsx',
   'components/unified/ChannelBadge.tsx',
+  'app/communications/page.tsx', 'components/unified/UnifiedConversationList.tsx', 'components/unified/UnifiedMessageThread.tsx',
+  'components/unified/EmailReplyComposer.tsx', 'app/contexts/ToastContext.tsx',
   'components/unified/EmailAttachments.tsx',
   'components/unified/UnifiedConversationComposer.tsx',
   'components/unified/WebsiteCompose.tsx',

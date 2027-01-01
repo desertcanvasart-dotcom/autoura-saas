@@ -5,6 +5,8 @@ import { swapSignatureBlock } from '@/lib/email/signature'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Loader2, RefreshCw, X, Check, Send, Paperclip, PenLine } from 'lucide-react'
 import dynamic from 'next/dynamic'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { CONFIDENCE } from '@/lib/copilot-words'
 import RichReplyEditor, { plainTextToHtml, htmlToPlainText } from './RichReplyEditor'
 
 // Loaded when it is opened: one copy for every screen, outside the pages' own code.
@@ -52,6 +54,7 @@ const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024   // 10MB per file — Gmail pract
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024        // 24MB combined — Gmail hard limit is 25MB
 
 export default function EmailReplyComposer({ conversation, userId, onSent }: Props) {
+  const { t, tn } = useI18n()
   const [subject, setSubject] = useState('')
   // Cc / Bcc, revealed on request — most replies have neither.
   const [cc, setCc] = useState('')
@@ -153,7 +156,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setPanelError(data.error || 'Failed to generate drafts')
+        setPanelError(t(data.error || 'Failed to generate drafts'))
         setDrafts([])
       } else {
         setDrafts(data.drafts || [])
@@ -163,7 +166,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
         setFromPregenerate(false)
       }
     } catch (e: any) {
-      setPanelError(e?.message || 'Network error')
+      setPanelError(e?.message || t('Network error'))
     } finally {
       setGenerating(false)
     }
@@ -217,12 +220,12 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
 
     for (const file of Array.from(files)) {
       if (file.size > MAX_ATTACHMENT_BYTES) {
-        setAttachErr(`"${file.name}" exceeds 10MB`)
+        setAttachErr(t('“{name}” exceeds 10MB', { name: file.name }))
         continue
       }
       const projected = next.reduce((sum, a) => sum + a.size, 0) + file.size
       if (projected > MAX_TOTAL_BYTES) {
-        setAttachErr(`Total attachments would exceed 24MB`)
+        setAttachErr(t('Total attachments would exceed 24MB'))
         break
       }
       const data = await fileToBase64(file)
@@ -281,15 +284,15 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
       if (res.status === 409 && data.conflict) {
         // Somebody answered first, or this is the same text again. The person
         // sending decides — nothing is sent until they say so.
-        if (window.confirm(`${data.error}`)) {
+        if (window.confirm(t(String(data.error)))) {
           setSending(false)
           return send(true)
         }
-        setSendError(data.error || 'Not sent')
+        setSendError(t(data.error || 'Not sent'))
         return
       }
       if (!res.ok || !data.success) {
-        setSendError(data.error || 'Send failed')
+        setSendError(t(data.error || 'Send failed'))
         return
       }
       // Sent: the next reply is a new attempt.
@@ -301,7 +304,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
       setAcceptedDraftId(null)
       onSent?.()
     } catch (e: any) {
-      setSendError(e?.message || 'Network error')
+      setSendError(e?.message || t('Network error'))
     } finally {
       setSending(false)
     }
@@ -322,33 +325,33 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
         <div className="px-4 py-2 flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs">
             <Sparkles className="w-3.5 h-3.5 text-primary-600" />
-            <span className="font-medium text-gray-700">AI Copilot</span>
+            <span className="font-medium text-gray-700">{t('AI Copilot')}</span>
             {tone && <span className="text-gray-400">· {tone}</span>}
             {retrievedCount > 0 && (
               <span className="text-primary-600 bg-primary-50 border border-primary-100 rounded-full px-1.5 py-0.5 text-xs">
-                {retrievedCount} memory match{retrievedCount === 1 ? '' : 'es'}
+                {tn(retrievedCount, { one: '{count} memory match', other: '{count} memory matches' })}
               </span>
             )}
             {fromPregenerate && drafts.length > 0 && (
               <span className="text-green-700 bg-green-50 border border-green-100 rounded-full px-1.5 py-0.5 text-xs">
-                ready
+                {t('ready')}
               </span>
             )}
           </div>
           <div className="flex items-center gap-1">
             {drafts.length > 0 && (
-              <button onClick={() => generate(true)} disabled={generating} className="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 px-2 py-1 rounded disabled:opacity-50" title="Regenerate with different angles">
+              <button onClick={() => generate(true)} disabled={generating} className="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 px-2 py-1 rounded disabled:opacity-50" title={t('Regenerate with different angles')}>
                 <RefreshCw className={`w-3 h-3 ${generating ? 'animate-spin' : ''}`} />
-                Regenerate
+                {t('Regenerate')}
               </button>
             )}
             {drafts.length === 0 && (
               <button onClick={() => generate(false)} disabled={generating} className="flex items-center gap-1.5 text-xs bg-primary-600 text-white px-3 py-1.5 rounded-full hover:bg-primary-700 disabled:opacity-50">
-                {generating ? (<><Loader2 className="w-3 h-3 animate-spin" />Thinking...</>) : (<><Sparkles className="w-3 h-3" />Suggest Reply</>)}
+                {generating ? (<><Loader2 className="w-3 h-3 animate-spin" />{t('Thinking...')}</>) : (<><Sparkles className="w-3 h-3" />{t('Suggest Reply')}</>)}
               </button>
             )}
             {drafts.length > 0 && (
-              <button onClick={dismissAll} className="p-1 text-gray-400 hover:text-gray-600 rounded" title="Dismiss all">
+              <button onClick={dismissAll} className="p-1 text-gray-400 hover:text-gray-600 rounded" title={t('Dismiss all')}>
                 <X className="w-4 h-4" />
               </button>
             )}
@@ -363,15 +366,15 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
               <div key={d.id} className="rounded-lg border border-primary-100 bg-white p-3">
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Option {idx + 1}</span>
+                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t('Option {n}', { n: idx + 1 })}</span>
                     {d.ai_confidence && (
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>{d.ai_confidence}</span>
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>{t(CONFIDENCE[d.ai_confidence] ?? d.ai_confidence)}</span>
                     )}
                     {d.ai_flags?.subject && <span className="text-xs text-gray-500 truncate">{d.ai_flags.subject}</span>}
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
                     <button onClick={() => accept(d)} className="flex items-center gap-1 text-xs bg-primary-500 text-white px-2.5 py-1 rounded-full hover:bg-[#566b3c]">
-                      <Check className="w-3 h-3" />Use
+                      <Check className="w-3 h-3" />{t('Use')}
                     </button>
                     <button onClick={() => dismiss(d.id)} className="p-1 text-gray-400 hover:text-red-500 rounded">
                       <X className="w-3.5 h-3.5" />
@@ -390,35 +393,35 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
       {/* Reply compose */}
       <div className="p-4 space-y-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500 w-14">To</span>
+          <span className="text-xs text-gray-500 w-14">{t('To')}</span>
           <input value={conversation.client_email || ''} readOnly className="flex-1 text-sm px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-700" />
           {!showCopies && (
             <button type="button" onClick={() => setShowCopies(true)} className="text-xs text-gray-500 hover:text-gray-800 px-1">
-              Cc/Bcc
+              {t('Cc/Bcc')}
             </button>
           )}
         </div>
         {showCopies && (
           <>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 w-14">Cc</span>
-              <input value={cc} onChange={(e) => setCc(e.target.value)} aria-label="Cc" placeholder="Copy to" className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
+              <span className="text-xs text-gray-500 w-14">{t('Cc')}</span>
+              <input value={cc} onChange={(e) => setCc(e.target.value)} aria-label={t('Cc')} placeholder={t('Copy to')} className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 w-14">Bcc</span>
-              <input value={bcc} onChange={(e) => setBcc(e.target.value)} aria-label="Bcc" placeholder="Blind copy" className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
+              <span className="text-xs text-gray-500 w-14">{t('Bcc')}</span>
+              <input value={bcc} onChange={(e) => setBcc(e.target.value)} aria-label={t('Bcc')} placeholder={t('Blind copy')} className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
             </div>
           </>
         )}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500 w-14">Subject</span>
+          <span className="text-xs text-gray-500 w-14">{t('Subject')}</span>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
         </div>
 
         <RichReplyEditor
           html={bodyHtml}
           onChange={setBodyHtml}
-          placeholder="Write your reply…"
+          placeholder={t('Write your reply…')}
           minHeight={200}
         />
 
@@ -436,7 +439,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
               </span>
             ))}
             <span className="text-xs text-gray-400 self-center">
-              {formatBytes(totalAttachBytes)} total
+              {t('{size} total', { size: formatBytes(totalAttachBytes) })}
             </span>
           </div>
         )}
@@ -448,7 +451,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 cursor-pointer px-2 py-1 rounded hover:bg-gray-50">
               <Paperclip className="w-3.5 h-3.5" />
-              <span>Attach</span>
+              <span>{t('Attach')}</span>
               <input type="file" multiple className="hidden" onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
             </label>
             {signatures.length > 0 && (
@@ -459,9 +462,9 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
                   onChange={(e) => setSignatureId(e.target.value || null)}
                   className="bg-transparent text-xs focus:outline-none"
                 >
-                  <option value="">No signature</option>
+                  <option value="">{t('No signature')}</option>
                   {signatures.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}{s.is_default ? ' (default)' : ''}</option>
+                    <option key={s.id} value={s.id}>{s.is_default ? t('{name} (default)', { name: s.name }) : s.name}</option>
                   ))}
                 </select>
               </div>
@@ -473,9 +476,9 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
             onClick={() => setShowPreview(true)}
             disabled={!canSend}
             className="text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-            title="See the email as it will arrive, before sending"
+            title={t('See the email as it will arrive, before sending')}
           >
-            Preview
+            {t('Preview')}
           </button>
           <button
             onClick={() => send()}
@@ -483,7 +486,7 @@ export default function EmailReplyComposer({ conversation, userId, onSent }: Pro
             className="flex items-center gap-1.5 bg-primary-500 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-[#566b3c] disabled:opacity-50"
           >
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            {sending ? 'Sending…' : 'Send reply'}
+            {sending ? t('Sending…') : t('Send reply')}
           </button>
           </div>
           {showPreview && (

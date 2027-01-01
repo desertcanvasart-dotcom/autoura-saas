@@ -778,7 +778,7 @@ export default function TenantSettingsPage() {
               >
                 <option value="">{t('Not set (UTC)')}</option>
                 {TIMEZONES.filter(tz => tz.value !== 'UTC').map(tz => (
-                  <option key={tz.value} value={tz.value}>{tz.label}</option>
+                  <option key={tz.value} value={tz.value}>{t(tz.label)}</option>
                 ))}
                 {companyTimezone && !TIMEZONES.some(tz => tz.value === companyTimezone) && (
                   <option value={companyTimezone}>{companyTimezone}</option>

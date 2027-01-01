@@ -5,6 +5,7 @@ import { RefreshCw, Loader2, Mail, Archive, User } from 'lucide-react'
 import ChannelBadge from './ChannelBadge'
 import { showToast } from '@/app/contexts/ToastContext'
 import { syncSummary } from '@/lib/email/sync-summary'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Conversation {
   /** Set while a customer is waiting on us (migration 366). */
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export default function UnifiedConversationList({ onSelectConversation, selectedConversationId, userId }: Props) {
+  const { t, tn } = useI18n()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -64,10 +66,10 @@ export default function UnifiedConversationList({ onSelectConversation, selected
       })
       // The answer was ignored, so a refused sync looked like "no new mail".
       const data = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}` }))
-      const summary = syncSummary(res.ok, data)
+      const summary = syncSummary(res.ok, data, { t, tn })
       showToast(summary.kind, summary.text)
     } catch (err) {
-      showToast('error', `Sync failed: ${err instanceof Error ? err.message : 'network error'}`)
+      showToast('error', t('Sync failed: {reason}', { reason: err instanceof Error ? err.message : t('network error') }))
     } finally {
       await fetchConversations()
       setSyncing(false)
@@ -89,27 +91,27 @@ export default function UnifiedConversationList({ onSelectConversation, selected
       {/* Header */}
       <div className="px-4 py-3 border-b border-gray-200">
         <div className="flex items-center justify-between mb-2">
-          <h2 className="font-semibold text-gray-800">Email Conversations</h2>
+          <h2 className="font-semibold text-gray-800">{t('Email Conversations')}</h2>
           <button
             onClick={() => setAwaitingOnly(v => !v)}
             className={`text-xs px-2 py-1 rounded-lg font-medium mr-auto ml-2 ${
               awaitingOnly ? 'bg-amber-100 text-amber-800' : 'text-gray-500 hover:bg-gray-100'
             }`}
-            title="Conversations a customer is waiting on"
+            title={t('Conversations a customer is waiting on')}
           >
-            Waiting on us
+            {t('Waiting on us')}
           </button>
           <button onClick={handleSync} disabled={syncing} className="p-1.5 text-gray-400 hover:text-primary-500 rounded-lg hover:bg-gray-100">
             {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           </button>
         </div>
         <div className="relative">
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..." className="w-full pl-3 pr-3 py-1.5 text-sm bg-gray-100 border-none rounded-lg focus:bg-white focus:ring-1 focus:ring-primary-500 outline-none" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Search...')} className="w-full pl-3 pr-3 py-1.5 text-sm bg-gray-100 border-none rounded-lg focus:bg-white focus:ring-1 focus:ring-primary-500 outline-none" />
         </div>
         <div className="flex gap-1 mt-2">
-          <button onClick={() => setFilter('active')} className={`px-2.5 py-1 text-xs rounded-full ${filter === 'active' ? 'bg-primary-500 text-white' : 'text-gray-500 hover:bg-gray-100'}`}>Active</button>
+          <button onClick={() => setFilter('active')} className={`px-2.5 py-1 text-xs rounded-full ${filter === 'active' ? 'bg-primary-500 text-white' : 'text-gray-500 hover:bg-gray-100'}`}>{t('Active', undefined, 'conversations')}</button>
           <button onClick={() => setFilter('archived')} className={`px-2.5 py-1 text-xs rounded-full ${filter === 'archived' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:bg-primary-700'}`}>
-            <Archive className="w-3 h-3 inline mr-1" />Archived
+            <Archive className="w-3 h-3 inline mr-1" />{t('Archived', undefined, 'conversations')}
           </button>
         </div>
       </div>
@@ -121,7 +123,7 @@ export default function UnifiedConversationList({ onSelectConversation, selected
         ) : conversations.length === 0 ? (
           <div className="text-center py-12 text-gray-400 text-sm">
             <Mail className="w-8 h-8 mx-auto mb-2 opacity-40" />
-            No conversations found
+            {t('No conversations found')}
           </div>
         ) : (
           conversations.map(conv => (
@@ -137,7 +139,7 @@ export default function UnifiedConversationList({ onSelectConversation, selected
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <User className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                     <span className="text-sm font-medium text-gray-800 truncate">
-                      {conv.client?.full_name || conv.client_name || conv.client_email || 'Unknown'}
+                      {conv.client?.full_name || conv.client_name || conv.client_email || t('Unknown')}
                     </span>
                     {conv.unread_count > 0 && (
                       <span className="bg-primary-500 text-white text-xs w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0">{conv.unread_count}</span>
@@ -146,11 +148,11 @@ export default function UnifiedConversationList({ onSelectConversation, selected
                         customer's FIRST unanswered message. */}
                     {conv.awaiting_reply_since && (
                       <span className="bg-amber-100 text-amber-800 text-xs px-1.5 py-0.5 rounded-full flex-shrink-0 font-medium">
-                        Waiting {timeAgo(conv.awaiting_reply_since)}
+                        {t('Waiting {time}', { time: timeAgo(conv.awaiting_reply_since) })}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-medium text-gray-700 truncate">{conv.subject || '(no subject)'}</p>
+                  <p className="text-xs font-medium text-gray-700 truncate">{conv.subject || t('(no subject)')}</p>
                   <p className="text-xs text-gray-400 truncate mt-0.5">{conv.last_message_snippet}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">

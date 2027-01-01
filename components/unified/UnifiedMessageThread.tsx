@@ -7,6 +7,7 @@ import EmailAttachments from './EmailAttachments'
 import { useAuth } from '@/app/contexts/AuthContext'
 import LinkedText from '@/components/inbox/LinkedText'
 import { renderEmailHtml } from '@/lib/email/render-body'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Message {
   id: string
@@ -41,6 +42,7 @@ interface Props {
 
 export default function UnifiedMessageThread({ conversation, onConversationUpdate }: Props) {
   const { user } = useAuth()
+  const { t, date } = useI18n()
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -91,27 +93,27 @@ export default function UnifiedMessageThread({ conversation, onConversationUpdat
       <div className="flex-1 flex items-center justify-center bg-gray-50">
         <div className="text-center text-gray-400">
           <Mail className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Select a conversation to view messages</p>
+          <p className="text-sm">{t('Select a conversation to view messages')}</p>
         </div>
       </div>
     )
   }
 
-  const formatDate = (date: string) => new Date(date).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const formatDate = (sent: string) => date(sent, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
   return (
     <div className="flex-1 flex flex-col bg-white">
       {/* Thread header */}
       <div className="px-5 py-3 border-b border-gray-200 flex items-center justify-between">
         <div className="min-w-0">
-          <h3 className="font-semibold text-gray-800 truncate">{conversation.subject || '(no subject)'}</h3>
+          <h3 className="font-semibold text-gray-800 truncate">{conversation.subject || t('(no subject)')}</h3>
           <p className="text-xs text-gray-500 flex items-center gap-1">
             <User className="w-3 h-3" />
             {conversation.client?.full_name || conversation.client_name || conversation.client_email}
           </p>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={handleArchive} className="p-1.5 text-gray-400 hover:text-gray-600 rounded" title="Archive">
+          <button onClick={handleArchive} className="p-1.5 text-gray-400 hover:text-gray-600 rounded" title={t('Archive')}>
             <Archive className="w-4 h-4" />
           </button>
         </div>
@@ -122,7 +124,7 @@ export default function UnifiedMessageThread({ conversation, onConversationUpdat
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
         ) : messages.length === 0 ? (
-          <div className="text-center py-12 text-gray-400 text-sm">No messages yet</div>
+          <div className="text-center py-12 text-gray-400 text-sm">{t('No messages yet')}</div>
         ) : (
           messages.map(msg => (
             <div key={msg.id} className={`flex ${msg.direction === 'outbound' ? 'justify-end' : 'justify-start'}`}>
@@ -133,7 +135,7 @@ export default function UnifiedMessageThread({ conversation, onConversationUpdat
               }`}>
                 <div className="flex items-center justify-between gap-3 mb-1">
                   <span className="text-xs font-medium text-gray-700 truncate">
-                    {msg.direction === 'outbound' ? 'You' : msg.from_address.split('<')[0].trim() || msg.from_address}
+                    {msg.direction === 'outbound' ? t('You') : msg.from_address.split('<')[0].trim() || msg.from_address}
                   </span>
                   <span className="text-xs text-gray-400 whitespace-nowrap">{formatDate(msg.sent_at)}</span>
                 </div>

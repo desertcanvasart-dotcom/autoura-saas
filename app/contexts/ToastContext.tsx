@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
@@ -66,6 +67,7 @@ const TOAST_STYLES: Record<ToastType, { ring: string; icon: typeof Info; iconCol
  * Renders the toast stack. Mount once, near the root (app/layout.tsx).
  */
 export function Toaster() {
+  const close = useI18n().t('Close')
   const [toasts, setToasts] = useState<Toast[]>([])
   // id → remaining ms; timers live here so hover can freeze and resume them.
   const timers = useRef<Map<number, { handle: ReturnType<typeof setTimeout>; expiresAt: number }>>(new Map())
@@ -137,7 +139,7 @@ export function Toaster() {
             <button
               onClick={() => dismiss(t.id)}
               className="flex-shrink-0 text-gray-400 hover:text-gray-600"
-              aria-label="Dismiss"
+              aria-label={close}
             >
               <X className="w-4 h-4" />
             </button>
