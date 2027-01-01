@@ -7,7 +7,7 @@
 // up to five reviews (Google's limit), credited and linked as Google asks
 // (lib/publish/reviews.ts). Real reviews only — nothing is written here.
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Star, Search } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
@@ -35,8 +35,10 @@ export default function PublishReviewsPage() {
   const [hits, setHits] = useState<Hit[]>([])
   const [busy, setBusy] = useState(false)
 
-  const load = () => call('/api/publish/reviews').then(setState).catch(e => showToast('error', t(e.message)))
-  useEffect(() => { load() }, [])
+  const latestT = useRef(t)
+  useEffect(() => { latestT.current = t }, [t])
+  const load = useCallback(() => call('/api/publish/reviews').then(setState).catch(e => showToast('error', latestT.current(e.message))), [])
+  useEffect(() => { load() }, [load])
 
   async function search() {
     setBusy(true)

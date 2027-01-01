@@ -8,7 +8,7 @@
 // its pages (lib/publish/embed.ts). Prices stay live, text stays approved,
 // enquiries land in Autoura. Managers change the settings; everyone may look.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Code2, Copy, RefreshCw, Save } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
@@ -48,10 +48,12 @@ export default function PublishEmbedPage() {
   const [feed, setFeed] = useState<{ exists: boolean; prefix: string | null; createdAt: string | null } | null>(null)
   const [freshKey, setFreshKey] = useState<string | null>(null)
 
-  async function load() {
+  const latestT = useRef(t)
+  useEffect(() => { latestT.current = t }, [t])
+  const load = useCallback(async () => {
     const [s, o, fk] = await Promise.all([fetch('/api/publish/embed').then(r => r.json()), fetch('/api/publish/overview').then(r => r.json()), fetch('/api/publish/feed-key').then(r => r.json())])
     if (fk.success) setFeed(fk.data)
-    if (!s.success) return showToast('error', t(s.error))
+    if (!s.success) return showToast('error', latestT.current(s.error))
     setSettings(s.data)
     setOriginsText(s.data.origins.join('\n'))
     if (o.success) {
@@ -61,8 +63,8 @@ export default function PublishEmbedPage() {
         published: p.publish_page_locales.filter(l => l.is_published).map(l => l.language),
       })))
     }
-  }
-  useEffect(() => { load() }, [])
+  }, [])
+  useEffect(() => { load() }, [load])
 
   async function save(newKey = false) {
     if (newKey && !confirm(t('Make a new key? The code already on your website stops working until you replace it.'))) return
