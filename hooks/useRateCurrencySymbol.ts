@@ -16,7 +16,9 @@
 
 import { useCallback } from 'react'
 import { useTenant } from '@/app/contexts/TenantContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 import { getCurrencySymbol } from '@/lib/currency'
+import { formatNumber } from '@/lib/i18n/format'
 
 export function useRateCurrency(rateCurrency?: string | null): {
   code: string
@@ -56,6 +58,8 @@ export function useRateRowFormat(): {
   const { tenant } = useTenant()
   const tenantCurrency = (tenant as { rates_currency?: string | null } | null)?.rates_currency
 
+  const { language } = useI18n()
+
   const fmtRate = useCallback(
     (
       amount: number | null | undefined,
@@ -64,12 +68,20 @@ export function useRateRowFormat(): {
     ) => {
       const code = row?.rate_currency || tenantCurrency || 'EUR'
       const n = Number(amount ?? 0)
+      const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+      if (language !== 'en') {
+        try {
+          return formatNumber(n, language, { style: 'currency', currency: code, useGrouping: 'always', ...digits })
+        } catch {
+          return `${formatNumber(n, language, digits)} ${code}` // a code Intl does not know
+        }
+      }
       return `${getCurrencySymbol(code)}${n.toLocaleString('en-US', {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,
       })}`
     },
-    [tenantCurrency]
+    [tenantCurrency, language]
   )
 
   // A null average means "these rows are in different currencies" — see

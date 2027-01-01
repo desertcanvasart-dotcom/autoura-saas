@@ -4,6 +4,7 @@
 // Airport staff collection operations: GET all, POST new
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       console.error('Error fetching airport staff:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch airport staff' },
+        { success: false, error: msg('Failed to fetch airport staff') },
         { status: 500 }
       )
     }
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error in airport staff GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     if (!body.name || !body.airport_location || !body.phone) {
       return NextResponse.json(
-        { success: false, error: 'Name, airport location, and phone are required' },
+        { success: false, error: msg('Name, airport location, and phone are required') },
         { status: 400 }
       )
     }
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('Error creating airport staff:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to create airport staff' },
+        { success: false, error: msg('Failed to create airport staff') },
         { status: 500 }
       )
     }
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error in airport staff POST:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }

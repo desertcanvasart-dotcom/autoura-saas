@@ -31,6 +31,8 @@ import {
   Wine,
   HandCoins
 } from 'lucide-react'
+import { useResourceWords } from '@/components/suppliers/useResourceWords'
+import { msg } from '@/lib/i18n/core'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { useDestinationCities } from '@/hooks/useDestinationCities'
 import { useVocabulary } from '@/hooks/useVocabulary'
@@ -89,6 +91,23 @@ interface Toast {
   message: string
 }
 
+// How a message comes in, from the right.
+const SLIDE_IN = `
+        @keyframes slide-in {
+          from {
+            transform: translateX(100%);
+            opacity: 0;
+          }
+          to {
+            transform: translateX(0);
+            opacity: 1;
+          }
+        }
+        .animate-slide-in {
+          animation: slide-in 0.3s ease-out;
+        }
+      `
+
 type ViewMode = 'table' | 'cards' | 'compact'
 
 // ============================================
@@ -133,6 +152,7 @@ function ToastNotification({ toast, onClose }: { toast: Toast; onClose: () => vo
 // ============================================
 
 export default function RestaurantsContent() {
+  const { t, tn, english, restaurantKind, eur, percent } = useResourceWords()
   const { cities: cityOptions } = useDestinationCities()
   const { items: mealTypeItems } = useVocabulary('meal_type')
   const dialog = useConfirmDialog()
@@ -193,7 +213,7 @@ export default function RestaurantsContent() {
   }
 
   const removeToast = (id: string) => {
-    setToasts(prev => prev.filter(t => t.id !== id))
+    setToasts(prev => prev.filter(toast => toast.id !== id))
   }
 
   // Fetch restaurants
@@ -207,7 +227,7 @@ export default function RestaurantsContent() {
       setLoading(false)
     } catch (error) {
       console.error('Error fetching restaurants:', error)
-      showToast('error', 'Failed to load restaurants')
+      showToast('error', t('Failed to load restaurants'))
       setLoading(false)
     }
   }
@@ -352,21 +372,21 @@ export default function RestaurantsContent() {
       const data = await response.json()
       
       if (data.success) {
-        showToast('success', editingRestaurant ? `${formData.name} updated successfully!` : `${formData.name} created successfully!`)
+        showToast('success', t(editingRestaurant ? '{name} updated successfully!' : '{name} created successfully!', { name: formData.name }))
         setShowModal(false)
         fetchRestaurants()
       } else {
-        showToast('error', data.error || 'Failed to save restaurant')
+        showToast('error', t(data.error || 'Failed to save restaurant'))
       }
     } catch (error) {
       console.error('Error saving restaurant:', error)
-      showToast('error', 'Failed to save restaurant')
+      showToast('error', t('Failed to save restaurant'))
     }
   }
 
   // Delete restaurant
   const handleDelete = async (id: string, name: string) => {
-    if (!(await dialog.confirm({ message: `Are you sure you want to delete "${name}"?`, variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Are you sure you want to delete "{name}"?', { name }), variant: 'danger', confirmText: t('Delete') }))) return
     
     try {
       const response = await fetch(`/api/resources/restaurants/${id}`, {
@@ -376,14 +396,14 @@ export default function RestaurantsContent() {
       const data = await response.json()
       
       if (data.success) {
-        showToast('success', `${name} deleted successfully!`)
+        showToast('success', t('{name} deleted successfully!', { name }))
         fetchRestaurants()
       } else {
-        showToast('error', data.error || 'Failed to delete restaurant')
+        showToast('error', t(data.error || 'Failed to delete restaurant'))
       }
     } catch (error) {
       console.error('Error deleting restaurant:', error)
-      showToast('error', 'Failed to delete restaurant')
+      showToast('error', t('Failed to delete restaurant'))
     }
   }
 
@@ -430,7 +450,7 @@ export default function RestaurantsContent() {
     link.download = `restaurants_export_${todayLocal()}.csv`
     link.click()
     
-    showToast('success', `Exported ${filteredRestaurants.length} restaurants to CSV`)
+    showToast('success', tn(filteredRestaurants.length, { one: 'Exported {count} restaurants to CSV', other: 'Exported {count} restaurants to CSV' }))
   }
 
   // Import from CSV
@@ -497,11 +517,11 @@ export default function RestaurantsContent() {
           }
         }
 
-        showToast('success', `Imported ${imported} restaurants${failed > 0 ? `, ${failed} failed` : ''}`)
+        showToast('success', tn(imported, { one: 'Imported {count} restaurants', other: 'Imported {count} restaurants' }) + (failed > 0 ? `, ${tn(failed, { one: '{count} failed', other: '{count} failed' })}` : ''))
         fetchRestaurants()
       } catch (error) {
         console.error('Import error:', error)
-        showToast('error', 'Failed to import CSV file')
+        showToast('error', t('Failed to import CSV file'))
       }
     }
     reader.readAsText(file)
@@ -537,14 +557,14 @@ export default function RestaurantsContent() {
     ? (restaurants.reduce((sum, r) => sum + (r.rate_lunch_eur || r.rate_per_person_eur || 0), 0) / restaurants.filter(r => (r.rate_lunch_eur || 0) > 0 || (r.rate_per_person_eur || 0) > 0).length || 0).toFixed(0)
     : '0'
 
-  const dietaryOptionsList = ['Vegetarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-Free', 'Dairy-Free']
+  const dietaryOptionsList = [msg('Vegetarian'), msg('Vegan'), msg('Halal'), msg('Kosher'), msg('Gluten-Free'), msg('Dairy-Free')]
 
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading restaurants...</p>
+          <p className="text-sm text-gray-600">{t('Loading restaurants...')}</p>
         </div>
       </div>
     )
@@ -571,39 +591,39 @@ export default function RestaurantsContent() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="container mx-auto px-4 lg:px-6 py-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <UtensilsCrossed className="w-5 h-5 text-amber-600" />
-              <h1 className="text-2xl font-semibold text-gray-900">Restaurant Contacts & Rates</h1>
+              <h1 className="text-2xl font-semibold text-gray-900">{t('Restaurant Contacts & Rates')}</h1>
               <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => fileInputRef.current?.click()}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
               >
                 <Upload className="w-4 h-4" />
-                Import
+                {t('Import')}
               </button>
               <button
                 onClick={handleExportCSV}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
               >
                 <Download className="w-4 h-4" />
-                Export
+                {t('Export')}
               </button>
               <button
                 onClick={handleAddNew}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
               >
                 <Plus className="w-4 h-4" />
-                Add Restaurant
+                {t('Add Restaurant')}
               </button>
               <Link 
                 href="/rates"
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
               >
-                ← Resources
+                {t('← Resources')}
               </Link>
             </div>
           </div>
@@ -618,7 +638,7 @@ export default function RestaurantsContent() {
               <UtensilsCrossed className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             </div>
-            <p className="text-xs text-gray-600">Total Restaurants</p>
+            <p className="text-xs text-gray-600">{t('Total Restaurants')}</p>
             <p className="text-2xl font-bold text-gray-900">{restaurants.length}</p>
           </div>
 
@@ -627,7 +647,7 @@ export default function RestaurantsContent() {
               <Check className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
             </div>
-            <p className="text-xs text-gray-600">Active</p>
+            <p className="text-xs text-gray-600">{t('Active', undefined, 'several')}</p>
             <p className="text-2xl font-bold text-gray-900">{activeRestaurants}</p>
           </div>
 
@@ -636,7 +656,7 @@ export default function RestaurantsContent() {
               <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
               <div className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             </div>
-            <p className="text-xs text-gray-600">Preferred</p>
+            <p className="text-xs text-gray-600">{t('Preferred')}</p>
             <p className="text-2xl font-bold text-gray-900">{preferredRestaurants}</p>
           </div>
 
@@ -645,7 +665,7 @@ export default function RestaurantsContent() {
               <Wallet className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
             </div>
-            <p className="text-xs text-gray-600">With Rates</p>
+            <p className="text-xs text-gray-600">{t('With Rates')}</p>
             <p className="text-2xl font-bold text-gray-900">{restaurantsWithRates}</p>
           </div>
 
@@ -654,8 +674,8 @@ export default function RestaurantsContent() {
               <BarChart3 className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-primary-600" />
             </div>
-            <p className="text-xs text-gray-600">Avg. Lunch Rate</p>
-            <p className="text-2xl font-bold text-gray-900">€{avgRate}</p>
+            <p className="text-xs text-gray-600">{t('Avg. Lunch Rate')}</p>
+            <p className="text-2xl font-bold text-gray-900">{eur(avgRate)}</p>
           </div>
 
           <div className="bg-white p-3 rounded-lg shadow-md border border-gray-200">
@@ -663,18 +683,18 @@ export default function RestaurantsContent() {
               <MapPin className="w-4 h-4 text-gray-400" />
               <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
             </div>
-            <p className="text-xs text-gray-600">Cities</p>
+            <p className="text-xs text-gray-600">{t('Cities')}</p>
             <p className="text-2xl font-bold text-gray-900">{usedCities.length}</p>
           </div>
         </div>
 
         {/* Search, Filters & View Toggle */}
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-3 mb-4">
-          <div className="flex flex-col md:flex-row gap-3">
-            <div className="flex-1 relative">
+          <div className="flex flex-col md:flex-row md:flex-wrap gap-3">
+            <div className="flex-1 md:min-w-[220px] relative">
               <input
                 type="text"
-                placeholder="Search by name, city, cuisine, or contact..."
+                placeholder={t('Search by name, city, cuisine, or contact...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
@@ -686,7 +706,7 @@ export default function RestaurantsContent() {
                 onChange={(e) => setSelectedCity(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm appearance-none"
               >
-                <option value="all">All Cities</option>
+                <option value="all">{t('All Cities')}</option>
                 {usedCities.map(city => (
                   <option key={city} value={city}>{city}</option>
                 ))}
@@ -699,11 +719,11 @@ export default function RestaurantsContent() {
                 onChange={(e) => setFilterTier(e.target.value === 'all' ? null : e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
               >
-                <option value="all">All Tiers</option>
-                <option value="budget">Budget</option>
-                <option value="standard">Standard</option>
-                <option value="deluxe">Deluxe</option>
-                <option value="luxury">Luxury</option>
+                <option value="all">{t('All Tiers')}</option>
+                <option value="budget">{t('Budget')}</option>
+                <option value="standard">{t('Standard')}</option>
+                <option value="deluxe">{t('Deluxe')}</option>
+                <option value="luxury">{t('Luxury')}</option>
               </select>
             </div>
             <button
@@ -714,7 +734,7 @@ export default function RestaurantsContent() {
                   : 'bg-white border border-green-300 text-green-700'
               }`}
             >
-              {showInactive ? 'Show All' : 'Active Only'}
+              {showInactive ? t('Show All') : t('Active Only')}
             </button>
             
             {/* View Toggle */}
@@ -722,21 +742,21 @@ export default function RestaurantsContent() {
               <button
                 onClick={() => setViewMode('table')}
                 className={`p-1.5 rounded ${viewMode === 'table' ? 'bg-white shadow text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Table View"
+                title={t('Table View')}
               >
                 <Table2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode('cards')}
                 className={`p-1.5 rounded ${viewMode === 'cards' ? 'bg-white shadow text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Card View"
+                title={t('Card View')}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode('compact')}
                 className={`p-1.5 rounded ${viewMode === 'compact' ? 'bg-white shadow text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-                title="Compact View"
+                title={t('Compact View')}
               >
                 <List className="w-4 h-4" />
               </button>
@@ -745,7 +765,7 @@ export default function RestaurantsContent() {
           
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
-              Showing <span className="font-bold text-gray-900">{filteredRestaurants.length}</span> of {restaurants.length} restaurants
+              {t('Showing {shown} of {total} restaurants', { shown: filteredRestaurants.length, total: restaurants.length })}
             </p>
           </div>
         </div>
@@ -757,16 +777,16 @@ export default function RestaurantsContent() {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Restaurant</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Type</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Tier</th>
-                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Lunch (EUR)</th>
-                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Dinner (EUR)</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Drinks</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Child %</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Restaurant')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Type')}</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Tier')}</th>
+                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Lunch (EUR)')}</th>
+                    <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Dinner (EUR)')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Drinks')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Child %')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                    <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -782,8 +802,8 @@ export default function RestaurantsContent() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium capitalize">
-                          {restaurant.restaurant_type || 'Restaurant'}
+                        <span className={`px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs font-medium ${english ? 'capitalize' : ''}`}>
+                          {restaurantKind(restaurant.restaurant_type, 'Restaurant')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -796,25 +816,25 @@ export default function RestaurantsContent() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="text-sm font-bold text-green-600">
-                          {(restaurant.rate_lunch_eur || 0) > 0 ? `€${restaurant.rate_lunch_eur}` : 
-                           (restaurant.rate_per_person_eur || 0) > 0 ? `€${restaurant.rate_per_person_eur}` : '—'}
+                          {(restaurant.rate_lunch_eur || 0) > 0 ? eur(restaurant.rate_lunch_eur) : 
+                           (restaurant.rate_per_person_eur || 0) > 0 ? eur(restaurant.rate_per_person_eur) : '—'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="text-sm font-semibold text-gray-900">
-                          {(restaurant.rate_dinner_eur || 0) > 0 ? `€${restaurant.rate_dinner_eur}` : '—'}
+                          {(restaurant.rate_dinner_eur || 0) > 0 ? eur(restaurant.rate_dinner_eur) : '—'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
                         {restaurant.drinks_included ? (
-                          <span className="px-2 py-0.5 bg-green-100 text-green-700 rounded text-xs font-medium">Yes</span>
+                          <span className="px-2 py-0.5 bg-green-100 text-green-700 rounded text-xs font-medium">{t('Yes')}</span>
                         ) : (
-                          <span className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-xs">No</span>
+                          <span className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-xs">{t('No')}</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className="text-xs text-gray-600">
-                          {restaurant.child_discount_percent ? `${restaurant.child_discount_percent}%` : '50%'}
+                          {percent(restaurant.child_discount_percent || 50)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -823,7 +843,7 @@ export default function RestaurantsContent() {
                             ? 'bg-green-100 text-green-800' 
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {restaurant.is_active ? 'Active' : 'Inactive'}
+                          {restaurant.is_active ? t('Active') : t('Inactive')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -848,12 +868,12 @@ export default function RestaurantsContent() {
                     <tr>
                       <td colSpan={10} className="px-4 py-12 text-center text-gray-500">
                         <UtensilsCrossed className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm font-medium">No restaurants found</p>
+                        <p className="text-sm font-medium">{t('No restaurants found')}</p>
                         <button
                           onClick={handleAddNew}
                           className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
                         >
-                          Add Your First Restaurant
+                          {t('Add Your First Restaurant')}
                         </button>
                       </td>
                     </tr>
@@ -876,8 +896,8 @@ export default function RestaurantsContent() {
                       <div>
                         <h3 className="text-base font-semibold text-gray-900">{restaurant.name}</h3>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs capitalize">
-                            {restaurant.restaurant_type || 'Restaurant'}
+                          <span className={`px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs ${english ? 'capitalize' : ''}`}>
+                            {restaurantKind(restaurant.restaurant_type, 'Restaurant')}
                           </span>
                           {restaurant.cuisine_type && (
                             <span className="text-xs text-gray-500">{restaurant.cuisine_type}</span>
@@ -889,7 +909,7 @@ export default function RestaurantsContent() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         restaurant.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
-                        {restaurant.is_active ? 'Active' : 'Inactive'}
+                        {restaurant.is_active ? t('Active') : t('Inactive')}
                       </span>
                       <TierBadge tier={restaurant.tier} />
                     </div>
@@ -917,22 +937,22 @@ export default function RestaurantsContent() {
                   <div className="mt-4 pt-3 border-t border-gray-100">
                     <div className="grid grid-cols-2 gap-2 text-center">
                       <div>
-                        <p className="text-xs text-gray-500">Lunch</p>
+                        <p className="text-xs text-gray-500">{t('Lunch')}</p>
                         <p className="text-sm font-bold text-green-600">
-                          {(restaurant.rate_lunch_eur || 0) > 0 ? `€${restaurant.rate_lunch_eur}` : 
-                           (restaurant.rate_per_person_eur || 0) > 0 ? `€${restaurant.rate_per_person_eur}` : '—'}
+                          {(restaurant.rate_lunch_eur || 0) > 0 ? eur(restaurant.rate_lunch_eur) : 
+                           (restaurant.rate_per_person_eur || 0) > 0 ? eur(restaurant.rate_per_person_eur) : '—'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-gray-500">Dinner</p>
+                        <p className="text-xs text-gray-500">{t('Dinner')}</p>
                         <p className="text-sm font-bold text-gray-900">
-                          {(restaurant.rate_dinner_eur || 0) > 0 ? `€${restaurant.rate_dinner_eur}` : '—'}
+                          {(restaurant.rate_dinner_eur || 0) > 0 ? eur(restaurant.rate_dinner_eur) : '—'}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center justify-center gap-3 mt-2 text-xs text-gray-500">
-                      {restaurant.drinks_included && <span className="text-green-600 inline-flex items-center gap-1"><Wine className="w-3 h-3" />Drinks incl.</span>}
-                      {restaurant.tip_included && <span className="text-blue-600 inline-flex items-center gap-1"><HandCoins className="w-3 h-3" />Tip incl.</span>}
+                      {restaurant.drinks_included && <span className="text-green-600 inline-flex items-center gap-1"><Wine className="w-3 h-3" />{t('Drinks incl.')}</span>}
+                      {restaurant.tip_included && <span className="text-blue-600 inline-flex items-center gap-1"><HandCoins className="w-3 h-3" />{t('Tip incl.')}</span>}
                     </div>
                   </div>
                 </div>
@@ -943,14 +963,14 @@ export default function RestaurantsContent() {
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
                   >
                     <Edit className="w-4 h-4" />
-                    Edit
+                    {t('Edit')}
                   </button>
                   <button
                     onClick={() => handleDelete(restaurant.id, restaurant.name)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
-                    Delete
+                    {t('Delete')}
                   </button>
                 </div>
               </div>
@@ -958,12 +978,12 @@ export default function RestaurantsContent() {
             {filteredRestaurants.length === 0 && (
               <div className="col-span-full bg-white rounded-lg shadow-md border border-gray-200 p-12 text-center">
                 <UtensilsCrossed className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm font-medium text-gray-500">No restaurants found</p>
+                <p className="text-sm font-medium text-gray-500">{t('No restaurants found')}</p>
                 <button
                   onClick={handleAddNew}
                   className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
                 >
-                  Add Your First Restaurant
+                  {t('Add Your First Restaurant')}
                 </button>
               </div>
             )}
@@ -984,7 +1004,7 @@ export default function RestaurantsContent() {
                     <span className="text-sm font-medium text-gray-900 truncate block">{restaurant.name}</span>
                   </div>
                   <div className="hidden md:block">
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs capitalize">{restaurant.restaurant_type || 'local'}</span>
+                    <span className={`px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs ${english ? 'capitalize' : ''}`}>{restaurantKind(restaurant.restaurant_type || 'local', 'Restaurant')}</span>
                   </div>
                   <div className="hidden md:block">
                     <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">{restaurant.city}</span>
@@ -994,8 +1014,8 @@ export default function RestaurantsContent() {
                   </div>
                   <div className="text-right">
                     <span className="text-sm font-bold text-green-600">
-                      {(restaurant.rate_lunch_eur || 0) > 0 ? `€${restaurant.rate_lunch_eur}` : 
-                       (restaurant.rate_per_person_eur || 0) > 0 ? `€${restaurant.rate_per_person_eur}` : '—'}
+                      {(restaurant.rate_lunch_eur || 0) > 0 ? eur(restaurant.rate_lunch_eur) : 
+                       (restaurant.rate_per_person_eur || 0) > 0 ? eur(restaurant.rate_per_person_eur) : '—'}
                     </span>
                   </div>
                 </div>
@@ -1018,12 +1038,12 @@ export default function RestaurantsContent() {
             {filteredRestaurants.length === 0 && (
               <div className="p-12 text-center">
                 <UtensilsCrossed className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-sm font-medium text-gray-500">No restaurants found</p>
+                <p className="text-sm font-medium text-gray-500">{t('No restaurants found')}</p>
                 <button
                   onClick={handleAddNew}
                   className="mt-3 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
                 >
-                  Add Your First Restaurant
+                  {t('Add Your First Restaurant')}
                 </button>
               </div>
             )}
@@ -1037,7 +1057,7 @@ export default function RestaurantsContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-5xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between z-10">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingRestaurant ? 'Edit Restaurant' : 'Add New Restaurant'}
+                {editingRestaurant ? t('Edit Restaurant') : t('Add New Restaurant')}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -1052,43 +1072,43 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-xs font-bold">1</span>
-                  Basic Information
+                  {t('Basic Information')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Restaurant Name *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Restaurant Name *')}</label>
                     <input type="text" name="name" value={formData.name} onChange={handleChange} required
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="e.g., Nile View Restaurant" />
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('e.g., Nile View Restaurant')} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Restaurant Type *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Restaurant Type *')}</label>
                     <select name="restaurant_type" value={formData.restaurant_type} onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm">
-                      <option value="local">Local Restaurant</option>
-                      <option value="fine_dining">Fine Dining</option>
-                      <option value="casual">Casual Dining</option>
-                      <option value="buffet">Buffet</option>
-                      <option value="cafe">Café</option>
-                      <option value="fast_food">Fast Food</option>
+                      <option value="local">{t('Local Restaurant')}</option>
+                      <option value="fine_dining">{t('Fine Dining')}</option>
+                      <option value="casual">{t('Casual Dining')}</option>
+                      <option value="buffet">{t('Buffet')}</option>
+                      <option value="cafe">{t('Café')}</option>
+                      <option value="fast_food">{t('Fast Food')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Cuisine Type</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Cuisine Type')}</label>
                     <input type="text" name="cuisine_type" value={formData.cuisine_type} onChange={handleChange}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="e.g., Egyptian, Italian" />
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('e.g., Egyptian, Italian')} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">City *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('City *')}</label>
                     <select name="city" value={formData.city} onChange={handleChange} required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm">
-                      <option value="">Select City...</option>
+                      <option value="">{t('Select City...')}</option>
                       {cityOptionsFor(cityOptions, formData.city || '').map(city => (<option key={city} value={city}>{city}</option>))}
                     </select>
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Address</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Address')}</label>
                     <input type="text" name="address" value={formData.address} onChange={handleChange}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="Full address" />
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('Full address')} />
                   </div>
                 </div>
               </div>
@@ -1097,23 +1117,23 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">2</span>
-                  Contact Information
+                  {t('Contact Information')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Contact Person</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Contact Person')}</label>
                     <input type="text" name="contact_person" value={formData.contact_person} onChange={handleChange}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="Name" />
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('Name')} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Phone</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Phone')}</label>
                     <input type="tel" name="phone" value={formData.phone} onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="+20 123 456 789" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Email</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Email')}</label>
                     <input type="email" name="email" value={formData.email} onChange={handleChange}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="contact@restaurant.com" />
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('contact@restaurant.com')} />
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">WhatsApp</label>
@@ -1121,9 +1141,9 @@ export default function RestaurantsContent() {
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="+20 123 456 789" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Capacity (seats)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Capacity (seats)')}</label>
                     <input type="number" name="capacity" value={formData.capacity} onChange={handleChange}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="e.g., 50" />
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('e.g., {example}', { example: 50 })} />
                   </div>
                 </div>
               </div>
@@ -1132,13 +1152,13 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-xs font-bold">3</span>
-                  Service Tier & Preference
+                  {t('Service Tier & Preference')}
                 </h3>
                 
                 {/* Tier Selection */}
                 <div className="mb-3">
                   <label className="block text-xs font-medium text-gray-600 mb-2">
-                    Service Tier
+                    {t('Service Tier')}
                   </label>
                   <div className="flex flex-wrap gap-2">
                     <TierPicker variant="solid" size="sm" value={formData.tier} onChange={tier => setFormData({ ...formData, tier })} />
@@ -1157,10 +1177,10 @@ export default function RestaurantsContent() {
                     <div>
                       <span className="text-sm font-medium text-amber-900 flex items-center gap-1.5">
                         <Star className="w-4 h-4 text-amber-600" />
-                        Preferred Restaurant
+                        {t('Preferred Restaurant')}
                       </span>
                       <p className="text-xs text-amber-700 mt-0.5">
-                        Preferred restaurants are prioritized when AI generates itineraries within the same tier.
+                        {t('Preferred restaurants are prioritized when AI generates itineraries within the same tier.')}
                       </p>
                     </div>
                   </label>
@@ -1171,26 +1191,26 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold">4</span>
-                  Meal Rates - EUR Passport Holders <span className="text-xs font-normal text-gray-500 ml-2">(per person)</span>
+                  {t('Meal Rates - EUR Passport Holders')} <span className="text-xs font-normal text-gray-500 ml-2">{t('(per person)')}</span>
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Default (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Default (€)')}</label>
                     <input type="number" name="rate_per_person_eur" value={formData.rate_per_person_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Breakfast (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Breakfast (€)')}</label>
                     <input type="number" name="rate_breakfast_eur" value={formData.rate_breakfast_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Lunch (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Lunch (€)')}</label>
                     <input type="number" name="rate_lunch_eur" value={formData.rate_lunch_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Dinner (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Dinner (€)')}</label>
                     <input type="number" name="rate_dinner_eur" value={formData.rate_dinner_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
@@ -1201,26 +1221,26 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">5</span>
-                  Meal Rates - Non-EUR Passport Holders <span className="text-xs font-normal text-gray-500 ml-2">(per person)</span>
+                  {t('Meal Rates - Non-EUR Passport Holders')} <span className="text-xs font-normal text-gray-500 ml-2">{t('(per person)')}</span>
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Default (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Default (€)')}</label>
                     <input type="number" name="rate_per_person_non_eur" value={formData.rate_per_person_non_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Breakfast (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Breakfast (€)')}</label>
                     <input type="number" name="rate_breakfast_non_eur" value={formData.rate_breakfast_non_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Lunch (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Lunch (€)')}</label>
                     <input type="number" name="rate_lunch_non_eur" value={formData.rate_lunch_non_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Dinner (€)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Dinner (€)')}</label>
                     <input type="number" name="rate_dinner_non_eur" value={formData.rate_dinner_non_eur} onChange={handleChange} step="0.01" min="0"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0.00" />
                   </div>
@@ -1231,21 +1251,21 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">6</span>
-                  Discounts & Inclusions
+                  {t('Discounts & Inclusions')}
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Child Discount (%)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Child Discount (%)')}</label>
                     <input type="number" name="child_discount_percent" value={formData.child_discount_percent} onChange={handleChange} min="0" max="100"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="50" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Group Discount (%)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Group Discount (%)')}</label>
                     <input type="number" name="group_discount_percent" value={formData.group_discount_percent} onChange={handleChange} min="0" max="100"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="0" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Group Min Size</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Group Min Size')}</label>
                     <input type="number" name="group_min_size" value={formData.group_min_size} onChange={handleChange} min="1"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="10" />
                   </div>
@@ -1254,12 +1274,12 @@ export default function RestaurantsContent() {
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="drinks_included" checked={formData.drinks_included} onChange={handleCheckboxChange}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
-                    <span className="text-sm text-gray-700">Drinks included</span>
+                    <span className="text-sm text-gray-700">{t('Drinks included')}</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="tip_included" checked={formData.tip_included} onChange={handleCheckboxChange}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
-                    <span className="text-sm text-gray-700">Tip/service included</span>
+                    <span className="text-sm text-gray-700">{t('Tip/service included')}</span>
                   </label>
                 </div>
               </div>
@@ -1268,16 +1288,16 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">7</span>
-                  Rate Validity Period
+                  {t('Rate Validity Period')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid From')}</label>
                     <input type="date" name="rate_valid_from" value={formData.rate_valid_from} onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid To')}</label>
                     <input type="date" name="rate_valid_to" value={formData.rate_valid_to} onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
                   </div>
@@ -1288,14 +1308,14 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">8</span>
-                  Meal Types Offered
+                  {t('Meal Types Offered')}
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {mealTypeItems.map(mt => (
                     <label key={mt.key} className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" checked={formData.meal_types.includes(mt.key)} onChange={() => toggleMealType(mt.key)}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
-                      <span className="text-sm text-gray-700">{mt.label}</span>
+                      <span className="text-sm text-gray-700">{t(mt.label)}</span>
                     </label>
                   ))}
                 </div>
@@ -1305,14 +1325,14 @@ export default function RestaurantsContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">9</span>
-                  Dietary Options
+                  {t('Dietary Options')}
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {dietaryOptionsList.map(option => (
                     <label key={option} className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" checked={formData.dietary_options.includes(option)} onChange={() => toggleDietaryOption(option)}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
-                      <span className="text-sm text-gray-700">{option}</span>
+                      <span className="text-sm text-gray-700">{t(option)}</span>
                     </label>
                   ))}
                 </div>
@@ -1320,9 +1340,9 @@ export default function RestaurantsContent() {
 
               {/* Notes */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea name="notes" value={formData.notes} onChange={handleChange} rows={3}
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder="Additional information..." />
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" placeholder={t('Additional information...')} />
               </div>
 
               {/* Active Status */}
@@ -1330,7 +1350,7 @@ export default function RestaurantsContent() {
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" name="is_active" checked={formData.is_active} onChange={handleCheckboxChange}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500" />
-                  <span className="text-sm font-medium text-gray-700">Active (available for bookings)</span>
+                  <span className="text-sm font-medium text-gray-700">{t('Active (available for bookings)')}</span>
                 </label>
               </div>
 
@@ -1338,12 +1358,12 @@ export default function RestaurantsContent() {
               <div className="flex gap-2 pt-3 border-t">
                 <button type="button" onClick={() => setShowModal(false)}
                   className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium transition-colors">
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button type="submit"
                   className="flex-1 px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium transition-colors flex items-center justify-center gap-2">
                   <Check className="w-4 h-4" />
-                  {editingRestaurant ? 'Update Restaurant' : 'Create Restaurant'}
+                  {editingRestaurant ? t('Update Restaurant') : t('Create Restaurant')}
                 </button>
               </div>
             </form>
@@ -1351,21 +1371,7 @@ export default function RestaurantsContent() {
         </div>
       )}
 
-      <style jsx>{`
-        @keyframes slide-in {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        .animate-slide-in {
-          animation: slide-in 0.3s ease-out;
-        }
-      `}</style>
+      <style jsx>{SLIDE_IN}</style>
     </div>
   )
 }

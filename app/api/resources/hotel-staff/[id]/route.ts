@@ -4,6 +4,7 @@
 // Single hotel staff operations: GET, PUT, DELETE
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { gateRole } from '@/lib/api-role-gate'
@@ -21,7 +22,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({
         success: false,
-        error: 'Not authenticated'
+        error: msg('Not authenticated')
       }, { status: 401 })
     }
 
@@ -39,7 +40,7 @@ export async function GET(
 
     if (error || !data) {
       return NextResponse.json(
-        { success: false, error: 'Hotel staff not found' },
+        { success: false, error: msg('Hotel staff not found') },
         { status: 404 }
       )
     }
@@ -52,7 +53,7 @@ export async function GET(
   } catch (error) {
     console.error('Error in hotel staff GET:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -79,7 +80,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -116,14 +117,14 @@ export async function PUT(
     if (error) {
       console.error('Error updating hotel staff:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to update hotel staff' },
+        { success: false, error: msg('Failed to update hotel staff') },
         { status: 500 }
       )
     }
 
     if (!data) {
       return NextResponse.json(
-        { success: false, error: 'Hotel staff not found' },
+        { success: false, error: msg('Hotel staff not found') },
         { status: 404 }
       )
     }
@@ -137,7 +138,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error in hotel staff PUT:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -164,7 +165,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -179,7 +180,7 @@ export async function DELETE(
     if (error) {
       console.error('Error deleting hotel staff:', error)
       return NextResponse.json(
-        { success: false, error: 'Failed to delete hotel staff' },
+        { success: false, error: msg('Failed to delete hotel staff') },
         { status: 500 }
       )
     }
@@ -192,7 +193,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Error in hotel staff DELETE:', error)
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: msg('Internal server error') },
       { status: 500 }
     )
   }
