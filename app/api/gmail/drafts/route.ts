@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gmailReconnectResponse } from '@/lib/gmail-reconnect'
 import { NextRequest, NextResponse } from 'next/server'
 import type { gmail_v1 } from 'googleapis'
@@ -45,11 +46,11 @@ export async function GET(request: NextRequest) {
 
     const messageId = request.nextUrl.searchParams.get('messageId')
     const draftId = request.nextUrl.searchParams.get('draftId') || (messageId ? await draftIdForMessage(gmail, messageId) : null)
-    if (!draftId) return NextResponse.json({ error: 'Draft not found' }, { status: 404 })
+    if (!draftId) return NextResponse.json({ error: msg('Draft not found') }, { status: 404 })
 
     const { data: draft } = await gmail.users.drafts.get({ userId: 'me', id: draftId, format: 'full' })
     const message = draft.message
-    if (!message) return NextResponse.json({ error: 'Draft not found' }, { status: 404 })
+    if (!message) return NextResponse.json({ error: msg('Draft not found') }, { status: 404 })
     await fillMissingBodies(gmail, message)
     const parsed = parseEmailMessage(message)
 
@@ -85,9 +86,9 @@ export async function GET(request: NextRequest) {
     const reconnect = gmailReconnectResponse(err)
     if (reconnect) return reconnect
     const e = err as { code?: number; message?: string }
-    if (e?.code === 404) return NextResponse.json({ error: 'Draft not found' }, { status: 404 })
+    if (e?.code === 404) return NextResponse.json({ error: msg('Draft not found') }, { status: 404 })
     console.error('Draft fetch error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not open the draft' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not open the draft') }, { status: 500 })
   }
 }
 
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
     const attachments = (Array.isArray(payload.attachments) ? payload.attachments : []) as OutgoingAttachment[]
     const bytes = attachments.reduce((n, a) => n + Math.floor(String(a.data ?? '').length * 0.75), 0)
     if (bytes > MAX_DRAFT_ATTACHMENT_BYTES) {
-      return NextResponse.json({ error: 'Attachments are over 25 MB' }, { status: 413 })
+      return NextResponse.json({ error: msg('Attachments are over 25 MB') }, { status: 413 })
     }
 
     const threadId = payload.threadId ? String(payload.threadId) : null
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
     if (reconnect) return reconnect
     const e = err as { message?: string }
     console.error('Draft save error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not save the draft' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not save the draft') }, { status: 500 })
   }
 }
 
@@ -162,6 +163,6 @@ export async function DELETE(request: NextRequest) {
     if (reconnect) return reconnect
     const e = err as { message?: string }
     console.error('Draft delete error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not discard the draft' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not discard the draft') }, { status: 500 })
   }
 }

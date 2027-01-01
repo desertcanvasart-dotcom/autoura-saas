@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminDb } from '@/lib/supabase-server'
 import { isUuid } from '@/lib/agents/queries'
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
   const readsRequests = Boolean(feature.data?.reads_requests)
   if (talk.error) {
     console.error('Chat request failed:', talk.error.message)
-    return fail('Could not load the request', 500)
+    return fail(msg('Could not load the request'), 500)
   }
   if (!talk.data?.client_id) {
     const phone = talk.data?.contact_phone
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
   ])
   if (now.error || cases.error) {
     console.error('Chat request failed:', (now.error ?? cases.error)?.message)
-    return fail('Could not load the request', 500)
+    return fail(msg('Could not load the request'), 500)
   }
   const current = now.data?.case_id ?? null
   const ids = [...new Set([...(current ? [current] : []), ...(cases.data ?? []).map(c => c.id)])]
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
   const failed = read.find(r => r.error)?.error
   if (failed) {
     console.error('Chat request failed:', failed.message)
-    return fail('Could not load the request', 500)
+    return fail(msg('Could not load the request'), 500)
   }
   const facts = read.flatMap(r => (r.data ?? []) as unknown as CaseFacts[])
   const people = [...new Set(facts.flatMap(f => (f.assigned_to ? [f.assigned_to] : [])))]
@@ -91,14 +92,14 @@ export async function POST(request: NextRequest) {
   if (ctx instanceof NextResponse) return ctx
   const { auth } = ctx
   const body = await request.json().catch(() => null) as { conversation?: unknown; request?: unknown } | null
-  if (!isUuid(body?.conversation) || !isUuid(body?.request)) return fail('Choose the request.')
+  if (!isUuid(body?.conversation) || !isUuid(body?.request)) return fail(msg('Choose the request.'))
   const { error } = await adminDb().rpc('move_conversation_request', {
     p_tenant_id: auth.tenant_id, p_conversation_id: body.conversation, p_case_id: body.request, p_by: auth.user.id,
   })
   if (error) {
-    if (error.message.includes('request_not_found')) return fail('This chat or request has changed. Open the chat again.', 409)
+    if (error.message.includes('request_not_found')) return fail(msg('This chat or request has changed. Open the chat again.'), 409)
     console.error('Moving a chat failed:', error.message)
-    return fail('Could not move the chat', 500)
+    return fail(msg('Could not move the chat'), 500)
   }
   return NextResponse.json({ success: true })
 }

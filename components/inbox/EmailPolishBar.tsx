@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Wand2, Undo2, Loader2, AlertTriangle, Check } from 'lucide-react'
 import { POLISH_STYLES, DEFAULT_POLISH_STYLE, polishStyle, splitOwnText, emailHtmlToText, type PolishStyle } from '@/lib/email/polish-email'
 import { plainTextToHtml } from '@/components/unified/RichReplyEditor'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // The WhatsApp Polish's style is remembered separately: an email often wants another.
 const STYLE_KEY = 'autoura.email.polishStyle'
@@ -35,6 +36,7 @@ export default function EmailPolishBar({
   signatureTexts?: string[]
   disabled?: boolean
 }) {
+  const { t, language, locale } = useI18n()
   const [style, setStyle] = useState<PolishStyle>(DEFAULT_POLISH_STYLE)
   const [busy, setBusy] = useState(false)
   const [before, setBefore] = useState<string | null>(null) // the whole body before polishing
@@ -64,7 +66,7 @@ export default function EmailPolishBar({
     const source = before !== null && unchangedSincePolish ? before : html
     const { own, rest } = splitOwnText(source, signatureTexts)
     const notes = emailHtmlToText(own)
-    if (!notes) { setError('Type what you want to say first, in your own words.'); return }
+    if (!notes) { setError(t('Type what you want to say first, in your own words.')); return }
     setBusy(true); setError(null)
     try {
       const res = await fetch('/api/email/polish', {
@@ -73,14 +75,14 @@ export default function EmailPolishBar({
         body: JSON.stringify({ notes, style, conversation_id: conversationId ?? undefined, gmail_thread_id: gmailThreadId ?? undefined, subject: subject ?? undefined }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { setError(data.error || 'Could not polish the email.'); return }
+      if (!res.ok || !data.success) { setError(t(data.error || 'Could not polish the email.')); return }
       const polished = `${plainTextToHtml(data.message)}${rest}`
       setBefore(source)
       setAfter(polished)
       setHtml(polished)
       setInfo({ language: data.language ?? null, unsourced: Array.isArray(data.unsourced_numbers) ? data.unsourced_numbers : [] })
     } catch {
-      setError('Could not reach the server — try again.')
+      setError(t('Could not reach the server — try again.'))
     } finally {
       setBusy(false)
     }
@@ -93,6 +95,8 @@ export default function EmailPolishBar({
   }
 
   // Edited after polishing: the result note no longer describes the text.
+  // A language's name inside a sentence: not capitalised outside English.
+  const inSentence = (name: string) => language === 'en' ? name : t(name, undefined, 'language').toLocaleLowerCase(locale)
   const showResult = info !== null && unchangedSincePolish
 
   return (
@@ -103,36 +107,36 @@ export default function EmailPolishBar({
           onClick={polish}
           disabled={disabled || busy || !ownText}
           className="flex items-center gap-1.5 rounded-l-full px-3 py-1.5 font-medium text-primary-700 hover:bg-gray-50 disabled:opacity-50"
-          title="Rewrite what you typed as a finished email, in the customer's language — your signature and the quoted email stay as they are"
+          title={t("Rewrite what you typed as a finished email, in the customer's language — your signature and the quoted email stay as they are")}
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-          {busy ? 'Polishing…' : 'Polish'}
+          {busy ? t('Polishing…') : t('Polish', undefined, 'text')}
         </button>
         <select
           value={style}
           onChange={e => pickStyle(e.target.value as PolishStyle)}
           disabled={busy}
-          aria-label="Polish style"
+          aria-label={t('Polish style')}
           className="rounded-r-full border-l border-gray-200 bg-transparent py-1.5 pl-2 pr-6 text-gray-700 focus:outline-none"
         >
-          {POLISH_STYLES.map(s => <option key={s.key} value={s.key} title={s.hint}>{s.label}</option>)}
+          {POLISH_STYLES.map(s => <option key={s.key} value={s.key} title={t(s.hint)}>{t(s.label)}</option>)}
         </select>
       </div>
 
       {before !== null && (
         <button type="button" onClick={undo} disabled={busy} className="flex items-center gap-1 rounded-full px-2 py-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
-          <Undo2 className="h-3.5 w-3.5" /> Undo
+          <Undo2 className="h-3.5 w-3.5" /> {t('Undo')}
         </button>
       )}
       {showResult && info.unsourced.length === 0 && (
         <span className="flex items-center gap-1 text-green-700">
-          <Check className="h-3.5 w-3.5" /> Ready{info.language ? ` in ${info.language}` : ''} — read it, then send
+          <Check className="h-3.5 w-3.5" /> {info.language ? t('Ready in {language} — read it, then send', { language: inSentence(info.language) }) : t('Ready — read it, then send')}
         </span>
       )}
       {showResult && info.unsourced.length > 0 && (
         <span className="flex items-center gap-1 text-amber-700">
           <AlertTriangle className="h-3.5 w-3.5" />
-          Check {info.unsourced.join(', ')} — not in your notes or the emails
+          {t('Check {figures} — not in your notes or the emails', { figures: info.unsourced.join(', ') })}
         </span>
       )}
       {error && <span className="text-red-600">{error}</span>}

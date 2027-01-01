@@ -69,6 +69,9 @@ import { isOwnAddress, type OwnAddresses } from '@/lib/email/own-address'
 import { emailHtmlToText } from '@/lib/email/polish-email'
 import { stashConversation, toUrlBase64 } from '@/lib/grid-handoff'
 import { ParseChoice, type ParseMode } from '@/components/inbox/ParseChoice'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 
 type FilterType = 'business' | 'all' | 'unread' | 'starred'
 // A built-in folder, Scheduled (emails waiting to be sent), or one of the
@@ -85,6 +88,8 @@ function folderRequest(folder: FolderType, search: string): { query: string; lab
 }
 
 export default function InboxPage() {
+  const { t, tn, language, locale } = useI18n()
+  const place = language === 'en' ? undefined : locale
   const { user } = useAuth()
   const { tenant } = useTenant()
   const [loading, setLoading] = useState(true)
@@ -673,8 +678,9 @@ ${bodyText}`
   const handleUnstarEmail = () => handleEmailAction('unstar')
   // ── Move to folder ───────────────────────────────────────────────────────
   // The folder being viewed, if any: a move takes the email OUT of it.
+  const number = (n: number) => n.toLocaleString(place)
   const currentFolderId = folder.startsWith('label:') ? folder.slice('label:'.length) : null
-  const folderName = (labelId: string) => customLabels.find(l => l.id === labelId)?.name ?? 'the folder'
+  const folderName = (labelId: string) => customLabels.find(l => l.id === labelId)?.name ?? t('the folder')
 
   // From an open email: the whole conversation moves, as in Gmail — not only
   // the message on screen (its earlier messages stayed in the Inbox).
@@ -682,32 +688,35 @@ ${bodyText}`
     if (!selectedEmail) return
     const ids = [...new Set((thread.length ? thread : [selectedEmail]).map(m => m.id))]
     await handleEmailAction(labelId ? 'move' : 'moveToInbox', ids, labelId ?? undefined, currentFolderId)
-    setNotice({ text: `Conversation moved to ${labelId ? `“${folderName(labelId)}”` : 'the Inbox'}` })
+    setNotice({ text: labelId ? t('Conversation moved to “{folder}”', { folder: folderName(labelId) }) : t('Conversation moved to the Inbox') })
   }
 
   // ── Bulk actions: the ticked emails, or every email in the folder ────────
   const ACTION_WORDS: Record<string, string> = {
-    archive: 'Archive', delete: 'Delete', markRead: 'Mark as read', spam: 'Report as spam', move: 'Move',
-    moveToInbox: 'Move to the Inbox',
+    archive: msg('Archive all {count} emails in {folder}?'), delete: msg('Delete all {count} emails in {folder}?'),
+    markRead: msg('Mark as read all {count} emails in {folder}?'), spam: msg('Report as spam all {count} emails in {folder}?'),
+    move: msg('Move all {count} emails in {folder}?'), moveToInbox: msg('Move to the Inbox all {count} emails in {folder}?'),
   }
   const bulkAction = (action: string, labelId?: string) => {
     const ids = allMatching ? allMatching.ids : Array.from(selectedEmails)
-    if (allMatching && !window.confirm(`${ACTION_WORDS[action] || action} all ${ids.length.toLocaleString()} emails in ${folderLabel()}?`)) return
+    if (allMatching && !window.confirm(t(ACTION_WORDS[action] ?? action, { count: number(ids.length), folder: folderLabel() }))) return
     void handleEmailAction(action, ids, labelId, currentFolderId).then(() => {
       if (allMatching) setAllMatching(null)
       if (action === 'move' || action === 'moveToInbox') {
-        const where = action === 'move' && labelId ? `“${folderName(labelId)}”` : 'the Inbox'
-        setNotice({ text: `${ids.length.toLocaleString()} email${ids.length === 1 ? '' : 's'} moved to ${where}` })
+        const moved = { count: number(ids.length) }
+        setNotice({ text: action === 'move' && labelId
+          ? tn(ids.length, { one: '{count} email moved to “{folder}”', other: '{count} emails moved to “{folder}”' }, { ...moved, folder: folderName(labelId) })
+          : tn(ids.length, { one: '{count} email moved to the Inbox', other: '{count} emails moved to the Inbox' }, moved) })
       }
     })
   }
 
   const folderLabel = () => {
-    if (folder === 'inbox') return 'the Inbox'
-    if (folder === 'sent') return 'Sent'
-    if (folder === 'drafts') return 'Drafts'
+    if (folder === 'inbox') return t('the Inbox')
+    if (folder === 'sent') return t('Sent', undefined, 'emails')
+    if (folder === 'drafts') return t('Drafts')
     const l = customLabels.find(x => `label:${x.id}` === folder)
-    return l ? `“${l.name}”` : 'this folder'
+    return l ? t('“{name}”', { name: l.name }) : t('this folder')
   }
 
   // The same folder, search and view filter the list shows — across pages.
@@ -722,7 +731,7 @@ ${bodyText}`
       if (req.labelId) params.set('labelId', req.labelId)
       const res = await fetch(`/api/gmail/ids?${params}`)
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Could not select all')
+      if (!res.ok) throw new Error(t(d.error || 'Could not select all'))
       setAllMatching({ ids: d.ids, truncated: Boolean(d.truncated) })
     } catch (err: any) {
       setError(err.message)
@@ -737,8 +746,9 @@ ${bodyText}`
       messages[messages.length - 1]?.subject || selectedEmail?.subject || '',
       messages.map(m => ({ ...m, body: sanitizeEmailHtml(m.body || '') })),
       connectedEmail,
+      language === 'en' ? undefined : { t, tn, locale },
     )
-    if (!ok) setError('Allow pop-ups for this site to print')
+    if (!ok) setError(t('Allow pop-ups for this site to print'))
   }
 
   const unsubscribe = async (message: Email, method: UnsubscribeMethod) => {
@@ -757,19 +767,19 @@ ${bodyText}`
       document.body.appendChild(form)
       form.submit()
       form.remove()
-      setNotice({ text: `Unsubscribe request sent to ${sender}` })
+      setNotice({ text: t('Unsubscribe request sent to {name}', { name: sender }) })
     } else if (method.kind === 'link') {
       window.open(method.url, '_blank', 'noopener,noreferrer')
-      setNotice({ text: `Opened ${sender}'s unsubscribe page — confirm there` })
+      setNotice({ text: t("Opened {name}'s unsubscribe page — confirm there", { name: sender }) })
     } else {
-      if (!window.confirm(`Send an unsubscribe email to ${method.to}?`)) return
+      if (!window.confirm(t('Send an unsubscribe email to {email}?', { email: method.to }))) return
       const res = await fetch('/api/gmail/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user?.id, to: method.to, subject: method.subject, body: `<p>${method.body}</p>` }),
       })
-      if (res.ok) setNotice({ text: `Unsubscribe email sent to ${method.to}` })
-      else setError((await res.json().catch(() => ({}))).error || 'Could not send the unsubscribe email')
+      if (res.ok) setNotice({ text: t('Unsubscribe email sent to {email}', { email: method.to }) })
+      else setError(t((await res.json().catch(() => ({}))).error || 'Could not send the unsubscribe email'))
     }
   }
 
@@ -785,7 +795,7 @@ ${bodyText}`
       body: JSON.stringify({ userId: user?.id, labelId: label.id, color: { backgroundColor } }),
     })
     if (res.ok) fetchLabels()
-    else setError((await res.json().catch(() => ({}))).error || 'Could not change the colour')
+    else setError(t((await res.json().catch(() => ({}))).error || 'Could not change the colour'))
   }
 
   const toggleEmailSelection = (emailId: string, e: React.MouseEvent) => {
@@ -864,13 +874,13 @@ ${bodyText}`
 
       let group: string
       if (emailDate.getTime() === today.getTime()) {
-        group = 'Today'
+        group = msg('Today')
       } else if (emailDate.getTime() === yesterday.getTime()) {
-        group = 'Yesterday'
+        group = msg('Yesterday')
       } else if (emailDate > weekAgo) {
-        group = 'This Week'
+        group = msg('This Week')
       } else {
-        group = 'Earlier'
+        group = msg('Earlier')
       }
 
       if (!groups[group]) groups[group] = []
@@ -890,13 +900,13 @@ ${bodyText}`
     const days = Math.floor(diff / (1000 * 60 * 60 * 24))
 
     if (days === 0) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return date.toLocaleTimeString(place, { hour: '2-digit', minute: '2-digit' })
     } else if (days === 1) {
-      return 'Yesterday'
+      return t('Yesterday')
     } else if (days < 7) {
-      return date.toLocaleDateString([], { weekday: 'short' })
+      return date.toLocaleDateString(place, { weekday: 'short' })
     } else {
-      return date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+      return date.toLocaleDateString(place, { month: 'short', day: 'numeric' })
     }
   }
 
@@ -966,7 +976,7 @@ ${bodyText}`
           ownAddresses={connectedEmail ? [connectedEmail] : []}
           onScheduled={at => {
             setNotice({
-              text: `Scheduled for ${at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+              text: t('Scheduled for {when}', { when: at.toLocaleString(place, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }),
               scheduled: true,
             })
             setScheduledVersion(v => v + 1)
@@ -999,16 +1009,16 @@ ${bodyText}`
       <div className="flex items-center justify-center h-screen">
         <div className="text-center max-w-md">
           <Mail className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Connect Your Gmail</h2>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('Connect Your Gmail')}</h2>
           <p className="text-gray-500 mb-6">
-            Connect your Gmail account to send and receive emails directly from Autoura.
+            {t('Connect your Gmail account to send and receive emails directly from Autoura.')}
           </p>
           <Link
             href="/settings/email"
             className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors"
           >
             <Mail className="w-4 h-4" />
-            Connect Gmail
+            {t('Connect Gmail')}
           </Link>
         </div>
       </div>
@@ -1019,11 +1029,11 @@ ${bodyText}`
     <div className="h-screen flex flex-col bg-gray-50/50">
       <header className="bg-white border-b border-gray-200 flex-shrink-0">
         <div className="px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
+              <h1 className="text-lg sm:text-2xl font-semibold text-gray-900 flex items-center gap-2">
                 <Mail className="w-5 h-5 text-primary-600" />
-                Inbox
+                {t('Inbox')}
                 {/* NEW: Unread count badge */}
                 {unreadCount > 0 && (
                   <span className="text-xs px-2 py-0.5 bg-primary-100 text-primary-700 rounded-full">
@@ -1033,13 +1043,13 @@ ${bodyText}`
               </h1>
             </div>
 
-            <form onSubmit={handleSearch} className="flex-1 max-w-md">
+            <form onSubmit={handleSearch} className="order-last basis-full sm:order-none sm:flex-1 sm:basis-0 sm:max-w-md">
               <div className="relative">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search emails..."
+                  placeholder={t('Search emails...')}
                   className="w-full h-9 pl-4 pr-4 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 focus:bg-white outline-none transition-colors"
                 />
               </div>
@@ -1052,14 +1062,14 @@ ${bodyText}`
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-                Refresh
+                {t('Refresh')}
               </button>
               <button
                 onClick={() => openCompose('new')}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
               >
                 <Send className="w-4 h-4" />
-                Compose
+                {t('Compose')}
               </button>
             </div>
           </div>
@@ -1072,14 +1082,14 @@ ${bodyText}`
           <div className="flex items-center gap-2">
             <Bell className="w-4 h-4 text-primary-600" />
             <span className="text-sm text-primary-700">
-              {newEmailCount} new email{newEmailCount > 1 ? 's' : ''} received
+              {tn(newEmailCount, { one: '{count} new email received', other: '{count} new emails received' })}
             </span>
           </div>
           <button
             onClick={handleRefresh}
             className="text-sm text-primary-600 hover:text-primary-700 font-medium"
           >
-            Refresh to view
+            {t('Refresh to view')}
           </button>
         </div>
       )}
@@ -1089,7 +1099,7 @@ ${bodyText}`
           {notice.scheduled && <CalendarClock className="w-4 h-4" />}
           <span>{notice.text}</span>
           {notice.scheduled && (
-            <button onClick={() => { setNotice(null); setFolder('scheduled') }} className="ml-2 underline">View scheduled</button>
+            <button onClick={() => { setNotice(null); setFolder('scheduled') }} className="ml-2 underline">{t('View scheduled')}</button>
           )}
           <button onClick={() => setNotice(null)} className="ml-auto"><X className="w-4 h-4" /></button>
         </div>
@@ -1098,7 +1108,7 @@ ${bodyText}`
       {error && (
         <div className="mx-4 mr-6 mt-4 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 flex-shrink-0">
           <AlertCircle className="w-4 h-4" />
-          <span className="text-sm">{error}</span>
+          <span className="text-sm">{t(error)}</span>
           <button onClick={() => setError(null)} className="ml-auto">
             <X className="w-4 h-4" />
           </button>
@@ -1122,10 +1132,10 @@ ${bodyText}`
 
             <nav className="space-y-1">
               {[
-                { id: 'inbox' as FolderType, label: 'Inbox', icon: Inbox, count: unreadCount },
-                { id: 'sent' as FolderType, label: 'Sent', icon: Send, count: 0 },
-                { id: 'drafts' as FolderType, label: 'Drafts', icon: File, count: 0 },
-                { id: 'scheduled' as FolderType, label: 'Scheduled', icon: CalendarClock, count: 0 },
+                { id: 'inbox' as FolderType, label: t('Inbox'), icon: Inbox, count: unreadCount },
+                { id: 'sent' as FolderType, label: t('Sent', undefined, 'emails'), icon: Send, count: 0 },
+                { id: 'drafts' as FolderType, label: t('Drafts'), icon: File, count: 0 },
+                { id: 'scheduled' as FolderType, label: t('Scheduled', undefined, 'emails'), icon: CalendarClock, count: 0 },
               ].map((item) => (
                 <button
                   key={item.id}
@@ -1157,7 +1167,7 @@ ${bodyText}`
             {!isFolderCollapsed && customLabels.length > 0 && (
               <div className="mt-4 pt-3 border-t border-gray-200">
                 <p className="px-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
-                  Folders
+                  {t('Folders')}
                 </p>
                 <nav className="space-y-0.5">
                   {customLabels.map((label) => {
@@ -1181,8 +1191,8 @@ ${bodyText}`
                         <button
                           onClick={() => setFolderMenu(folderMenu === label.id ? null : label.id)}
                           className="p-1 rounded hover:bg-gray-100 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                          aria-label={`Folder options for ${label.name}`}
-                          title="Folder options"
+                          aria-label={t('Folder options for {name}', { name: label.name })}
+                          title={t('Folder options')}
                         >
                           <MoreHorizontal className="w-3.5 h-3.5 text-gray-500" />
                         </button>
@@ -1192,10 +1202,10 @@ ${bodyText}`
                               onClick={() => { setFolderMenu(null); setRenameFolder(label) }}
                               className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2"
                             >
-                              <Pencil className="w-3.5 h-3.5 text-gray-400" /> Rename
+                              <Pencil className="w-3.5 h-3.5 text-gray-400" /> {t('Rename')}
                             </button>
                             <div className="px-3 py-1.5 border-t border-b border-gray-100 my-1">
-                              <p className="text-xs text-gray-400 mb-1">Colour</p>
+                              <p className="text-xs text-gray-400 mb-1">{t('Colour')}</p>
                               <div className="grid grid-cols-6 gap-1">
                                 {GMAIL_LABEL_COLORS.map(c => (
                                   <button
@@ -1203,7 +1213,7 @@ ${bodyText}`
                                     onClick={() => setFolderColor(label, c.backgroundColor)}
                                     className={`w-5 h-5 rounded-full border ${label.color?.backgroundColor === c.backgroundColor ? 'ring-2 ring-offset-1 ring-gray-500' : 'border-gray-200'}`}
                                     style={{ backgroundColor: c.backgroundColor }}
-                                    aria-label={`Colour ${c.backgroundColor}`}
+                                    aria-label={t('Colour {name}', { name: c.backgroundColor })}
                                     title={c.backgroundColor}
                                   />
                                 ))}
@@ -1213,7 +1223,7 @@ ${bodyText}`
                               onClick={() => { setFolderMenu(null); setDeleteFolder(label) }}
                               className="w-full text-left px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 flex items-center gap-2"
                             >
-                              <Trash2 className="w-3.5 h-3.5" /> Delete
+                              <Trash2 className="w-3.5 h-3.5" /> {t('Delete')}
                             </button>
                           </div>
                         )}
@@ -1230,7 +1240,7 @@ ${bodyText}`
                 className="mt-2 w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
               >
                 <FolderPlus className="w-4 h-4" />
-                <span>New Folder</span>
+                <span>{t('New Folder')}</span>
               </button>
             )}
 
@@ -1240,19 +1250,19 @@ ${bodyText}`
                 className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
               >
                 <Filter className="w-4 h-4" />
-                <span>Rules</span>
+                <span>{t('Rules')}</span>
               </button>
             )}
 
             {!isFolderCollapsed && (
               <div className="mt-4 pt-3 border-t border-gray-200">
-                <p className="px-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Filters</p>
+                <p className="px-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{t('Filters')}</p>
                 <nav className="space-y-0.5">
                   {[
-                    { id: 'business' as FilterType, label: 'Business' },
-                    { id: 'all' as FilterType, label: 'Everything' },
-                    { id: 'unread' as FilterType, label: 'Unread' },
-                    { id: 'starred' as FilterType, label: 'Starred' },
+                    { id: 'business' as FilterType, label: t('Business', undefined, 'emails') },
+                    { id: 'all' as FilterType, label: t('Everything') },
+                    { id: 'unread' as FilterType, label: t('Unread') },
+                    { id: 'starred' as FilterType, label: t('Starred') },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -1288,7 +1298,7 @@ ${bodyText}`
               <button
                 onClick={selectAllEmails}
                 className="p-1 hover:bg-gray-100 rounded transition-colors"
-                title={selectedEmails.size === filteredEmails.length ? 'Deselect all' : 'Select all'}
+                title={selectedEmails.size === filteredEmails.length ? t('Deselect all') : t('Select all')}
               >
                 {selectedEmails.size === filteredEmails.length && selectedEmails.size > 0 ? (
                   <CheckSquare className="w-4 h-4 text-primary-600" />
@@ -1300,14 +1310,14 @@ ${bodyText}`
               {selectedEmails.size > 0 && (
                 <>
                   <span className="text-xs text-gray-500">
-                    {allMatching ? `All ${allMatching.ids.length.toLocaleString()} selected` : `${selectedEmails.size} selected`}
+                    {allMatching ? t('All {count} selected', { count: number(allMatching.ids.length) }, 'emails') : t('{count} selected', { count: selectedEmails.size }, 'emails')}
                   </span>
                   <div className="flex items-center gap-1 ml-2">
                     <button
                       onClick={() => bulkAction('archive')}
                       disabled={actionLoading}
                       className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50"
-                      title="Archive"
+                      title={t('Archive')}
                     >
                       <Archive className="w-4 h-4 text-gray-500" />
                     </button>
@@ -1315,7 +1325,7 @@ ${bodyText}`
                       onClick={() => bulkAction('delete')}
                       disabled={actionLoading}
                       className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50"
-                      title="Delete"
+                      title={t('Delete')}
                     >
                       <Trash2 className="w-4 h-4 text-gray-500" />
                     </button>
@@ -1323,7 +1333,7 @@ ${bodyText}`
                       onClick={() => bulkAction('spam')}
                       disabled={actionLoading}
                       className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50"
-                      title="Report spam"
+                      title={t('Report spam')}
                     >
                       <ShieldAlert className="w-4 h-4 text-gray-500" />
                     </button>
@@ -1331,7 +1341,7 @@ ${bodyText}`
                       onClick={() => bulkAction('markRead')}
                       disabled={actionLoading}
                       className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50"
-                      title="Mark as read"
+                      title={t('Mark as read')}
                     >
                       <MailOpen className="w-4 h-4 text-gray-500" />
                     </button>
@@ -1353,7 +1363,7 @@ ${bodyText}`
               {/* Email count indicator */}
               {selectedEmails.size === 0 && (
                 <span className="text-xs text-gray-400 ml-auto">
-                  {filteredEmails.length} emails{hiddenAsNoise > 0 && <span className="text-gray-400"> · {hiddenAsNoise} hidden as noise</span>}
+                  {tn(filteredEmails.length, { one: '{count} email', other: '{count} emails' })}{hiddenAsNoise > 0 && <span className="text-gray-400"> · {tn(hiddenAsNoise, { one: '{count} hidden as noise', other: '{count} hidden as noise' })}</span>}
                 </span>
               )}
             </div>
@@ -1364,15 +1374,16 @@ ${bodyText}`
             <div className="px-3 py-2 text-xs text-center bg-primary-50 border-b border-primary-100 text-gray-700" data-testid="select-all-banner">
               {allMatching ? (
                 <>
-                  All {allMatching.ids.length.toLocaleString()} emails in {folderLabel()} are selected
-                  {allMatching.truncated ? ' (the first 5,000)' : ''}.{' '}
-                  <button onClick={() => { setAllMatching(null); setSelectedEmails(new Set()) }} className="font-medium text-primary-700 underline">Clear selection</button>
+                  {allMatching.truncated
+                    ? t('All {count} emails in {folder} are selected (the first 5,000).', { count: number(allMatching.ids.length), folder: folderLabel() })
+                    : t('All {count} emails in {folder} are selected.', { count: number(allMatching.ids.length), folder: folderLabel() })}{' '}
+                  <button onClick={() => { setAllMatching(null); setSelectedEmails(new Set()) }} className="font-medium text-primary-700 underline">{t('Clear selection')}</button>
                 </>
               ) : (
                 <>
-                  All {filteredEmails.length} emails on this page are selected.{' '}
+                  {t('All {count} emails on this page are selected.', { count: filteredEmails.length })}{' '}
                   <button onClick={selectAllMatching} disabled={loadingAll} className="font-medium text-primary-700 underline disabled:opacity-50">
-                    {loadingAll ? 'Finding them all…' : `Select all emails in ${folderLabel()}`}
+                    {loadingAll ? t('Finding them all…') : t('Select all emails in {folder}', { folder: folderLabel() })}
                   </button>
                 </>
               )}
@@ -1389,10 +1400,10 @@ ${bodyText}`
                   <Inbox className="w-12 h-12 mx-auto mb-3 text-gray-300" />
                 )}
                 <p className="text-sm font-medium text-gray-600">
-                  {folder === 'sent' ? 'No sent emails' : 'No emails found'}
+                  {folder === 'sent' ? t('No sent emails') : t('No emails found')}
                 </p>
                 <p className="text-xs text-gray-400 mt-1">
-                  {folder === 'sent' ? 'Emails you send will appear here' : 'Try adjusting your search or filters'}
+                  {folder === 'sent' ? t('Emails you send will appear here') : t('Try adjusting your search or filters')}
                 </p>
               </div>
             </div>
@@ -1401,7 +1412,7 @@ ${bodyText}`
               {Object.entries(groupedEmails).map(([group, groupEmails]) => (
                 <div key={group}>
                   <div className="sticky top-[41px] px-3 py-1.5 bg-gray-50 border-b border-gray-100">
-                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{group}</span>
+                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t(group)}</span>
                   </div>
                   {groupEmails.map((email) => {
                     const displayName = getDisplayName(email)
@@ -1445,7 +1456,7 @@ ${bodyText}`
                               <div className="flex items-center gap-1.5 min-w-0">
                                 {isSentByMe && (
                                   <span className="text-xs px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded font-medium flex-shrink-0">
-                                    To
+                                    {t('To')}
                                   </span>
                                 )}
                                 <span className={`text-sm truncate ${email.isUnread && !isSentByMe ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
@@ -1475,7 +1486,7 @@ ${bodyText}`
                                 <div className="w-1.5 h-1.5 rounded-full bg-primary-500 flex-shrink-0" />
                               )}
                               <p className={`text-xs truncate ${email.isUnread && !isSentByMe ? 'font-medium text-gray-900' : 'text-gray-600'}`}>
-                                {decodeHtmlEntities(email.subject || '(No subject)')}
+                                {decodeHtmlEntities(email.subject || t('(No subject)'))}
                               </p>
                               {/* The email's folders, in their colours. */}
                               {customLabels.filter(l => email.labelIds?.includes(l.id) && folder !== `label:${l.id}`).slice(0, 3).map(l => (
@@ -1510,12 +1521,12 @@ ${bodyText}`
                     {loadingMore ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        Loading more emails...
+                        {t('Loading more emails...')}
                       </>
                     ) : (
                       <>
                         <ChevronDown className="w-4 h-4" />
-                        Load More Emails
+                        {t('Load More Emails')}
                       </>
                     )}
                   </button>
@@ -1525,7 +1536,7 @@ ${bodyText}`
               {/* End of list indicator */}
               {!hasMore && filteredEmails.length > 0 && (
                 <div className="p-4 text-center text-xs text-gray-400">
-                  You've reached the end • {filteredEmails.length} emails loaded
+                  {tn(filteredEmails.length, { one: "You've reached the end • {count} email loaded", other: "You've reached the end • {count} emails loaded" })}
                 </div>
               )}
             </div>
@@ -1543,7 +1554,7 @@ ${bodyText}`
                     onClick={handleArchive}
                     disabled={actionLoading}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50" 
-                    title="Archive"
+                    title={t('Archive')}
                   >
                     <Archive className="w-4 h-4 text-gray-500" />
                   </button>
@@ -1551,7 +1562,7 @@ ${bodyText}`
                     onClick={handleDelete}
                     disabled={actionLoading}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50" 
-                    title="Delete"
+                    title={t('Delete')}
                   >
                     <Trash2 className="w-4 h-4 text-gray-500" />
                   </button>
@@ -1559,7 +1570,7 @@ ${bodyText}`
                     onClick={() => selectedEmail.isUnread ? handleMarkRead() : handleMarkUnread()}
                     disabled={actionLoading}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50" 
-                    title={selectedEmail.isUnread ? 'Mark as read' : 'Mark as unread'}
+                    title={selectedEmail.isUnread ? t('Mark as read') : t('Mark as unread')}
                   >
                     {selectedEmail.isUnread ? (
                       <MailOpen className="w-4 h-4 text-gray-500" />
@@ -1587,21 +1598,21 @@ ${bodyText}`
                   <button
                     onClick={() => openCompose('reply', latestInThread())}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Reply"
+                    title={t('Reply')}
                   >
                     <Reply className="w-4 h-4 text-primary-600" />
                   </button>
                   <button
                     onClick={() => openCompose('replyAll', latestInThread())}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Reply all"
+                    title={t('Reply all')}
                   >
                     <ReplyAll className="w-4 h-4 text-primary-600" />
                   </button>
                   <button
                     onClick={() => openCompose('forward', latestInThread())}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Forward"
+                    title={t('Forward')}
                   >
                     <Forward className="w-4 h-4 text-primary-600" />
                   </button>
@@ -1610,7 +1621,7 @@ ${bodyText}`
                   <ParseChoice
                     onChoose={mode => { void handleParseEmail(mode) }}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Parse: plan the trip first, or price it now"
+                    title={t('Parse: plan the trip first, or price it now')}
                   >
                     <Sparkles className="w-4 h-4 text-primary-500" />
                   </ParseChoice>
@@ -1618,21 +1629,21 @@ ${bodyText}`
                     onClick={() => handleEmailAction('spam', thread.length ? thread.filter(m => !isFromMe(m)).map(m => m.id) : [selectedEmail.id])}
                     disabled={actionLoading}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
-                    title="Report spam"
+                    title={t('Report spam')}
                   >
                     <ShieldAlert className="w-4 h-4 text-gray-500" />
                   </button>
                   <button
                     onClick={() => printThread(thread.length ? thread : [selectedEmail])}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Print the conversation"
+                    title={t('Print the conversation')}
                   >
                     <Printer className="w-4 h-4 text-gray-500" />
                   </button>
                   <button
                     onClick={() => filterLikeThis(selectedEmail)}
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    title="Filter emails like this"
+                    title={t('Filter emails like this')}
                   >
                     <Filter className="w-4 h-4 text-gray-500" />
                   </button>
@@ -1642,7 +1653,7 @@ ${bodyText}`
                  <button
                   onClick={() => setShowExpandedEmail(true)}
                   className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                  title="Expand email"
+                  title={t('Expand email')}
                    >
                  <Maximize2 className="w-4 h-4 text-gray-500" />
                  </button>
@@ -1656,17 +1667,17 @@ ${bodyText}`
               </div>
 
               <h2 className="text-xl font-semibold text-gray-900 mb-4">
-                {decodeHtmlEntities(selectedEmail.subject || '(No subject)')}
+                {decodeHtmlEntities(selectedEmail.subject || t('(No subject)'))}
               </h2>
 
               {/* The whole conversation, oldest first (ThreadView). */}
               {threadLoading && thread.length <= 1 && (
                 <p className="text-xs text-gray-400 mb-3 flex items-center gap-1.5">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Loading the conversation…
+                  <Loader2 className="w-3 h-3 animate-spin" /> {t('Loading the conversation…')}
                 </p>
               )}
               {threadOwner && (
-                <p className="text-xs text-gray-500 mb-2">Handled by <span className="font-medium text-gray-700">{threadOwner.name}</span></p>
+                <p className="text-xs text-gray-500 mb-2"><SentenceWith text={t('Handled by {name}')} parts={{ name: <span className="font-medium text-gray-700">{threadOwner.name}</span> }} /></p>
               )}
               {/* The trip request this conversation is about. */}
               <ChatRequestBar
@@ -1723,11 +1734,11 @@ ${bodyText}`
           <div>
             <div className="flex items-center gap-2">
               {(folder === 'sent' || isFromMe(selectedEmail)) && (
-                <span className="text-xs px-2 py-0.5 bg-primary-100 text-primary-700 rounded font-medium">Sent</span>
+                <span className="text-xs px-2 py-0.5 bg-primary-100 text-primary-700 rounded font-medium">{t('Sent')}</span>
               )}
               <p className="font-medium text-gray-900">
                 {folder === 'sent' || isFromMe(selectedEmail) 
-                  ? `To: ${extractName(selectedEmail.to)}`
+                  ? t('To: {names}', { names: extractName(selectedEmail.to) })
                   : extractName(selectedEmail.from)
                 }
               </p>
@@ -1754,12 +1765,12 @@ ${bodyText}`
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-gray-500">
-            {new Date(selectedEmail.date).toLocaleString()}
+            {new Date(selectedEmail.date).toLocaleString(place)}
           </span>
           <ParseChoice
             onChoose={mode => { void handleParseEmail(mode) }}
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            title="Parse: plan the trip first, or price it now"
+            title={t('Parse: plan the trip first, or price it now')}
           >
             <Sparkles className="w-5 h-5 text-primary-500" />
           </ParseChoice>
@@ -1776,7 +1787,7 @@ ${bodyText}`
       <div className="flex-1 overflow-y-auto">
         <div className="px-6 py-4">
           <h2 className="text-xl font-semibold text-gray-900 mb-6">
-            {decodeHtmlEntities(selectedEmail.subject || '(No subject)')}
+            {decodeHtmlEntities(selectedEmail.subject || t('(No subject)'))}
           </h2>
 
           <ThreadView
@@ -1800,7 +1811,7 @@ ${bodyText}`
             onClick={handleArchive}
             disabled={actionLoading}
             className="p-2 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50" 
-            title="Archive"
+            title={t('Archive')}
           >
             <Archive className="w-4 h-4 text-gray-500" />
           </button>
@@ -1808,7 +1819,7 @@ ${bodyText}`
             onClick={handleDelete}
             disabled={actionLoading}
             className="p-2 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50" 
-            title="Delete"
+            title={t('Delete')}
           >
             <Trash2 className="w-4 h-4 text-gray-500" />
           </button>
@@ -1816,7 +1827,7 @@ ${bodyText}`
             onClick={() => selectedEmail.isUnread ? handleMarkRead() : handleMarkUnread()}
             disabled={actionLoading}
             className="p-2 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50" 
-            title={selectedEmail.isUnread ? 'Mark as read' : 'Mark as unread'}
+            title={selectedEmail.isUnread ? t('Mark as read') : t('Mark as unread')}
           >
             {selectedEmail.isUnread ? (
               <MailOpen className="w-4 h-4 text-gray-500" />
@@ -1827,14 +1838,14 @@ ${bodyText}`
         </div>
 
         <div className="flex items-center gap-2">
-          {([['reply', 'Reply', Reply], ['replyAll', 'Reply all', ReplyAll], ['forward', 'Forward', Forward]] as const).map(([mode, label, Icon]) => (
+          {([['reply', msg('Reply'), Reply], ['replyAll', msg('Reply all'), ReplyAll], ['forward', msg('Forward'), Forward]] as const).map(([mode, label, Icon]) => (
             <button
               key={mode}
               onClick={() => { setShowExpandedEmail(false); openCompose(mode, latestInThread()) }}
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors shadow-sm"
             >
               <Icon className="w-4 h-4" />
-              {label}
+              {t(label, undefined, 'email')}
             </button>
           ))}
         </div>
@@ -1871,7 +1882,7 @@ ${bodyText}`
           onDone={moved => {
             const wasOpen = folder === `label:${deleteFolder.id}`
             setDeleteFolder(null)
-            setNotice({ text: moved > 0 ? `Folder deleted — ${moved} email${moved === 1 ? '' : 's'} moved back to the Inbox` : 'Folder deleted' })
+            setNotice({ text: moved > 0 ? tn(moved, { one: 'Folder deleted — {count} email moved back to the Inbox', other: 'Folder deleted — {count} emails moved back to the Inbox' }) : t('Folder deleted') })
             fetchLabels()
             if (wasOpen) setFolder('inbox')
             else fetchEmails()
@@ -1905,6 +1916,7 @@ function CreateLabelModal({
   userId: string
   onCreated: () => void
 }) {
+  const { t } = useI18n()
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1937,7 +1949,7 @@ function CreateLabelModal({
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-900">Create New Folder</h3>
+          <h3 className="text-sm font-semibold text-gray-900">{t('Create New Folder')}</h3>
           <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg">
             <X className="w-4 h-4 text-gray-500" />
           </button>
@@ -1946,18 +1958,18 @@ function CreateLabelModal({
         <div className="p-5">
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs">
-              {error}
+              {t(error)}
             </div>
           )}
 
           <label className="block text-xs font-medium text-gray-600 mb-1">
-            Folder Name
+            {t('Folder Name')}
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., Important Clients"
+            placeholder={t('e.g., Important Clients')}
             className="w-full h-10 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
             autoFocus
@@ -1969,14 +1981,14 @@ function CreateLabelModal({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button 
             onClick={handleCreate} 
             disabled={creating || !name.trim()}
             className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
           >
-            {creating ? 'Creating...' : 'Create Folder'}
+            {creating ? t('Creating...') : t('Create Folder')}
           </button>
         </div>
       </div>

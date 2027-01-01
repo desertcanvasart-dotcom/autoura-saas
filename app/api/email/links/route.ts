@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { gateRole, messagesDenied } from '@/lib/api-role-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { autoLinkEmails } from '@/lib/email-auto-link'
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
 
       if (ownErr) throw ownErr
       if (!owned) {
-        return NextResponse.json({ error: 'Client not found' }, { status: 404 })
+        return NextResponse.json({ error: msg('Client not found') }, { status: 404 })
       }
 
       const { data, error } = await supabase
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
     if (ownErr) throw ownErr
     if (!owned) {
-      return NextResponse.json({ error: 'Client not found' }, { status: 404 })
+      return NextResponse.json({ error: msg('Client not found') }, { status: 404 })
     }
 
     // Check if link already exists (scoped to the session user)
@@ -233,7 +234,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!userId || (!messageId && !linkId)) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { error: msg('Missing required fields') },
         { status: 400 }
       )
     }
@@ -282,7 +283,7 @@ export async function PUT(request: NextRequest) {
 
     if (!userId || !emails || !Array.isArray(emails)) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { error: msg('Missing required fields') },
         { status: 400 }
       )
     }

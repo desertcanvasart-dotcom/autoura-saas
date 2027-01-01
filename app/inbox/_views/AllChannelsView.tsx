@@ -16,6 +16,8 @@ import { showToast } from '@/app/contexts/ToastContext'
 import { conversationTitle } from '@/lib/email/contact-name'
 import { syncSummary } from '@/lib/email/sync-summary'
 import { Smartphone, Mail, Luggage, MessageCircle, Star, Globe } from 'lucide-react'
+import { msg as mark } from '@/lib/i18n/core'
+import { useI18n, type I18n } from '@/components/i18n/LanguageProvider'
 
 interface Message {
   id: string
@@ -75,16 +77,19 @@ interface Conversation {
   website_chat?: WebsiteChat | null
 }
 
+/** A message's channel, as its bubble says it. */
+const CHANNEL: Record<string, string> = { email: mark('email'), trip: mark('trip') }
+
 /** Said by the team: the dark bubble. */
 const ours = (m: Message) => m.direction === 'outbound' && m.author !== 'ai'
 
 /** How an answer in the website chat reached the visitor. */
-function reached(m: Message): string {
-  if (m.away_channel === 'email') return 'Sent by email'
-  if (m.away_channel === 'whatsapp') return 'Sent by WhatsApp'
-  if (m.delivered_at) return 'Shown in the chat'
-  if (m.away_channel === 'none') return `Waits in the chat. ${m.away_error ?? ''}`.trim()
-  return 'On its way'
+function reached(m: Message, t: I18n['t']): string {
+  if (m.away_channel === 'email') return t('Sent by email')
+  if (m.away_channel === 'whatsapp') return t('Sent by WhatsApp')
+  if (m.delivered_at) return t('Shown in the chat')
+  if (m.away_channel === 'none') return `${t('Waits in the chat.')} ${m.away_error ? t(m.away_error) : ''}`.trim()
+  return t('On its way')
 }
 
 /**
@@ -100,6 +105,8 @@ function latestTrip(messages: Message[] | undefined): { itineraryId: string; las
 }
 
 export default function ConversationsPage() {
+  const { t, tn, language, locale } = useI18n()
+  const place = language === 'en' ? undefined : locale
   const { user } = useAuth()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
@@ -222,13 +229,13 @@ export default function ConversationsPage() {
     const days = Math.floor(diff / (1000 * 60 * 60 * 24))
 
     if (days === 0) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return date.toLocaleTimeString(place, { hour: '2-digit', minute: '2-digit' })
     } else if (days === 1) {
-      return 'Yesterday'
+      return t('Yesterday')
     } else if (days < 7) {
-      return date.toLocaleDateString([], { weekday: 'short' })
+      return date.toLocaleDateString(place, { weekday: 'short' })
     } else {
-      return date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+      return date.toLocaleDateString(place, { month: 'short', day: 'numeric' })
     }
   }
 
@@ -248,7 +255,7 @@ export default function ConversationsPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading conversations...</p>
+          <p className="mt-4 text-gray-600">{t('Loading conversations...')}</p>
         </div>
       </div>
     )
@@ -260,9 +267,9 @@ export default function ConversationsPage() {
       <div className="bg-white border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Conversations</h1>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Conversations')}</h1>
             <p className="text-sm text-gray-500 mt-1">
-              WhatsApp, email, trip chat and website chat in one place
+              {t('WhatsApp, email, trip chat and website chat in one place')}
             </p>
           </div>
           <button
@@ -275,11 +282,11 @@ export default function ConversationsPage() {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ user_id: user.id, max_results: 50, days_back: 30 })
                 })
-                const data = await res.json().catch(() => ({ success: false, error: `Sync failed (HTTP ${res.status})` }))
-                const summary = syncSummary(res.ok, data)
+                const data = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}` }))
+                const summary = syncSummary(res.ok, data, { t, tn })
                 showToast(summary.kind, summary.text)
               } catch (err: any) {
-                showToast('error', `Sync failed: ${err?.message || 'network error'}`)
+                showToast('error', t('Sync failed: {reason}', { reason: err?.message || t('network error') }))
               } finally {
                 // The list is reloaded whatever happened: the scheduled sync
                 // may have stored mail since the page opened.
@@ -290,7 +297,7 @@ export default function ConversationsPage() {
             disabled={syncing}
             className="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-60"
           >
-            {syncing ? 'Syncing…' : 'Sync Emails'}
+            {syncing ? t('Syncing…') : t('Sync Emails')}
           </button>
         </div>
       </div>
@@ -302,7 +309,7 @@ export default function ConversationsPage() {
           <div className="p-4 border-b border-gray-200 space-y-3">
             <input
               type="text"
-              placeholder="Search conversations..."
+              placeholder={t('Search conversations...')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -313,20 +320,20 @@ export default function ConversationsPage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="flex-1 px-2 py-1.5 border border-gray-300 rounded text-xs"
               >
-                <option value="active">Active</option>
-                <option value="archived">Archived</option>
-                <option value="all">All</option>
+                <option value="active">{t('Active', undefined, 'conversations')}</option>
+                <option value="archived">{t('Archived', undefined, 'conversations')}</option>
+                <option value="all">{t('All', undefined, 'conversations')}</option>
               </select>
               <select
                 value={channelFilter}
                 onChange={(e) => setChannelFilter(e.target.value)}
                 className="flex-1 px-2 py-1.5 border border-gray-300 rounded text-xs"
               >
-                <option value="all">All Channels</option>
-                <option value="whatsapp">WhatsApp Only</option>
-                <option value="email">Email Only</option>
-                <option value="trip">Trip Chat Only</option>
-                <option value="website">Website Chat Only</option>
+                <option value="all">{t('All Channels')}</option>
+                <option value="whatsapp">{t('WhatsApp Only')}</option>
+                <option value="email">{t('Email Only')}</option>
+                <option value="trip">{t('Trip Chat Only')}</option>
+                <option value="website">{t('Website Chat Only')}</option>
               </select>
             </div>
           </div>
@@ -336,8 +343,8 @@ export default function ConversationsPage() {
             {conversations.length === 0 ? (
               <div className="p-8 text-center text-gray-500">
                 <MessageCircle className="w-10 h-10 mx-auto text-gray-300" />
-                <p className="mt-2 font-medium">No conversations</p>
-                <p className="text-sm">Conversations will appear here when customers message you</p>
+                <p className="mt-2 font-medium">{t('No conversations')}</p>
+                <p className="text-sm">{t('Conversations will appear here when customers message you')}</p>
               </div>
             ) : (
               conversations.map((conv) => (
@@ -368,12 +375,12 @@ export default function ConversationsPage() {
                         <div className="flex items-center gap-1 text-sm text-gray-500 mt-0.5">
                           <span>{getChannelIcon(conv.last_message_channel)}</span>
                           <span className="truncate">
-                            {conv.last_message_preview || 'No messages yet'}
+                            {conv.last_message_preview || t('No messages yet')}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 mt-1 text-xs text-gray-400">
                           {conv.contact_phone && (
-                            <span className="inline-flex items-center gap-1"><Smartphone className="w-3 h-3" /> {chatPhone(conv.contact_phone)?.slice(-4) ?? 'No number'}</span>
+                            <span className="inline-flex items-center gap-1"><Smartphone className="w-3 h-3" /> {chatPhone(conv.contact_phone)?.slice(-4) ?? t('No number')}</span>
                           )}
                           {conv.contact_email && (
                             <span className="inline-flex items-center gap-1 min-w-0"><Mail className="w-3 h-3 shrink-0" /> <span className="truncate">{conv.contact_email}</span></span>
@@ -430,7 +437,7 @@ export default function ConversationsPage() {
                         href={`/clients/${selectedConversation.client.id}`}
                         className="px-3 py-1.5 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 transition-colors"
                       >
-                        View Client
+                        {t('View Client')}
                       </a>
                     )}
                     <button
@@ -462,13 +469,13 @@ export default function ConversationsPage() {
                 {loadingMessages ? (
                   <div className="text-center py-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div>
-                    <p className="mt-2 text-sm text-gray-500">Loading messages...</p>
+                    <p className="mt-2 text-sm text-gray-500">{t('Loading messages...')}</p>
                   </div>
                 ) : selectedConversation.messages?.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
                     <MessageCircle className="w-10 h-10 mx-auto text-gray-300" />
-                    <p className="mt-2">No messages yet</p>
-                    <p className="text-sm">Start the conversation below</p>
+                    <p className="mt-2">{t('No messages yet')}</p>
+                    <p className="text-sm">{t('Start the conversation below')}</p>
                   </div>
                 ) : (
                   <>
@@ -490,7 +497,7 @@ export default function ConversationsPage() {
                             ours(msg) ? 'text-primary-200' : 'text-gray-400'
                           }`}>
                             <span>{getChannelIcon(msg.channel)}</span>
-                            <span className="capitalize">{msg.channel === 'website' ? `Website chat${msg.author === 'ai' ? ' · AI' : msg.sender_name ? ` · ${msg.sender_name}` : ''}` : msg.channel}</span>
+                            <span className={language === 'en' ? 'capitalize' : 'inline-block first-letter:uppercase'}>{msg.channel === 'website' ? [t('Website chat'), msg.author === 'ai' ? t('AI') : msg.sender_name].filter(Boolean).join(' · ') : msg.channel === 'whatsapp' ? 'WhatsApp' : t(CHANNEL[msg.channel] ?? msg.channel)}</span>
                             {msg.subject && (
                               <span className="ml-1">· {msg.subject}</span>
                             )}
@@ -535,7 +542,7 @@ export default function ConversationsPage() {
                                 ours(msg) ? 'text-primary-200' : 'text-primary-500'
                               }`}
                             >
-                              View attachment ({msg.media_type || 'file'})
+                              {t('View attachment ({type})', { type: msg.media_type || t('file') })}
                             </a>
                           )}
 
@@ -543,13 +550,13 @@ export default function ConversationsPage() {
                           <div className={`text-xs mt-1 ${
                             ours(msg) ? 'text-primary-200' : 'text-gray-400'
                           }`}>
-                            {new Date(msg.message_at).toLocaleString([], {
+                            {new Date(msg.message_at).toLocaleString(place, {
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
                               minute: '2-digit'
                             })}
-                            {msg.author === 'team' && <span className="ml-2">{reached(msg)}</span>}
+                            {msg.author === 'team' && <span className="ml-2">{reached(msg, t)}</span>}
                             {msg.direction === 'outbound' && msg.status && (
                               <span className="ml-2">
                                 {msg.status === 'read' ? '✓✓' : msg.status === 'delivered' ? '✓✓' : '✓'}
@@ -589,8 +596,8 @@ export default function ConversationsPage() {
             <div className="flex-1 flex items-center justify-center text-gray-500">
               <div className="text-center">
                 <MessageCircle className="w-14 h-14 mx-auto text-gray-300" />
-                <p className="mt-4 text-xl font-medium">Select a conversation</p>
-                <p className="text-sm mt-1">Choose a conversation from the list to view messages</p>
+                <p className="mt-4 text-xl font-medium">{t('Select a conversation')}</p>
+                <p className="text-sm mt-1">{t('Choose a conversation from the list to view messages')}</p>
               </div>
             </div>
           )}

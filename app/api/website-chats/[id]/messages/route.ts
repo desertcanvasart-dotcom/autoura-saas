@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -17,13 +18,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (denied) return denied
   const { id } = await params
   const content = cleanClientText((await request.json().catch(() => null) as { message?: unknown } | null)?.message, 4000)
-  if (!content) return NextResponse.json({ success: false, error: 'Please write a message.' }, { status: 400 })
+  if (!content) return NextResponse.json({ success: false, error: msg('Please write a message.') }, { status: 400 })
 
   const db = createAdminClient()
   try {
     const { data: chat, error } = await db.from('website_chats').select('id, unified_conversation_id').eq('id', id).eq('tenant_id', auth.tenant_id).maybeSingle()
     if (error) throw new Error(error.message)
-    if (!chat) return NextResponse.json({ success: false, error: 'Chat not found' }, { status: 404 })
+    if (!chat) return NextResponse.json({ success: false, error: msg('Chat not found') }, { status: 404 })
 
     // The AI first: a visitor writing at this moment is not answered twice.
     const { error: modeError } = await db.from('website_chats')
@@ -45,6 +46,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, id: message.id, away: away[0] ?? null })
   } catch (e) {
     console.error('[website chat reply]', e instanceof Error ? e.message : e)
-    return NextResponse.json({ success: false, error: 'The reply could not be sent.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('The reply could not be sent.') }, { status: 500 })
   }
 }

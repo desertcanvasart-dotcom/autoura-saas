@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import EmailPreviewFrame from './EmailPreviewFrame'
 import { sanitizeEmailHtml } from '@/lib/sanitize-html'
 import { resolveInlinePictures, type InlinePicture } from '@/lib/email/render-body'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 /**
  * The email as it will arrive, before it is sent: who gets it, the subject,
@@ -30,6 +31,7 @@ export default function EmailPreview({
   sending?: boolean
   sendLabel?: string
 }) {
+  const { t } = useI18n()
   const doc = useMemo(() => {
     const body = resolveInlinePictures(sanitizeEmailHtml(html), pictures)
     return (
@@ -42,5 +44,5 @@ export default function EmailPreview({
   }, [html, pictures])
 
   // Same origin so its pictures load with the session; no scripts.
-  return <EmailPreviewFrame {...window} doc={doc} sandbox="allow-same-origin" backLabel="Back to editing" />
+  return <EmailPreviewFrame {...window} doc={doc} sandbox="allow-same-origin" backLabel={t('Back to editing')} />
 }

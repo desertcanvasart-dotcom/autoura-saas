@@ -4,6 +4,7 @@
 // conversation_requests (migration 556): a message belongs to the latest row
 // that starts at or before it, and one from before the first row to the first.
 
+import { msg } from '@/lib/i18n/core'
 import { STAGE_LABEL } from './stage'
 import { isOpenQuote, readVariantChoices, variantLabels } from '@/lib/quotes/variant-choices'
 import type { SalesCard } from './board'
@@ -66,7 +67,7 @@ export function quotesToBook(quotes: readonly QuoteFacts[]): QuoteToBook[] {
 export function chatRequest(card: SalesCard, quotes: readonly QuoteFacts[], assignee: string | null): ChatRequest {
   const over = Boolean(card.bookingId) || card.stage === 'lost' || card.stage === 'not_enquiry'
   return {
-    id: card.id, title: card.trip || 'Trip request', stage: STAGE_LABEL[card.stage], dates: card.dates, openedAt: card.openedAt,
+    id: card.id, title: card.trip || msg('Trip request'), stage: STAGE_LABEL[card.stage], dates: card.dates, openedAt: card.openedAt,
     quote: quotes[0] ? { id: quotes[0].id, number: quotes[0].number } : null, toBook: over ? [] : quotesToBook(quotes),
     bookingId: card.bookingId, assignedTo: assignee,
   }

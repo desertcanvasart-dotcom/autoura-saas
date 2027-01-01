@@ -5,6 +5,7 @@
 // the team's answers meet here. Everything is written by the service role, so
 // every read and write names the company.
 
+import { msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findOrCreateLead } from '@/lib/clients/find-or-create-lead'
 import { mapLanguageToLabel, splitName } from '@/lib/concierge-brief-schema'
@@ -205,7 +206,7 @@ async function sendAway(db: SupabaseClient, r: AwayReply, send: Send): Promise<A
     if (sent.success) return { channel: 'whatsapp' }
     why = [why, `WhatsApp: ${sent.error ?? 'not sent'}`].filter(Boolean).join(' ')
   } else if (r.visitor_phone) why = [why, 'Their phone number has no country code, so WhatsApp cannot be used.'].filter(Boolean).join(' ')
-  return { channel: 'none', error: why || 'They left no email or phone number.' }
+  return { channel: 'none', error: why || msg('They left no email or phone number.') }
 }
 
 /**
@@ -218,7 +219,7 @@ export async function sendAwayReplies(db: SupabaseClient, messageId: string | nu
   return Promise.all((claimed ?? []).map(async r => {
     const away = await sendAway(db, r, send).catch((e): Away => {
       console.error('website chat: answer not sent:', e instanceof Error ? e.message : e)
-      return { channel: 'none', error: 'It could not be sent.' }
+      return { channel: 'none', error: msg('It could not be sent.') }
     })
     const { error } = await db.from('website_chat_messages').update({ away_channel: away.channel, away_error: away.channel === 'none' ? away.error : null }).eq('id', r.id).eq('tenant_id', r.tenant_id)
     if (error) console.error('website chat: how the answer went is not saved:', error.message)

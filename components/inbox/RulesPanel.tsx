@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { X, Loader2, Plus, Trash2, Pencil, Play, Filter } from 'lucide-react'
 import type { RuleActions, RuleConditions } from '@/lib/email/mail-rules'
+import { msg } from '@/lib/i18n/core'
+import { useI18n, type I18n } from '@/components/i18n/LanguageProvider'
 
 interface Rule {
   id: string
@@ -14,25 +16,25 @@ interface Rule {
 
 const EMPTY_ACTIONS: RuleActions = {}
 
-function describeActions(a: RuleActions): string {
+function describeActions(a: RuleActions, t: I18n['t']): string {
   const parts = [
-    a.folder && `file in “${a.folder}”`,
-    a.skipInbox && 'skip the Inbox',
-    a.markRead && 'mark read',
-    a.star && 'star',
-    a.spam && 'send to Spam',
-    a.delete && 'delete',
+    a.folder && t('file in “{folder}”', { folder: a.folder }),
+    a.skipInbox && t('skip the Inbox'),
+    a.markRead && t('mark read'),
+    a.star && t('star'),
+    a.spam && t('send to Spam'),
+    a.delete && t('delete'),
   ].filter(Boolean)
   return parts.join(', ')
 }
 
-function describeConds(c: RuleConditions): string {
+function describeConds(c: RuleConditions, t: I18n['t']): string {
   return [
-    c.from && `from “${c.from}”`,
-    c.to && `to “${c.to}”`,
-    c.subject && `subject has “${c.subject}”`,
-    c.words && `has the words “${c.words}”`,
-  ].filter(Boolean).join(' and ')
+    c.from && t('from “{value}”', { value: c.from }),
+    c.to && t('to “{value}”', { value: c.to }),
+    c.subject && t('subject has “{value}”', { value: c.subject }),
+    c.words && t('has the words “{value}”', { value: c.words }),
+  ].filter(Boolean).join(` ${t('and')} `)
 }
 
 /**
@@ -54,6 +56,7 @@ export default function RulesPanel({
   /** A rule was applied (folders may have been created). */
   onChanged?: () => void
 }) {
+  const { t, tn } = useI18n()
   const [rules, setRules] = useState<Rule[]>([])
   const [canEdit, setCanEdit] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -70,11 +73,11 @@ export default function RulesPanel({
     try {
       const res = await fetch('/api/email/rules')
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Could not load the rules')
+      if (!res.ok) throw new Error(d.error || msg('Could not load the rules'))
       setRules(d.rules || [])
       setCanEdit(Boolean(d.canEdit))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the rules')
+      setError(err instanceof Error ? err.message : msg('Could not load the rules'))
     } finally {
       setLoading(false)
     }
@@ -91,10 +94,10 @@ export default function RulesPanel({
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       })
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Something went wrong')
+      if (!res.ok) throw new Error(t(d.error || 'Something went wrong'))
       return d
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(err instanceof Error ? err.message : t('Something went wrong'))
       return null
     } finally {
       setBusy(null)
@@ -104,7 +107,10 @@ export default function RulesPanel({
   const applyNow = async (rule: { id: string; name: string }) => {
     const d = await call(`run:${rule.id}`, `/api/email/rules/${rule.id}/run`, 'POST')
     if (d) {
-      setInfo(`“${rule.name}” applied to ${d.applied} email${d.applied === 1 ? '' : 's'} in your Inbox${d.truncated ? ' (the first 5,000)' : ''}.`)
+      setInfo([
+        tn(d.applied, { one: '“{name}” applied to {count} email in your Inbox.', other: '“{name}” applied to {count} emails in your Inbox.' }, { name: rule.name }),
+        d.truncated && t('Only the first 5,000 were handled.'),
+      ].filter(Boolean).join(' '))
       onChanged?.()
     }
   }
@@ -136,85 +142,85 @@ export default function RulesPanel({
     })
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" role="dialog" aria-label="Mail rules">
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" role="dialog" aria-label={t('Mail rules')}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><Filter className="w-4 h-4" /> Mail rules</h3>
-          <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg" aria-label="Close"><X className="w-4 h-4 text-gray-500" /></button>
+          <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2"><Filter className="w-4 h-4" /> {t('Mail rules')}</h3>
+          <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg" aria-label={t('Close')}><X className="w-4 h-4 text-gray-500" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
           <p className="text-xs text-gray-500">
-            Rules run on new mail in every connected mailbox of the company at each sync (every 10 minutes).
-            {!canEdit && !loading && ' Only managers and admins can change them.'}
+            {t('Rules run on new mail in every connected mailbox of the company at each sync (every 10 minutes).')}
+            {!canEdit && !loading && t(' Only managers and admins can change them.')}
           </p>
-          {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs">{error}</div>}
+          {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs">{t(error)}</div>}
           {info && <div role="status" className="p-3 bg-green-50 border border-green-200 rounded-lg text-green-800 text-xs">{info}</div>}
 
           {editing && canEdit && (
             <div className="border border-primary-200 bg-primary-50/40 rounded-lg p-4 space-y-3" data-testid="rule-editor">
-              <p className="text-xs font-semibold text-gray-700">{editing.id ? 'Edit rule' : 'New rule'}</p>
-              <p className="text-xs text-gray-500">When an email…</p>
+              <p className="text-xs font-semibold text-gray-700">{editing.id ? t('Edit rule') : t('New rule')}</p>
+              <p className="text-xs text-gray-500">{t('When an email…')}</p>
               <div className="grid grid-cols-2 gap-2">
-                {([['from', 'is from'], ['to', 'is to'], ['subject', 'has the subject'], ['words', 'has the words']] as const).map(([k, label]) => (
+                {([['from', msg('is from')], ['to', msg('is to')], ['subject', msg('has the subject')], ['words', msg('has the words')]] as const).map(([k, label]) => (
                   <label key={k} className="text-xs text-gray-600">
-                    {label}
+                    {t(label)}
                     <input
                       value={editing.conditions[k] ?? ''}
                       onChange={e => setCond(k, e.target.value)}
-                      aria-label={`Condition ${k}`}
+                      aria-label={t('Condition: {name}', { name: t(label) })}
                       className="mt-0.5 w-full h-8 px-2 text-sm border border-gray-200 rounded bg-white"
                     />
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-gray-500">…then</p>
+              <p className="text-xs text-gray-500">{t('…then')}</p>
               <div className="space-y-1.5">
                 <label className="flex items-center gap-2 text-sm">
-                  <span className="w-36 text-gray-700">File it in folder</span>
+                  <span className="w-36 text-gray-700">{t('File it in folder')}</span>
                   <input
                     list="rule-folders"
                     value={editing.actions.folder ?? ''}
                     onChange={e => setAct('folder', e.target.value)}
-                    placeholder="(none) — or type a new folder"
-                    aria-label="Action folder"
+                    placeholder={t('(none) — or type a new folder')}
+                    aria-label={t('Action folder')}
                     className="flex-1 h-8 px-2 text-sm border border-gray-200 rounded bg-white"
                   />
                   <datalist id="rule-folders">{folders.map(f => <option key={f} value={f} />)}</datalist>
                 </label>
-                {([['skipInbox', 'Skip the Inbox (archive it)'], ['markRead', 'Mark it read'], ['star', 'Star it'], ['spam', 'Send it to Spam'], ['delete', 'Delete it']] as const).map(([k, label]) => (
+                {([['skipInbox', msg('Skip the Inbox (archive it)')], ['markRead', msg('Mark it read')], ['star', msg('Star it')], ['spam', msg('Send it to Spam')], ['delete', msg('Delete it')]] as const).map(([k, label]) => (
                   <label key={k} className="flex items-center gap-2 text-sm text-gray-700">
-                    <input type="checkbox" checked={Boolean(editing.actions[k])} onChange={e => setAct(k, e.target.checked)} aria-label={`Action ${k}`} />
-                    {label}
+                    <input type="checkbox" checked={Boolean(editing.actions[k])} onChange={e => setAct(k, e.target.checked)} aria-label={t('Action: {name}', { name: t(label) })} />
+                    {t(label)}
                   </label>
                 ))}
               </div>
               <label className="block text-xs text-gray-600">
-                Name (optional)
+                {t('Name (optional)')}
                 <input
                   value={editing.name}
                   onChange={e => setEditing({ ...editing, name: e.target.value })}
-                  aria-label="Rule name"
+                  aria-label={t('Rule name')}
                   className="mt-0.5 w-full h-8 px-2 text-sm border border-gray-200 rounded bg-white"
                 />
               </label>
               <label className="flex items-center gap-2 text-xs text-gray-700">
-                <input type="checkbox" checked={applyAfterSave} onChange={e => setApplyAfterSave(e.target.checked)} aria-label="Also apply to Inbox" />
-                Also apply it to matching emails already in my Inbox
+                <input type="checkbox" checked={applyAfterSave} onChange={e => setApplyAfterSave(e.target.checked)} aria-label={t('Also apply to Inbox')} />
+                {t('Also apply it to matching emails already in my Inbox')}
               </label>
               <div className="flex justify-end gap-2">
-                <button onClick={() => { setEditing(null); setApplyAfterSave(false) }} className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-200 rounded">Cancel</button>
+                <button onClick={() => { setEditing(null); setApplyAfterSave(false) }} className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-200 rounded">{t('Cancel')}</button>
                 <button onClick={save} disabled={busy === 'save'} className="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded hover:bg-primary-700 disabled:opacity-50">
-                  {busy === 'save' ? 'Saving…' : 'Save rule'}
+                  {busy === 'save' ? t('Saving…') : t('Save rule')}
                 </button>
               </div>
             </div>
           )}
 
           {loading ? (
-            <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</p>
+            <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {t('Loading…')}</p>
           ) : rules.length === 0 && !editing ? (
-            <p className="text-sm text-gray-500">No rules yet.</p>
+            <p className="text-sm text-gray-500">{t('No rules yet.')}</p>
           ) : (
             <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg" data-testid="rules-list">
               {rules.map(r => (
@@ -227,29 +233,29 @@ export default function RulesPanel({
                       const d = await call(`toggle:${r.id}`, `/api/email/rules/${r.id}`, 'PATCH', { enabled: e.target.checked })
                       if (d) setRules(prev => prev.map(x => (x.id === r.id ? d.rule : x)))
                     }}
-                    title={r.enabled ? 'On — switch off' : 'Off — switch on'}
-                    aria-label={`Rule ${r.name} on`}
+                    title={r.enabled ? t('On — switch off') : t('Off — switch on')}
+                    aria-label={t('Rule {name} on', { name: r.name })}
                     className="mt-1"
                   />
                   <div className={`flex-1 min-w-0 ${r.enabled ? '' : 'opacity-50'}`}>
                     <p className="text-sm font-medium text-gray-900">{r.name}</p>
-                    <p className="text-xs text-gray-500">When {describeConds(r.conditions)} → {describeActions(r.actions)}</p>
+                    <p className="text-xs text-gray-500">{t('When {conditions} → {actions}', { conditions: describeConds(r.conditions, t), actions: describeActions(r.actions, t) })}</p>
                   </div>
                   {canEdit && (
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => applyNow(r)} disabled={busy !== null} className="p-1.5 hover:bg-gray-100 rounded disabled:opacity-50" title="Apply to matching emails already in my Inbox">
+                      <button onClick={() => applyNow(r)} disabled={busy !== null} className="p-1.5 hover:bg-gray-100 rounded disabled:opacity-50" title={t('Apply to matching emails already in my Inbox')}>
                         {busy === `run:${r.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 text-gray-500" />}
                       </button>
-                      <button onClick={() => setEditing({ id: r.id, name: r.name, conditions: r.conditions, actions: r.actions })} className="p-1.5 hover:bg-gray-100 rounded" title="Edit">
+                      <button onClick={() => setEditing({ id: r.id, name: r.name, conditions: r.conditions, actions: r.actions })} className="p-1.5 hover:bg-gray-100 rounded" title={t('Edit')}>
                         <Pencil className="w-4 h-4 text-gray-500" />
                       </button>
                       <button
                         onClick={async () => {
-                          if (!window.confirm(`Delete the rule “${r.name}”? Emails it already filed stay where they are.`)) return
+                          if (!window.confirm(t('Delete the rule “{name}”? Emails it already filed stay where they are.', { name: r.name }))) return
                           if (await call(`del:${r.id}`, `/api/email/rules/${r.id}`, 'DELETE')) setRules(prev => prev.filter(x => x.id !== r.id))
                         }}
                         className="p-1.5 hover:bg-gray-100 rounded"
-                        title="Delete"
+                        title={t('Delete')}
                       >
                         <Trash2 className="w-4 h-4 text-gray-500" />
                       </button>
@@ -267,7 +273,7 @@ export default function RulesPanel({
               onClick={() => setEditing({ id: null, name: '', conditions: {}, actions: EMPTY_ACTIONS })}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded hover:bg-primary-700"
             >
-              <Plus className="w-4 h-4" /> New rule
+              <Plus className="w-4 h-4" /> {t('New rule')}
             </button>
           </div>
         )}

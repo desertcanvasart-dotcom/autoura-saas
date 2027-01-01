@@ -25,6 +25,10 @@ import { wrapQuote, joinQuote, splitQuote, unwrapQuote } from '@/lib/email/quote
 import { renderEmailHtml, resolveInlinePictures, attachmentUrl } from '@/lib/email/render-body'
 import { UNDO_SEND_MS, schedulePresets, toDateTimeLocal, scheduleTimeProblem } from '@/lib/email/scheduled-send'
 import type { Email, Attachment, EmailSignature, EmailTemplate, Client } from './types'
+import { msg } from '@/lib/i18n/core'
+import { localSize } from '@/lib/i18n/size'
+import { TEMPLATE_FIELDS } from '@/lib/template-fields'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // Loaded when it is opened: one copy for every screen, outside the pages' own code.
 const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
@@ -79,8 +83,13 @@ function initialFields(mode: ComposeMode, source: Email | null | undefined, isOw
   }
 }
 
+const NO_PARTNERS: Record<string, string> = {
+  hotel: msg('No hotels found'), guide: msg('No guides found'), restaurant: msg('No restaurants found'),
+  airport_staff: msg('No airport staff found'),
+}
+
 const COMPOSE_TITLES: Record<ComposeMode, string> = {
-  new: 'New Message', reply: 'Reply', replyAll: 'Reply all', forward: 'Forward',
+  new: msg('New Message'), reply: msg('Reply'), replyAll: msg('Reply all'), forward: msg('Forward'),
 }
 
 function getFileIcon(mimeType: string) {
@@ -134,6 +143,7 @@ export default function ComposeModal({
   /** Plain text the message opens with, above the signature. */
   startText?: string
 }) {
+  const { t, tn, language, locale } = useI18n()
   const startHtml = startText ? `<p>${startText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>` : ''
   const fileInputRef = useRef<HTMLInputElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -259,7 +269,7 @@ export default function ComposeModal({
         const res = await fetch(`/api/gmail/drafts?userId=${userId}&${which}`)
         const d = await res.json()
         if (cancelled) return
-        if (!res.ok) throw new Error(d.error || 'Could not open the draft')
+        if (!res.ok) throw new Error(d.error || msg('Could not open the draft'))
         setDraftId(d.draftId)
         setTo(d.to || '')
         setCc(d.cc || '')
@@ -275,7 +285,7 @@ export default function ComposeModal({
         setAttachments((d.attachments || []).map((a: Attachment) => ({ ...a })))
         savedSnapshot.current = ''
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not open the draft')
+        if (!cancelled) setError(err instanceof Error ? err.message : msg('Could not open the draft'))
       } finally {
         if (!cancelled) setLoadingDraft(false)
       }
@@ -302,7 +312,7 @@ export default function ComposeModal({
         body: snapshot,
       })
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Could not save the draft')
+      if (!res.ok) throw new Error(t(d.error || 'Could not save the draft'))
       savedSnapshot.current = JSON.stringify({ ...payload, draftId: d.draftId })
       setDraftId(d.draftId)
       setSaveState('saved')
@@ -491,7 +501,7 @@ export default function ComposeModal({
       const file = files[i]
 
       if (file.size > maxSize) {
-        setError(`File "${file.name}" is too large. Maximum size is 25MB.`)
+        setError(t('File "{name}" is too large. Maximum size is 25MB.', { name: file.name }))
         continue
       }
 
@@ -585,23 +595,26 @@ export default function ComposeModal({
 
   const readyToSend = (): boolean => {
     if (!to.trim() || !subject.trim() || !(body || quote)) {
-      setError('Add a recipient, a subject and a message')
+      setError(t('Add a recipient, a subject and a message'))
       return false
     }
     // A reply with nothing typed would arrive as just the signature over the
     // quoted email (lib/email/empty-reply).
     if ((mode === 'reply' || mode === 'replyAll') && !replyHasOwnText(body, signatures.map(sg => sg.content))) {
-      setError('Your reply has no message yet: only your signature and the quoted email would be sent. Write one, or click Use on a Copilot suggestion.')
+      setError(t('Your reply has no message yet: only your signature and the quoted email would be sent. Write one, or click Use on a Copilot suggestion.'))
       return false
     }
     // A template field nobody filled would reach the customer as "{{trip_name}}".
     const unfilled = unfilledPlaceholders(subject, body)
     if (unfilled.length) {
-      setError(`Fill in ${unfilled.map(p => p.replace(/_/g, ' ')).join(', ')} before sending — the email still shows ${unfilled.map(p => `{{${p}}}`).join(' ')}`)
+      setError(t('Fill in {fields} before sending — the email still shows {codes}', { fields: unfilled.map(fieldName).join(', '), codes: unfilled.map(p => `{{${p}}}`).join(' ') }))
       return false
     }
     return true
   }
+
+  // A template's field, named in the reader's language: {{client_name}} is "client name".
+  function fieldName(field: string) { const name = TEMPLATE_FIELDS[field]; return name && language !== 'en' ? t(name) : field.replace(/_/g, ' ') }
 
   const handleSend = async () => {
     if (!readyToSend() || pendingUntil !== null) return
@@ -639,20 +652,20 @@ export default function ComposeModal({
       // The scheduled email IS the saved draft: save the latest first.
       markDirty()
       const id = await saveDraft(true)
-      if (!id) throw new Error('Could not save the message')
+      if (!id) throw new Error(t('Could not save the message'))
       const res = await fetch('/api/gmail/scheduled', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, draftId: id, sendAt: at.toISOString() }),
       })
       const d = await res.json()
-      if (!res.ok) throw new Error(d.error || 'Could not schedule the email')
+      if (!res.ok) throw new Error(t(d.error || 'Could not schedule the email'))
       dirty.current = false
       setShowSchedule(false)
       onScheduled?.(at)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not schedule the email')
+      setError(err instanceof Error ? err.message : t('Could not schedule the email'))
     } finally {
       setScheduling(false)
     }
@@ -713,12 +726,12 @@ export default function ComposeModal({
         className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 px-4 py-3 bg-gray-900 text-white text-sm rounded-lg shadow-xl"
       >
         {sending ? (
-          <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Sending…</span>
+          <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {t('Sending…')}</span>
         ) : (
           <>
-            <span>Sending in {seconds}s…</span>
-            <button type="button" onClick={undoSend} className="font-semibold text-primary-200 hover:text-white">Undo</button>
-            <button type="button" onClick={sendNow} className="text-gray-300 hover:text-white">Send now</button>
+            <span>{t('Sending in {seconds}s…', { seconds })}</span>
+            <button type="button" onClick={undoSend} className="font-semibold text-primary-200 hover:text-white">{t('Undo')}</button>
+            <button type="button" onClick={sendNow} className="text-gray-300 hover:text-white">{t('Send now')}</button>
           </>
         )}
       </div>
@@ -751,24 +764,24 @@ export default function ComposeModal({
                 type="button"
                 onClick={() => setShowFields(true)}
                 className="flex items-center gap-1.5 min-w-0 text-sm text-gray-700 hover:text-gray-900"
-                title="Edit recipients and subject"
+                title={t('Edit recipients and subject')}
               >
                 {mode === 'forward' ? <ForwardIcon className="w-4 h-4 flex-shrink-0 text-gray-500" /> : <CornerUpLeft className="w-4 h-4 flex-shrink-0 text-gray-500" />}
-                <span className="font-medium flex-shrink-0">{mode === 'forward' ? 'Forward' : mode === 'replyAll' ? 'Reply all to' : 'Reply to'}</span>
-                <span className="truncate">{recipientNames.length ? recipientNames.join(', ') : 'add recipients'}</span>
-                <span className="flex-shrink-0 text-xs text-gray-400">· Cc, Bcc, subject</span>
+                <span className="font-medium flex-shrink-0">{mode === 'forward' ? t('Forward', undefined, 'recipients') : mode === 'replyAll' ? t('Reply all to') : t('Reply to')}</span>
+                <span className="truncate">{recipientNames.length ? recipientNames.join(', ') : t('add recipients')}</span>
+                <span className="flex-shrink-0 text-xs text-gray-400">{t('· Cc, Bcc, subject')}</span>
               </button>
             ) : (
               <h3 className="text-sm font-semibold text-gray-900">
-                {openingDraft ? 'Draft' : COMPOSE_TITLES[mode]}
+                {openingDraft ? t('Draft') : COMPOSE_TITLES[mode]}
               </h3>
             )}
             {/* Where the autosave stands — the person can see their work is kept. */}
             <span className="text-xs text-gray-400" aria-live="polite">
-              {loadingDraft ? 'Opening draft…'
-                : saveState === 'saving' ? 'Saving…'
-                : saveState === 'saved' ? 'Saved to Drafts'
-                : saveState === 'error' ? 'Not saved — check your connection'
+              {loadingDraft ? t('Opening draft…')
+                : saveState === 'saving' ? t('Saving…')
+                : saveState === 'saved' ? t('Saved to Drafts')
+                : saveState === 'error' ? t('Not saved — check your connection')
                 : ''}
             </span>
           </div>
@@ -778,7 +791,7 @@ export default function ComposeModal({
                 type="button"
                 onClick={() => setPoppedOut(v => !v)}
                 className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors hidden sm:block"
-                title={poppedOut ? 'Back under the email' : 'Open in a larger window'}
+                title={poppedOut ? t('Back under the email') : t('Open in a larger window')}
               >
                 {poppedOut ? <Minimize2 className="w-4 h-4 text-gray-500" /> : <Maximize2 className="w-4 h-4 text-gray-500" />}
               </button>
@@ -786,7 +799,7 @@ export default function ComposeModal({
               <button
                 onClick={() => setIsExpanded(!isExpanded)}
                 className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors hidden sm:block"
-                title={isExpanded ? 'Minimize' : 'Expand'}
+                title={isExpanded ? t('Minimize') : t('Expand')}
               >
                 <Minus className="w-4 h-4 text-gray-500" />
               </button>
@@ -794,7 +807,7 @@ export default function ComposeModal({
             <button
               onClick={handleClose}
               className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Close (saved to Drafts)"
+              title={t('Close (saved to Drafts)')}
             >
               <X className="w-4 h-4 text-gray-500" />
             </button>
@@ -805,7 +818,7 @@ export default function ComposeModal({
         {error && (
           <div className="mx-5 mt-3 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            {error}
+            {t(error)}
             <button onClick={() => setError(null)} className="ml-auto">
               <X className="w-4 h-4" />
             </button>
@@ -816,36 +829,36 @@ export default function ComposeModal({
         <div className={`flex-1 flex flex-col ${docked ? '' : 'overflow-y-auto'}`}>
           {!foldFields && (<>
           <RecipientInput
-            label="To"
+            label={t('To')}
             value={to}
             onChange={v => { markDirty(); setTo(v) }}
-            placeholder="recipient@example.com"
+            placeholder={t('recipient@example.com')}
             trailing={
               <div className="flex items-center gap-2 ml-2 text-xs">
                 {!showCc && (
-                  <button type="button" onClick={() => setShowCc(true)} className="text-gray-500 hover:text-gray-800">Cc</button>
+                  <button type="button" onClick={() => setShowCc(true)} className="text-gray-500 hover:text-gray-800">{t('Cc')}</button>
                 )}
                 {!showBcc && (
-                  <button type="button" onClick={() => setShowBcc(true)} className="text-gray-500 hover:text-gray-800">Bcc</button>
+                  <button type="button" onClick={() => setShowBcc(true)} className="text-gray-500 hover:text-gray-800">{t('Bcc')}</button>
                 )}
               </div>
             }
           />
           {showCc && (
-            <RecipientInput label="Cc" value={cc} onChange={v => { markDirty(); setCc(v) }} placeholder="Copy to" />
+            <RecipientInput label={t('Cc')} value={cc} onChange={v => { markDirty(); setCc(v) }} placeholder={t('Copy to')} />
           )}
           {showBcc && (
-            <RecipientInput label="Bcc" value={bcc} onChange={v => { markDirty(); setBcc(v) }} placeholder="Blind copy — hidden from other recipients" />
+            <RecipientInput label={t('Bcc')} value={bcc} onChange={v => { markDirty(); setBcc(v) }} placeholder={t('Blind copy — hidden from other recipients')} />
           )}
 
           <div className="flex items-center px-5 py-2.5 border-b border-gray-100">
-            <label className="w-16 text-xs font-medium text-gray-400">Subject</label>
+            <label className="w-16 text-xs font-medium text-gray-400">{t('Subject')}</label>
             <input
               type="text"
               value={subject}
               onChange={(e) => { markDirty(); setSubject(e.target.value) }}
               className="flex-1 text-sm outline-none bg-transparent"
-              placeholder="Email subject"
+              placeholder={t('Email subject')}
             />
           </div>
           </>)}
@@ -869,7 +882,7 @@ export default function ComposeModal({
       className="flex items-center gap-1 px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded transition-colors"
     >
       <FileText className="w-3.5 h-3.5" />
-      Templates
+      {t('Templates', undefined, 'email')}
     </button>
     {showTemplateDropdown && (
       <div className="absolute right-0 top-full mt-1 w-80 bg-white rounded-lg shadow-lg border border-gray-200 pb-1 z-10 max-h-96 overflow-y-auto">
@@ -890,14 +903,14 @@ export default function ComposeModal({
                   if (hits.length === 1) applyTemplate(hits[0])
                 }
               }}
-              placeholder="Search templates…"
-              aria-label="Search templates"
+              placeholder={t('Search templates…')}
+              aria-label={t('Search templates')}
               className="w-full h-8 pl-7 pr-2 text-xs border border-gray-200 rounded-md focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
             />
           </div>
         </div>
         {templateSearch.trim() && !templates.some(t => ['customer', 'partner', 'internal'].includes(t.category) && templateMatches(t, templateSearch)) && (
-          <p className="px-3 py-3 text-xs text-gray-500">No template matches &ldquo;{templateSearch.trim()}&rdquo;.</p>
+          <p className="px-3 py-3 text-xs text-gray-500">{t('No template matches “{search}”.', { search: templateSearch.trim() })}</p>
         )}
         {['customer', 'partner', 'internal'].map(category => {
           const categoryTemplates = templates.filter(t => t.category === category && templateMatches(t, templateSearch))
@@ -907,9 +920,9 @@ export default function ComposeModal({
             <div key={category}>
               <div className="px-3 py-1.5 bg-gray-50 border-b border-gray-100">
                 <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider inline-flex items-center gap-1.5">
-                  {category === 'customer' && <><User className="w-3.5 h-3.5" />Customer Templates</>}
-                  {category === 'partner' && <><Hotel className="w-3.5 h-3.5" />Partner Templates</>}
-                  {category === 'internal' && <><ClipboardList className="w-3.5 h-3.5" />Internal Templates</>}
+                  {category === 'customer' && <><User className="w-3.5 h-3.5" />{t('Customer Templates')}</>}
+                  {category === 'partner' && <><Hotel className="w-3.5 h-3.5" />{t('Partner Templates')}</>}
+                  {category === 'internal' && <><ClipboardList className="w-3.5 h-3.5" />{t('Internal Templates')}</>}
                 </span>
               </div>
               {categoryTemplates.map((template) => (
@@ -919,18 +932,18 @@ export default function ComposeModal({
                   className={`w-full text-left px-3 py-2 text-xs hover:bg-gray-50 border-b border-gray-50 ${
                     template.channel === 'whatsapp' ? 'opacity-50 cursor-not-allowed' : ''
                   }`}
-                  title={template.channel === 'whatsapp' ? 'WhatsApp only - cannot use in email' : ''}
+                  title={template.channel === 'whatsapp' ? t('WhatsApp only - cannot use in email') : ''}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-gray-900">{template.name}</span>
                     {template.channel === 'whatsapp' && (
                       <span className="text-xs px-1.5 py-0.5 bg-green-100 text-green-700 rounded">
-                        WA only
+                        {t('WA only')}
                       </span>
                     )}
                     {template.channel === 'both' && (
                       <span className="text-xs px-1.5 py-0.5 bg-primary-100 text-primary-700 rounded">
-                        +WA
+                        {t('+WA')}
                       </span>
                     )}
                   </div>
@@ -956,7 +969,7 @@ export default function ComposeModal({
                   className="flex items-center gap-1 px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded transition-colors"
                 >
                   <Signature className="w-3.5 h-3.5" />
-                  Signatures
+                  {t('Signatures')}
                 </button>
                 {showSignatureDropdown && (
                   <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-10">
@@ -969,7 +982,7 @@ export default function ComposeModal({
                         <span className="font-medium text-gray-900">{sig.name}</span>
                         {sig.is_default && (
                           <span className="text-xs px-1.5 py-0.5 bg-primary-100 text-primary-700 rounded">
-                            Default
+                            {t('Default')}
                           </span>
                         )}
                       </button>
@@ -1008,7 +1021,7 @@ export default function ComposeModal({
             <RichTextEditor
               content={body}
               onChange={setBody}
-              placeholder="Write your message..."
+              placeholder={t('Write your message...')}
               minHeight={docked ? '140px' : isExpanded ? '350px' : '200px'}
               maxHeight={docked ? '480px' : isExpanded ? '500px' : '300px'}
             />
@@ -1026,25 +1039,25 @@ export default function ComposeModal({
                   aria-expanded={showQuote}
                 >
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showQuote ? 'rotate-180' : ''}`} />
-                  {mode === 'forward' ? 'Forwarded email' : 'Email you are answering'}
-                  <span className="font-normal text-gray-500">· sent under your message as it is</span>
+                  {mode === 'forward' ? t('Forwarded email') : t('Email you are answering')}
+                  <span className="font-normal text-gray-500">{t('· sent under your message as it is')}</span>
                 </button>
                 <div className="flex items-center gap-3 flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => { markDirty(); setBody(`${body}${unwrapQuote(quote)}`); setQuote('') }}
                     className="text-xs text-gray-500 hover:text-gray-900"
-                    title="Put it in the message box to change its words. Tables and pictures in it are simplified."
+                    title={t('Put it in the message box to change its words. Tables and pictures in it are simplified.')}
                   >
-                    Edit
+                    {t('Edit')}
                   </button>
                   <button
                     type="button"
                     onClick={() => { markDirty(); setQuote('') }}
                     className="text-xs text-gray-500 hover:text-red-600"
-                    title="Send without it"
+                    title={t('Send without it')}
                   >
-                    Remove
+                    {t('Remove')}
                   </button>
                 </div>
               </div>
@@ -1061,7 +1074,7 @@ export default function ComposeModal({
           {carried.length > 0 && (
             <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/50">
               <p className="text-xs font-medium text-gray-600 mb-2">
-                Forwarded attachments ({carried.length})
+                {t('Forwarded attachments ({count})', { count: carried.length })}
               </p>
               <div className="flex flex-wrap gap-2">
                 {carried.map((file, index) => {
@@ -1071,12 +1084,12 @@ export default function ComposeModal({
                       <FileIcon className="w-4 h-4 text-gray-400" />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-gray-700 truncate max-w-[150px]">{file.filename}</p>
-                        <p className="text-xs text-gray-500">{formatFileSize(file.size)}</p>
+                        <p className="text-xs text-gray-500">{localSize(formatFileSize(file.size), language, locale)}</p>
                       </div>
                       <button
                         onClick={() => { markDirty(); setCarried(prev => prev.filter((_, i) => i !== index)) }}
                         className="p-1 hover:bg-gray-100 rounded"
-                        title="Don't forward this attachment"
+                        title={t("Don't forward this attachment")}
                       >
                         <X className="w-3 h-3 text-gray-400" />
                       </button>
@@ -1091,7 +1104,7 @@ export default function ComposeModal({
           {attachments.length > 0 && (
             <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/50">
               <p className="text-xs font-medium text-gray-600 mb-2">
-                Attachments ({attachments.length})
+                {t('Attachments ({count})', { count: attachments.length })}
               </p>
               <div className="flex flex-wrap gap-2">
                 {attachments.map((file, index) => {
@@ -1107,7 +1120,7 @@ export default function ComposeModal({
                           {file.filename}
                         </p>
                         <p className="text-xs text-gray-500">
-                          {formatFileSize(file.size)}
+                          {localSize(formatFileSize(file.size), language, locale)}
                         </p>
                       </div>
                       <button 
@@ -1146,14 +1159,14 @@ export default function ComposeModal({
             <button 
               onClick={() => fileInputRef.current?.click()} 
               className="p-2 hover:bg-gray-200 rounded-lg transition-colors" 
-              title="Attach file"
+              title={t('Attach file')}
             >
               <Paperclip className="w-4 h-4 text-gray-500" />
             </button>
             <button 
               onClick={() => imageInputRef.current?.click()} 
               className="p-2 hover:bg-gray-200 rounded-lg transition-colors" 
-              title="Insert image"
+              title={t('Insert image')}
             >
               <Image className="w-4 h-4 text-gray-500" />
             </button>
@@ -1162,9 +1175,9 @@ export default function ComposeModal({
             <button
               onClick={discardDraft}
               className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
-              title="Delete this message and its saved draft"
+              title={t('Delete this message and its saved draft')}
             >
-              Discard
+              {t('Discard')}
             </button>
             <div className="relative" ref={scheduleRef}>
               <button
@@ -1175,15 +1188,15 @@ export default function ComposeModal({
                 }}
                 disabled={sending || loadingDraft || scheduling}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 border border-gray-200 bg-white rounded-lg hover:bg-gray-50 disabled:opacity-50"
-                title="Schedule send"
+                title={t('Schedule send')}
               >
                 <Clock className="w-4 h-4" />
-                Schedule
+                {t('Schedule', undefined, 'email')}
                 <ChevronDown className="w-3 h-3" />
               </button>
               {showSchedule && (
-                <div className="absolute right-0 bottom-full mb-2 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3 z-30" role="dialog" aria-label="Schedule send">
-                  <p className="text-xs font-semibold text-gray-700 mb-2">Schedule send</p>
+                <div className="absolute right-0 bottom-full mb-2 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3 z-30" role="dialog" aria-label={t('Schedule send')}>
+                  <p className="text-xs font-semibold text-gray-700 mb-2">{t('Schedule send')}</p>
                   {schedulePresets().map(p => (
                     <button
                       key={p.label}
@@ -1192,14 +1205,14 @@ export default function ComposeModal({
                       disabled={scheduling}
                       className="w-full flex items-center justify-between px-2 py-1.5 text-sm rounded hover:bg-gray-50 disabled:opacity-50"
                     >
-                      <span>{p.label}</span>
+                      <span>{t(p.label)}</span>
                       <span className="text-xs text-gray-500">
-                        {p.at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {p.at.toLocaleString(language === 'en' ? undefined : locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </button>
                   ))}
                   <div className="mt-2 pt-2 border-t border-gray-100">
-                    <label className="block text-xs text-gray-500 mb-1" htmlFor="schedule-at">Pick a date and time</label>
+                    <label className="block text-xs text-gray-500 mb-1" htmlFor="schedule-at">{t('Pick a date and time')}</label>
                     <div className="flex gap-2">
                       <input
                         id="schedule-at"
@@ -1215,7 +1228,7 @@ export default function ComposeModal({
                         disabled={scheduling || !scheduleAt}
                         className="px-3 py-1 text-sm font-medium text-white bg-primary-600 rounded hover:bg-primary-700 disabled:opacity-50"
                       >
-                        {scheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Schedule'}
+                        {scheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : t('Schedule', undefined, 'email')}
                       </button>
                     </div>
                   </div>
@@ -1227,10 +1240,10 @@ export default function ComposeModal({
               onClick={openPreview}
               disabled={sending || loadingDraft}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 border border-gray-200 bg-white rounded-lg hover:bg-gray-50 disabled:opacity-50"
-              title="See the email as it will arrive, before sending"
+              title={t('See the email as it will arrive, before sending')}
             >
               <Eye className="w-4 h-4" />
-              Preview
+              {t('Preview')}
             </button>
             <button 
               onClick={handleSend} 
@@ -1240,12 +1253,12 @@ export default function ComposeModal({
               {sending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Sending...
+                  {t('Sending...')}
                 </>
               ) : (
                 <>
                   <Send className="w-4 h-4" />
-                  Send
+                  {t('Send')}
                 </>
               )}
             </button>
@@ -1273,7 +1286,7 @@ export default function ComposeModal({
           <div className="fixed inset-0 bg-black/30" onClick={() => setShowPlaceholderModal(false)} />
           <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
-              <h3 className="text-sm font-semibold text-gray-900">Fill Template: {selectedTemplate.name}</h3>
+              <h3 className="text-sm font-semibold text-gray-900">{t('Fill Template: {name}', { name: selectedTemplate.name })}</h3>
               <button onClick={() => setShowPlaceholderModal(false)} className="p-1.5 hover:bg-gray-100 rounded-lg">
                 <X className="w-4 h-4 text-gray-500" />
               </button>
@@ -1291,7 +1304,7 @@ export default function ComposeModal({
                   }`}
                 >
                   <Users className="w-4 h-4" />
-                  Client
+                  {t('Client')}
                 </button>
                 <button
                   onClick={() => setActiveTab('partner')}
@@ -1302,7 +1315,7 @@ export default function ComposeModal({
                   }`}
                 >
                   <Building2 className="w-4 h-4" />
-                  Partner
+                  {t('Partner')}
                 </button>
               </div>
 
@@ -1311,20 +1324,20 @@ export default function ComposeModal({
                 <div className="p-4 bg-primary-50 rounded-lg border border-primary-100">
                   <p className="text-xs font-semibold text-primary-800 mb-3 flex items-center gap-2">
                     <Users className="w-4 h-4" />
-                    Load Client from CRM
+                    {t('Load Client from CRM')}
                   </p>
 
                   <div className="space-y-3">
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Select Client
+                        {t('Select Client')}
                       </label>
                       <select
                         value={selectedClientId}
                        onChange={(e) => handleClientChange(e.target.value)}
                        className="w-full h-11 px-3 text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
                        >
-                        <option value="">-- Select a client --</option>
+                        <option value="">{t('-- Select a client --')}</option>
                         {clients.map(client => (
                           <option key={client.id} value={client.id}>
                             {client.name} ({client.email})
@@ -1336,14 +1349,14 @@ export default function ComposeModal({
                     {selectedClientId && clientItineraries.length > 0 && (
                       <div>
                         <label className="block text-xs font-medium text-gray-600 mb-1">
-                          Select Trip/Itinerary
+                          {t('Select Trip/Itinerary')}
                         </label>
                         <select
                           value={selectedItineraryId}
                           onChange={(e) => handleItineraryChange(e.target.value)}
                           className="w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
                         >
-                          <option value="">-- Select an itinerary --</option>
+                          <option value="">{t('-- Select an itinerary --')}</option>
                           {clientItineraries.map((itin: any) => (
                             <option key={itin.id} value={itin.id}>
                               {itin.itinerary_code} - {itin.trip_name} ({itin.start_date})
@@ -1354,13 +1367,13 @@ export default function ComposeModal({
                     )}
 
                     {selectedClientId && clientItineraries.length === 0 && !loadingCRMData && (
-                      <p className="text-xs text-gray-500 italic">No itineraries found for this client</p>
+                      <p className="text-xs text-gray-500 italic">{t('No itineraries found for this client')}</p>
                     )}
 
                     {loadingCRMData && (
                       <div className="flex items-center gap-2 text-xs text-gray-500">
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        Loading CRM data...
+                        {t('Loading CRM data...')}
                       </div>
                     )}
                   </div>
@@ -1370,22 +1383,22 @@ export default function ComposeModal({
               {/* Show loaded CLIENT values */}
               {activeTab === 'client' && selectedClientId && Object.keys(crmPlaceholderData).length > 0 && (
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100">
-                  <p className="text-xs font-medium text-green-800 mb-2">✓ Client data loaded:</p>
+                  <p className="text-xs font-medium text-green-800 mb-2">{t('✓ Client data loaded:')}</p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     {crmPlaceholderData.client_name && (
-                      <div><span className="text-gray-500">Client:</span> {crmPlaceholderData.client_name}</div>
+                      <div><span className="text-gray-500">{t('Client:')}</span> {crmPlaceholderData.client_name}</div>
                     )}
                     {crmPlaceholderData.trip_name && (
-                      <div><span className="text-gray-500">Trip:</span> {crmPlaceholderData.trip_name}</div>
+                      <div><span className="text-gray-500">{t('Trip:')}</span> {crmPlaceholderData.trip_name}</div>
                     )}
                     {crmPlaceholderData.total && (
-                      <div><span className="text-gray-500">Total:</span> {crmPlaceholderData.total}</div>
+                      <div><span className="text-gray-500">{t('Total:')}</span> {crmPlaceholderData.total}</div>
                     )}
                     {crmPlaceholderData.deposit && (
-                      <div><span className="text-gray-500">Deposit:</span> {crmPlaceholderData.deposit}</div>
+                      <div><span className="text-gray-500">{t('Deposit:')}</span> {crmPlaceholderData.deposit}</div>
                     )}
                     {crmPlaceholderData.trip_dates && (
-                      <div className="col-span-2"><span className="text-gray-500">Dates:</span> {crmPlaceholderData.trip_dates}</div>
+                      <div className="col-span-2"><span className="text-gray-500">{t('Dates:')}</span> {crmPlaceholderData.trip_dates}</div>
                     )}
                   </div>
                 </div>
@@ -1396,38 +1409,38 @@ export default function ComposeModal({
                 <div className="p-4 bg-amber-50 rounded-lg border border-amber-100">
                   <p className="text-xs font-semibold text-amber-800 mb-3 flex items-center gap-2">
                     <Building2 className="w-4 h-4" />
-                    Load Partner from Resources
+                    {t('Load Partner from Resources')}
                   </p>
 
                   <div className="space-y-3">
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Partner Type
+                        {t('Partner Type')}
                       </label>
                       <select
                          value={selectedPartnerType}
                          onChange={(e) => handlePartnerTypeChange(e.target.value)}
                          className="w-full h-11 px-3 text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white"
                            >
-                        <option value="">-- Select type --</option>
-                        <option value="hotel">Hotels</option>
-                        <option value="guide">Tour Guides</option>
-                        <option value="restaurant">Restaurants</option>
-                        <option value="airport_staff">Airport Staff</option>
+                        <option value="">{t('-- Select type --')}</option>
+                        <option value="hotel">{t('Hotels')}</option>
+                        <option value="guide">{t('Tour Guides')}</option>
+                        <option value="restaurant">{t('Restaurants')}</option>
+                        <option value="airport_staff">{t('Airport Staff')}</option>
                       </select>
                     </div>
 
                     {selectedPartnerType && partners.length > 0 && (
                       <div>
                         <label className="block text-xs font-medium text-gray-600 mb-1">
-                          Select Partner
+                          {t('Select Partner')}
                         </label>
                         <select
                           value={selectedPartnerId}
                           onChange={(e) => handlePartnerChange(e.target.value)}
                           className="w-full h-9 px-3 py-0 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white"
                         >
-                          <option value="">-- Select partner --</option>
+                          <option value="">{t('-- Select partner --')}</option>
                           {partners.map((partner: any) => (
                             <option key={partner.id} value={partner.id}>
                               {partner.name} {partner.city ? `(${partner.city})` : ''}
@@ -1438,13 +1451,13 @@ export default function ComposeModal({
                     )}
 
                     {selectedPartnerType && partners.length === 0 && !loadingPartnerData && (
-                      <p className="text-xs text-gray-500 italic">No {selectedPartnerType}s found</p>
+                      <p className="text-xs text-gray-500 italic">{t(NO_PARTNERS[selectedPartnerType] ?? msg('No partners found'))}</p>
                     )}
 
                     {loadingPartnerData && (
                       <div className="flex items-center gap-2 text-xs text-gray-500">
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        Loading partner data...
+                        {t('Loading partner data...')}
                       </div>
                     )}
                   </div>
@@ -1454,25 +1467,25 @@ export default function ComposeModal({
               {/* Show loaded PARTNER values */}
               {activeTab === 'partner' && selectedPartnerId && Object.keys(partnerPlaceholderData).length > 0 && (
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100">
-                  <p className="text-xs font-medium text-green-800 mb-2">✓ Partner data loaded:</p>
+                  <p className="text-xs font-medium text-green-800 mb-2">{t('✓ Partner data loaded:')}</p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     {partnerPlaceholderData.partner_name && (
-                      <div><span className="text-gray-500">Name:</span> {partnerPlaceholderData.partner_name}</div>
+                      <div><span className="text-gray-500">{t('Name:')}</span> {partnerPlaceholderData.partner_name}</div>
                     )}
                     {partnerPlaceholderData.partner_type && (
-                      <div><span className="text-gray-500">Type:</span> {partnerPlaceholderData.partner_type}</div>
+                      <div><span className="text-gray-500">{t('Type:')}</span> {partnerPlaceholderData.partner_type}</div>
                     )}
                     {partnerPlaceholderData.contact_person && (
-                      <div><span className="text-gray-500">Contact:</span> {partnerPlaceholderData.contact_person}</div>
+                      <div><span className="text-gray-500">{t('Contact:')}</span> {partnerPlaceholderData.contact_person}</div>
                     )}
                     {partnerPlaceholderData.partner_email && (
-                      <div><span className="text-gray-500">Email:</span> {partnerPlaceholderData.partner_email}</div>
+                      <div><span className="text-gray-500">{t('Email:')}</span> {partnerPlaceholderData.partner_email}</div>
                     )}
                     {partnerPlaceholderData.partner_phone && (
-                      <div><span className="text-gray-500">Phone:</span> {partnerPlaceholderData.partner_phone}</div>
+                      <div><span className="text-gray-500">{t('Phone:')}</span> {partnerPlaceholderData.partner_phone}</div>
                     )}
                     {partnerPlaceholderData.partner_city && (
-                      <div><span className="text-gray-500">City:</span> {partnerPlaceholderData.partner_city}</div>
+                      <div><span className="text-gray-500">{t('City:')}</span> {partnerPlaceholderData.partner_city}</div>
                     )}
                   </div>
                 </div>
@@ -1486,16 +1499,16 @@ export default function ComposeModal({
                   return (
                     <p className={`text-xs font-medium mb-3 ${missing.length ? 'text-amber-700' : 'text-gray-500'}`}>
                       {missing.length
-                        ? `Fill in — ${missing.length} still needed (pick the client's trip above, or type them). An empty field stays as {{…}} and the email cannot be sent.`
-                        : 'Everything is filled in. Change any value here:'}
+                        ? tn(missing.length, { one: "Fill in — {count} still needed (pick the client's trip above, or type it). An empty field stays as {{…}} and the email cannot be sent.", other: "Fill in — {count} still needed (pick the client's trip above, or type them). An empty field stays as {{…}} and the email cannot be sent." })
+                        : t('Everything is filled in. Change any value here:')}
                     </p>
                   )
                 })()}
                 {getPlaceholders(selectedTemplate.content + ' ' + selectedTemplate.subject).map(placeholder => (
                   <div key={placeholder} className="mb-3">
-                    <label className="block text-xs font-medium text-gray-600 mb-1 capitalize">
-                      {placeholder.replace(/_/g, ' ')}
-                      {!placeholderData()[placeholder] && <span className="ml-1.5 normal-case text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">Needed</span>}
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      <span className={language === 'en' ? 'capitalize' : 'inline-block first-letter:uppercase'}>{fieldName(placeholder)}</span>
+                      {!placeholderData()[placeholder] && <span className="ml-1.5 normal-case text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">{t('Needed')}</span>}
                     </label>
                     <input
                       type="text"
@@ -1507,13 +1520,13 @@ export default function ComposeModal({
                       placeholder={
                         crmPlaceholderData[placeholder] || 
                         partnerPlaceholderData[placeholder] || 
-                        `Enter ${placeholder.replace(/_/g, ' ')}`
+                        t('Enter {field}', { field: fieldName(placeholder) })
                       }
                       className="w-full h-9 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
                     />
                     {(crmPlaceholderData[placeholder] || partnerPlaceholderData[placeholder]) && !placeholderValues[placeholder] && (
                       <p className="text-xs text-gray-400 mt-0.5">
-                        Will use: {crmPlaceholderData[placeholder] || partnerPlaceholderData[placeholder]}
+                        {t('Will use:')} {crmPlaceholderData[placeholder] || partnerPlaceholderData[placeholder]}
                       </p>
                     )}
                   </div>
@@ -1526,14 +1539,14 @@ export default function ComposeModal({
                 onClick={() => setShowPlaceholderModal(false)}
                 className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button 
                 onClick={applyTemplateWithPlaceholders}
                 disabled={loadingCRMData || loadingPartnerData}
                 className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
               >
-                Apply Template
+                {t('Apply Template')}
               </button>
             </div>
           </div>

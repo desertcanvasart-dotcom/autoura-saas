@@ -34,6 +34,8 @@ import {
   Check,
   X
 } from 'lucide-react'
+import { msg } from '@/lib/i18n/core'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // Custom FontSize extension
 const FontSize = Extension.create({
@@ -98,7 +100,7 @@ declare module '@tiptap/core' {
 
 // Font families available
 const FONT_FAMILIES = [
-  { name: 'Default', value: '' },
+  { name: msg('Default'), value: '' },
   { name: 'Arial', value: 'Arial' },
   { name: 'Times New Roman', value: 'Times New Roman' },
   { name: 'Georgia', value: 'Georgia' },
@@ -112,39 +114,39 @@ const FONT_FAMILIES = [
 
 // Font sizes available
 const FONT_SIZES = [
-  { name: 'Small', value: '12px' },
-  { name: 'Normal', value: '14px' },
-  { name: 'Medium', value: '16px' },
-  { name: 'Large', value: '18px' },
-  { name: 'X-Large', value: '24px' },
-  { name: 'XX-Large', value: '32px' },
+  { name: msg('Small'), value: '12px' },
+  { name: msg('Normal'), value: '14px' },
+  { name: msg('Medium'), value: '16px' },
+  { name: msg('Large'), value: '18px' },
+  { name: msg('X-Large'), value: '24px' },
+  { name: msg('XX-Large'), value: '32px' },
 ]
 
 // Common colors for text and highlight
 const COLORS = [
-  { name: 'Black', value: '#000000' },
-  { name: 'Dark Gray', value: '#4B5563' },
-  { name: 'Gray', value: '#9CA3AF' },
-  { name: 'Red', value: '#EF4444' },
-  { name: 'Orange', value: '#F97316' },
-  { name: 'Yellow', value: '#EAB308' },
-  { name: 'Green', value: '#22C55E' },
-  { name: 'Teal', value: '#14B8A6' },
-  { name: 'Blue', value: '#3B82F6' },
-  { name: 'Indigo', value: '#6366F1' },
-  { name: 'Purple', value: '#A855F7' },
-  { name: 'Pink', value: '#EC4899' },
+  { name: msg('Black'), value: '#000000' },
+  { name: msg('Dark Gray'), value: '#4B5563' },
+  { name: msg('Gray'), value: '#9CA3AF' },
+  { name: msg('Red'), value: '#EF4444' },
+  { name: msg('Orange'), value: '#F97316' },
+  { name: msg('Yellow'), value: '#EAB308' },
+  { name: msg('Green'), value: '#22C55E' },
+  { name: msg('Teal'), value: '#14B8A6' },
+  { name: msg('Blue'), value: '#3B82F6' },
+  { name: msg('Indigo'), value: '#6366F1' },
+  { name: msg('Purple'), value: '#A855F7' },
+  { name: msg('Pink'), value: '#EC4899' },
 ]
 
 const HIGHLIGHT_COLORS = [
-  { name: 'None', value: '' },
-  { name: 'Yellow', value: '#FEF08A' },
-  { name: 'Green', value: '#BBF7D0' },
-  { name: 'Blue', value: '#BFDBFE' },
-  { name: 'Pink', value: '#FBCFE8' },
-  { name: 'Purple', value: '#E9D5FF' },
-  { name: 'Orange', value: '#FED7AA' },
-  { name: 'Gray', value: '#E5E7EB' },
+  { name: msg('None'), value: '' },
+  { name: msg('Yellow'), value: '#FEF08A' },
+  { name: msg('Green'), value: '#BBF7D0' },
+  { name: msg('Blue'), value: '#BFDBFE' },
+  { name: msg('Pink'), value: '#FBCFE8' },
+  { name: msg('Purple'), value: '#E9D5FF' },
+  { name: msg('Orange'), value: '#FED7AA' },
+  { name: msg('Gray'), value: '#E5E7EB' },
 ]
 
 interface RichTextEditorProps {
@@ -158,20 +160,22 @@ interface RichTextEditorProps {
 
 // Dropdown component for font family and size
 function Dropdown({ 
-  label, 
+  fonts = false, 
   value, 
   options, 
   onChange,
   icon: Icon,
   editor
 }: { 
-  label: string
+  /** Each option is shown in its own font. */
+  fonts?: boolean
   value: string
   options: { name: string; value: string }[]
   onChange: (value: string) => void
   icon?: React.ComponentType<{ className?: string }>
   editor: Editor
 }) {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const selectedOption = options.find(o => o.value === value) || options[0]
@@ -216,7 +220,7 @@ function Dropdown({
         className="flex items-center gap-1 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 rounded border border-gray-200 min-w-[90px]"
       >
         {Icon && <Icon className="w-3 h-3" />}
-        <span className="truncate flex-1 text-left">{selectedOption.name}</span>
+        <span className="truncate flex-1 text-left">{t(selectedOption.name, undefined, 'text')}</span>
         <ChevronDown className="w-3 h-3 flex-shrink-0" />
       </button>
       
@@ -236,11 +240,11 @@ function Dropdown({
                 handleSelect(option.value)
               }}
               className="w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100 flex items-center gap-2"
-              style={label === 'Font' ? { fontFamily: option.value || 'inherit' } : {}}
+              style={fonts ? { fontFamily: option.value || 'inherit' } : {}}
             >
               {option.value === value && <Check className="w-3 h-3 text-primary-600" />}
               {option.value !== value && <span className="w-3" />}
-              {option.name}
+              {t(option.name, undefined, 'text')}
             </button>
           ))}
         </div>
@@ -265,6 +269,7 @@ function ColorPicker({
   label: string
   editor: Editor
 }) {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const pickerRef = useRef<HTMLDivElement>(null)
 
@@ -336,7 +341,7 @@ function ColorPicker({
                     : 'border-gray-200 hover:border-gray-400'
                 }`}
                 style={{ backgroundColor: color.value || '#ffffff' }}
-                title={color.name}
+                title={t(color.name, undefined, 'colour')}
               >
                 {!color.value && (
                   <X className="w-4 h-4 text-gray-400 mx-auto" />
@@ -362,6 +367,7 @@ function LinkModal({
   onSubmit: (url: string) => void
   initialUrl: string
 }) {
+  const { t } = useI18n()
   const [url, setUrl] = useState(initialUrl)
 
   useEffect(() => {
@@ -374,7 +380,7 @@ function LinkModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="fixed inset-0 bg-black/20" onClick={onClose} />
       <div className="relative bg-white rounded-lg shadow-lg p-4 w-[360px]">
-        <h3 className="text-sm font-medium text-gray-900 mb-3">Insert Link</h3>
+        <h3 className="text-sm font-medium text-gray-900 mb-3">{t('Insert Link')}</h3>
         <input
           type="url"
           value={url}
@@ -389,7 +395,7 @@ function LinkModal({
             onClick={onClose}
             className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -399,7 +405,7 @@ function LinkModal({
             }}
             className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
           >
-            Insert
+            {t('Insert')}
           </button>
         </div>
       </div>
@@ -419,6 +425,7 @@ function HtmlEditorModal({
   html: string
   onSave: (html: string) => void
 }) {
+  const { t } = useI18n()
   const [editedHtml, setEditedHtml] = useState(html)
 
   useEffect(() => {
@@ -432,7 +439,7 @@ function HtmlEditorModal({
       <div className="fixed inset-0 bg-black/30" onClick={onClose} />
       <div className="relative bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[80vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b">
-          <h3 className="text-lg font-medium text-gray-900">Edit HTML Source</h3>
+          <h3 className="text-lg font-medium text-gray-900">{t('Edit HTML Source')}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -455,7 +462,7 @@ function HtmlEditorModal({
             onClick={onClose}
             className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -465,7 +472,7 @@ function HtmlEditorModal({
             }}
             className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
           >
-            Apply Changes
+            {t('Apply Changes')}
           </button>
         </div>
       </div>
@@ -514,6 +521,7 @@ function ToolbarDivider() {
 
 // Main toolbar component
 function EditorToolbar({ editor }: { editor: Editor }) {
+  const { t } = useI18n()
   const [showLinkModal, setShowLinkModal] = useState(false)
   const [showHtmlModal, setShowHtmlModal] = useState(false)
 
@@ -536,7 +544,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       <div className="flex flex-wrap items-center gap-0.5 p-2 border-b border-gray-200 bg-gray-50/50">
         {/* Font Family */}
         <Dropdown
-          label="Font"
+          fonts
           value={currentFontFamily}
           options={FONT_FAMILIES}
           onChange={(value) => {
@@ -552,7 +560,6 @@ function EditorToolbar({ editor }: { editor: Editor }) {
 
         {/* Font Size */}
         <Dropdown
-          label="Size"
           value={currentFontSize}
           options={FONT_SIZES}
           onChange={(value) => {
@@ -567,7 +574,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBold().run()}
           isActive={editor.isActive('bold')}
-          title="Bold (Ctrl+B)"
+          title={t('Bold (Ctrl+B)')}
         >
           <Bold className="w-4 h-4" />
         </ToolbarButton>
@@ -575,7 +582,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleItalic().run()}
           isActive={editor.isActive('italic')}
-          title="Italic (Ctrl+I)"
+          title={t('Italic (Ctrl+I)')}
         >
           <Italic className="w-4 h-4" />
         </ToolbarButton>
@@ -583,7 +590,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleUnderline().run()}
           isActive={editor.isActive('underline')}
-          title="Underline (Ctrl+U)"
+          title={t('Underline (Ctrl+U)')}
         >
           <UnderlineIcon className="w-4 h-4" />
         </ToolbarButton>
@@ -598,7 +605,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
             editor.chain().focus().setColor(color).run()
           }}
           icon={Palette}
-          label="Text Color"
+          label={t('Text Color')}
           editor={editor}
         />
 
@@ -614,7 +621,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
             }
           }}
           icon={Highlighter}
-          label="Highlight Color"
+          label={t('Highlight Color')}
           editor={editor}
         />
 
@@ -624,7 +631,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().setTextAlign('left').run()}
           isActive={editor.isActive({ textAlign: 'left' })}
-          title="Align Left"
+          title={t('Align Left')}
         >
           <AlignLeft className="w-4 h-4" />
         </ToolbarButton>
@@ -632,7 +639,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().setTextAlign('center').run()}
           isActive={editor.isActive({ textAlign: 'center' })}
-          title="Align Center"
+          title={t('Align Center')}
         >
           <AlignCenter className="w-4 h-4" />
         </ToolbarButton>
@@ -640,7 +647,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().setTextAlign('right').run()}
           isActive={editor.isActive({ textAlign: 'right' })}
-          title="Align Right"
+          title={t('Align Right')}
         >
           <AlignRight className="w-4 h-4" />
         </ToolbarButton>
@@ -648,7 +655,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().setTextAlign('justify').run()}
           isActive={editor.isActive({ textAlign: 'justify' })}
-          title="Justify"
+          title={t('Justify')}
         >
           <AlignJustify className="w-4 h-4" />
         </ToolbarButton>
@@ -659,7 +666,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           isActive={editor.isActive('bulletList')}
-          title="Bullet List"
+          title={t('Bullet List')}
         >
           <List className="w-4 h-4" />
         </ToolbarButton>
@@ -667,7 +674,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           isActive={editor.isActive('orderedList')}
-          title="Numbered List"
+          title={t('Numbered List')}
         >
           <ListOrdered className="w-4 h-4" />
         </ToolbarButton>
@@ -678,7 +685,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => setShowLinkModal(true)}
           isActive={editor.isActive('link')}
-          title="Insert Link"
+          title={t('Insert Link')}
         >
           <LinkIcon className="w-4 h-4" />
         </ToolbarButton>
@@ -686,7 +693,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         {/* HTML Source */}
         <ToolbarButton
           onClick={() => setShowHtmlModal(true)}
-          title="Edit HTML Source"
+          title={t('Edit HTML Source')}
         >
           <Code className="w-4 h-4" />
         </ToolbarButton>
@@ -697,7 +704,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!editor.can().undo()}
-          title="Undo (Ctrl+Z)"
+          title={t('Undo (Ctrl+Z)')}
         >
           <Undo className="w-4 h-4" />
         </ToolbarButton>
@@ -705,7 +712,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <ToolbarButton
           onClick={() => editor.chain().focus().redo().run()}
           disabled={!editor.can().redo()}
-          title="Redo (Ctrl+Y)"
+          title={t('Redo (Ctrl+Y)')}
         >
           <Redo className="w-4 h-4" />
         </ToolbarButton>
@@ -737,11 +744,12 @@ function EditorToolbar({ editor }: { editor: Editor }) {
 export default function RichTextEditor({
   content,
   onChange,
-  placeholder = 'Start typing...',
+  placeholder,
   minHeight = '200px',
   maxHeight = '400px',
   className = ''
 }: RichTextEditorProps) {
+  const { t } = useI18n()
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -771,7 +779,7 @@ export default function RichTextEditor({
       
       // 4. Placeholder
       Placeholder.configure({
-        placeholder,
+        placeholder: placeholder ?? t('Start typing...'),
       }),
       
       // 5. Text alignment
@@ -883,17 +891,18 @@ export default function RichTextEditor({
 export function SignatureEditor({
   content,
   onChange,
-  placeholder = 'Create your email signature...'
+  placeholder
 }: {
   content: string
   onChange: (html: string) => void
   placeholder?: string
 }) {
+  const { t } = useI18n()
   return (
     <RichTextEditor
       content={content}
       onChange={onChange}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t('Create your email signature...')}
       minHeight="150px"
       maxHeight="300px"
     />
@@ -904,17 +913,18 @@ export function SignatureEditor({
 export function TemplateEditor({
   content,
   onChange,
-  placeholder = 'Create your email template...'
+  placeholder
 }: {
   content: string
   onChange: (html: string) => void
   placeholder?: string
 }) {
+  const { t } = useI18n()
   return (
     <RichTextEditor
       content={content}
       onChange={onChange}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t('Create your email template...')}
       minHeight="250px"
       maxHeight="500px"
     />

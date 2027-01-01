@@ -6,6 +6,8 @@
 // finds existing mail with gmailQueryFor() and applies the same change.
 // See migration 422.
 
+import { msg as mark } from '@/lib/i18n/core'
+
 export interface RuleConditions {
   /** The From header contains this (address or name). */
   from?: string
@@ -67,8 +69,8 @@ export function normaliseRule(input: { name?: unknown; conditions?: unknown; act
   for (const k of ['skipInbox', 'markRead', 'star', 'spam', 'delete'] as const) {
     if (a[k] === true) actions[k] = true
   }
-  if (Object.keys(conditions).length === 0) return { ok: false, error: 'Add at least one condition (from, to, subject or words)' }
-  if (Object.keys(actions).length === 0) return { ok: false, error: 'Choose at least one thing for the rule to do' }
+  if (Object.keys(conditions).length === 0) return { ok: false, error: mark('Add at least one condition (from, to, subject or words)') }
+  if (Object.keys(actions).length === 0) return { ok: false, error: mark('Choose at least one thing for the rule to do') }
   if (actions.spam && actions.delete) return { ok: false, error: 'A rule can send to Spam or delete, not both' }
   const name = clean(input.name) || describeConditions(conditions)
   return { ok: true, name, conditions, actions }

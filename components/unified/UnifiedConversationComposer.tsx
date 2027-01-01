@@ -14,6 +14,10 @@ import UnknownPrices from '@/components/copilot/UnknownPrices'
 import PricesUsed, { ratesOf } from '@/components/copilot/PricesUsed'
 import WebsiteCompose, { type WebsiteChat } from './WebsiteCompose'
 import EmailPolishBar from '@/components/inbox/EmailPolishBar'
+import { msg } from '@/lib/i18n/core'
+import { CONFIDENCE } from '@/lib/copilot-words'
+import { localSize } from '@/lib/i18n/size'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // Loaded when it is opened: one copy for every screen, outside the pages' own code.
 const EmailPreview = dynamic(() => import('@/components/inbox/EmailPreview'), { ssr: false })
@@ -68,6 +72,7 @@ const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024
 
 export default function UnifiedConversationComposer({ conversation, userId, trip, website, messageCount, onSent }: Props) {
+  const { t } = useI18n()
   const hasWhatsApp = !!conversation.whatsapp_conversation_id
   const hasEmail = !!conversation.contact_email
   const hasTrip = !!trip?.itineraryId
@@ -95,7 +100,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
   if (!hasWhatsApp && !hasEmail && !hasTrip && !hasWebsite) {
     return (
       <div className="border-t border-gray-200 p-4 text-center text-sm text-gray-400">
-        This customer has no reachable channel — add an email or phone number to start messaging.
+        {t('This customer has no reachable channel — add an email or phone number to start messaging.')}
       </div>
     )
   }
@@ -105,7 +110,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
       {/* Channel switcher (only when there is more than one way to reply) */}
       {[hasWhatsApp, hasEmail, hasTrip, hasWebsite].filter(Boolean).length > 1 && (
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200">
-          <span className="text-xs text-gray-500">Reply via:</span>
+          <span className="text-xs text-gray-500">{t('Reply via:')}</span>
           {hasWebsite && (
             <button
               onClick={() => setChannel('website')}
@@ -114,7 +119,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
               }`}
             >
               <Globe className="w-3 h-3" />
-              Website chat
+              {t('Website chat')}
             </button>
           )}
           {hasTrip && (
@@ -125,7 +130,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
               }`}
             >
               <Luggage className="w-3 h-3" />
-              Trip chat
+              {t('Trip chat')}
             </button>
           )}
           {hasWhatsApp && <button
@@ -144,7 +149,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
             }`}
           >
             <Mail className="w-3 h-3" />
-            Email
+            {t('Email')}
           </button>}
         </div>
       )}
@@ -164,7 +169,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
                 className="flex-1 flex items-center gap-2 px-4 py-2.5 text-sm text-left text-gray-500 border border-gray-200 rounded-lg hover:border-primary-500 hover:text-gray-700 transition-colors"
               >
                 <Reply className="w-4 h-4 text-primary-500" />
-                Reply to {conversation.contact_email}…
+                {t('Reply to {name}…', { name: conversation.contact_email ?? '' })}
               </button>
             </div>
           )}
@@ -175,9 +180,9 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
               <button
                 onClick={() => setEmailOpen(false)}
                 className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 px-2 py-1 rounded hover:bg-gray-100"
-                title="Close the reply box (your draft is kept)"
+                title={t('Close the reply box (your draft is kept)')}
               >
-                <ChevronDown className="w-3.5 h-3.5" /> Hide reply
+                <ChevronDown className="w-3.5 h-3.5" /> {t('Hide reply')}
               </button>
             </div>
             <EmailCompose
@@ -198,6 +203,7 @@ export default function UnifiedConversationComposer({ conversation, userId, trip
 function WhatsAppCompose({
   conversation, messageCount, onSent,
 }: { conversation: UnifiedConversation; messageCount?: number; onSent?: () => void }) {
+  const { t } = useI18n()
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -248,7 +254,7 @@ function WhatsAppCompose({
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setPanelError(data.error || 'Failed to generate drafts')
+        setPanelError(t(data.error || 'Failed to generate drafts'))
         setDrafts([])
       } else {
         setDrafts(data.drafts || [])
@@ -258,7 +264,7 @@ function WhatsAppCompose({
         setFromPregenerate(false)
       }
     } catch (e: any) {
-      setPanelError(e?.message || 'Network error')
+      setPanelError(e?.message || t('Network error'))
     } finally {
       setGenerating(false)
     }
@@ -316,7 +322,7 @@ function WhatsAppCompose({
       })
       const data = await res.json()
       if (!res.ok) {
-        setErr(data.error || 'Send failed')
+        setErr(t(data.error || 'Send failed'))
         return
       }
       if (acceptedDraftId && data?.twilio_sid) {
@@ -334,7 +340,7 @@ function WhatsAppCompose({
       setAcceptedDraftId(null)
       onSent?.()
     } catch (e: any) {
-      setErr(e?.message || 'Network error')
+      setErr(e?.message || t('Network error'))
     } finally {
       setSending(false)
     }
@@ -365,14 +371,14 @@ function WhatsAppCompose({
             <div key={d.id} className="rounded-lg border border-primary-100 bg-white p-3">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Option {idx + 1}</span>
+                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t('Option {number}', { number: idx + 1 })}</span>
                   {d.ai_confidence && (
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>{d.ai_confidence}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>{t(CONFIDENCE[d.ai_confidence] ?? d.ai_confidence)}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <button onClick={() => accept(d)} className="flex items-center gap-1 text-xs bg-[#25D366] text-white px-2.5 py-1 rounded-full hover:bg-[#20bd5a]">
-                    <Check className="w-3 h-3" /> Use
+                    <Check className="w-3 h-3" /> {t('Use')}
                   </button>
                   <button onClick={() => dismiss(d.id)} className="p-1 text-gray-400 hover:text-red-500 rounded">
                     <X className="w-3.5 h-3.5" />
@@ -405,7 +411,7 @@ function WhatsAppCompose({
             value={text}
             onChange={setText}
             onSend={send}
-            placeholder="Type a message… (Shift+Enter for a new line)"
+            placeholder={t('Type a message… (Shift+Enter for a new line)')}
             className="flex-1 px-4 py-2 text-sm border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#25D366]"
           />
           <button
@@ -428,6 +434,7 @@ function WhatsAppCompose({
 function EmailCompose({
   conversation, userId, onSent,
 }: { conversation: UnifiedConversation; userId: string; onSent?: () => void }) {
+  const { t, language, locale } = useI18n()
   const [subject, setSubject] = useState('')
   const [bodyHtml, setBodyHtml] = useState('')
   const [showPreview, setShowPreview] = useState(false)
@@ -493,7 +500,7 @@ function EmailCompose({
           setPricesUsed(typeof data.approved.rates === 'string' ? data.approved.rates : null)
           return
         }
-        if (data?.success && data.skipped) { setSkipReason(data.skip_reason || 'not a travel enquiry'); setSkipWasAuto(true) }
+        if (data?.success && data.skipped) { setSkipReason(data.skip_reason || msg('not a travel enquiry')); setSkipWasAuto(true) }
         if (data?.success && data.drafts?.length > 0) {
           setDrafts(data.drafts)
           setLastParentId(data.drafts[0]?.id || null)
@@ -530,7 +537,7 @@ function EmailCompose({
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setPanelError(data.error || 'Failed to generate drafts')
+        setPanelError(t(data.error || 'Failed to generate drafts'))
         setDrafts([])
       } else {
         setDrafts(data.drafts || [])
@@ -538,11 +545,11 @@ function EmailCompose({
         setRetrievedCount(data.retrieved_count || 0)
         setLastParentId(data.drafts?.[0]?.id || null)
         setFromPregenerate(false)
-        setSkipReason(data.skipped ? (data.skip_reason || 'not a travel enquiry') : null)
+        setSkipReason(data.skipped ? (data.skip_reason || msg('not a travel enquiry')) : null)
         setSkipWasAuto(false)
       }
     } catch (e: any) {
-      setPanelError(e?.message || 'Network error')
+      setPanelError(e?.message || t('Network error'))
     } finally {
       setGenerating(false)
     }
@@ -594,7 +601,7 @@ function EmailCompose({
     setAttachErr(null)
     const next: Attachment[] = [...attachments]
     for (const file of Array.from(files)) {
-      if (file.size > MAX_ATTACHMENT_BYTES) { setAttachErr(`"${file.name}" exceeds 10MB`); continue }
+      if (file.size > MAX_ATTACHMENT_BYTES) { setAttachErr(t('"{name}" exceeds 10MB', { name: file.name })); continue }
       const projected = next.reduce((s, a) => s + a.size, 0) + file.size
       if (projected > MAX_TOTAL_BYTES) { setAttachErr(`Total attachments would exceed 24MB`); break }
       const data = await fileToBase64(file)
@@ -628,7 +635,7 @@ function EmailCompose({
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setSendError(data.error || 'Send failed')
+        setSendError(t(data.error || 'Send failed'))
         return
       }
       setBodyHtml('')
@@ -636,7 +643,7 @@ function EmailCompose({
       setAcceptedDraftId(null)
       onSent?.()
     } catch (e: any) {
-      setSendError(e?.message || 'Network error')
+      setSendError(e?.message || t('Network error'))
     } finally {
       setSending(false)
     }
@@ -670,15 +677,15 @@ function EmailCompose({
             <div key={d.id} className="rounded-lg border border-primary-100 bg-white p-3">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Option {idx + 1}</span>
+                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t('Option {number}', { number: idx + 1 })}</span>
                   {d.ai_confidence && (
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>{d.ai_confidence}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${confidenceColor(d.ai_confidence)}`}>{t(CONFIDENCE[d.ai_confidence] ?? d.ai_confidence)}</span>
                   )}
                   {d.ai_flags?.subject && <span className="text-xs text-gray-500 truncate">{d.ai_flags.subject}</span>}
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <button onClick={() => accept(d)} className="flex items-center gap-1 text-xs bg-primary-500 text-white px-2.5 py-1 rounded-full hover:bg-[#566b3c]">
-                    <Check className="w-3 h-3" /> Use
+                    <Check className="w-3 h-3" /> {t('Use')}
                   </button>
                   <button onClick={() => dismiss(d.id)} className="p-1 text-gray-400 hover:text-red-500 rounded">
                     <X className="w-3.5 h-3.5" />
@@ -696,21 +703,21 @@ function EmailCompose({
 
       <div className="p-4 space-y-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500 w-14">To</span>
+          <span className="text-xs text-gray-500 w-14">{t('To')}</span>
           <input value={conversation.contact_email || ''} readOnly className="flex-1 text-sm px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-700" />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500 w-14">Subject</span>
+          <span className="text-xs text-gray-500 w-14">{t('Subject')}</span>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
         </div>
 
         {skipReason && !skipWasAuto && drafts.length === 0 && (
-          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">Copilot did not draft: {skipReason}</div>
+          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">{t('Copilot did not draft: {reason}', { reason: t(skipReason) })}</div>
         )}
         <UnknownPrices prices={unknownPrices} text={bodyHtml} className="" />
         {pricesUsed !== null && <PricesUsed rates={pricesUsed} />}
         <EmailPolishBar html={bodyHtml} setHtml={setBodyHtml} conversationId={conversation.id} subject={subject} disabled={sending} />
-        <RichReplyEditor html={bodyHtml} onChange={setBodyHtml} placeholder="Write your email…" minHeight={180} />
+        <RichReplyEditor html={bodyHtml} onChange={setBodyHtml} placeholder={t('Write your email…')} minHeight={180} />
 
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -718,13 +725,13 @@ function EmailCompose({
               <span key={idx} className="inline-flex items-center gap-1 text-xs bg-gray-100 border border-gray-200 rounded-full pl-2.5 pr-1 py-0.5">
                 <Paperclip className="w-3 h-3 text-gray-500" />
                 <span className="truncate max-w-[160px]">{a.filename}</span>
-                <span className="text-gray-400">{formatBytes(a.size)}</span>
+                <span className="text-gray-400">{localSize(formatBytes(a.size), language, locale)}</span>
                 <button onClick={() => removeAttachment(idx)} className="p-0.5 text-gray-400 hover:text-red-500 rounded-full">
                   <X className="w-3 h-3" />
                 </button>
               </span>
             ))}
-            <span className="text-xs text-gray-400 self-center">{formatBytes(totalAttachBytes)} total</span>
+            <span className="text-xs text-gray-400 self-center">{t('{size} total', { size: localSize(formatBytes(totalAttachBytes), language, locale) })}</span>
           </div>
         )}
 
@@ -735,16 +742,16 @@ function EmailCompose({
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 cursor-pointer px-2 py-1 rounded hover:bg-gray-50">
               <Paperclip className="w-3.5 h-3.5" />
-              <span>Attach</span>
+              <span>{t('Attach')}</span>
               <input type="file" multiple className="hidden" onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
             </label>
             {signatures.length > 0 && (
               <div className="flex items-center gap-1 text-xs text-gray-500 px-2 py-1">
                 <PenLine className="w-3.5 h-3.5" />
                 <select value={signatureId || ''} onChange={(e) => setSignatureId(e.target.value || null)} className="bg-transparent text-xs focus:outline-none">
-                  <option value="">No signature</option>
+                  <option value="">{t('No signature')}</option>
                   {signatures.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}{s.is_default ? ' (default)' : ''}</option>
+                    <option key={s.id} value={s.id}>{s.name}{s.is_default ? t(' (default)') : ''}</option>
                   ))}
                 </select>
               </div>
@@ -756,9 +763,9 @@ function EmailCompose({
             onClick={() => setShowPreview(true)}
             disabled={!canSend}
             className="text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-            title="See the email as it will arrive, before sending"
+            title={t('See the email as it will arrive, before sending')}
           >
-            Preview
+            {t('Preview')}
           </button>
           <button
             onClick={send}
@@ -766,7 +773,7 @@ function EmailCompose({
             className="flex items-center gap-1.5 bg-primary-500 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-[#566b3c] disabled:opacity-50"
           >
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            {sending ? 'Sending…' : 'Send reply'}
+            {sending ? t('Sending…') : t('Send reply')}
           </button>
           </div>
           {showPreview && (
@@ -801,31 +808,32 @@ function CopilotHeader({
   onDismissAll: () => void
   panelError: string | null
 }) {
+  const { t, tn } = useI18n()
   return (
     <div className="bg-gradient-to-b from-primary-50/40 to-white">
       <div className="px-4 py-2 flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs">
           <Sparkles className="w-3.5 h-3.5 text-primary-600" />
-          <span className="font-medium text-gray-700">AI Copilot</span>
-          {tone && <span className="text-gray-400">· {tone}</span>}
+          <span className="font-medium text-gray-700">{t('AI Copilot')}</span>
+          {tone && <span className="text-gray-400">· {t(tone)}</span>}
           {retrievedCount > 0 && (
             <span className="text-primary-600 bg-primary-50 border border-primary-100 rounded-full px-1.5 py-0.5 text-xs">
-              {retrievedCount} memory match{retrievedCount === 1 ? '' : 'es'}
+              {tn(retrievedCount, { one: '{count} memory match', other: '{count} memory matches' })}
             </span>
           )}
           {fromPregenerate && (
-            <span className="text-green-700 bg-green-50 border border-green-100 rounded-full px-1.5 py-0.5 text-xs">ready</span>
+            <span className="text-green-700 bg-green-50 border border-green-100 rounded-full px-1.5 py-0.5 text-xs">{t('ready')}</span>
           )}
         </div>
         <div className="flex items-center gap-1">
           {hasDrafts && (
             <button onClick={onRegenerate} disabled={generating} className="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 px-2 py-1 rounded disabled:opacity-50">
-              <RefreshCw className={`w-3 h-3 ${generating ? 'animate-spin' : ''}`} /> Regenerate
+              <RefreshCw className={`w-3 h-3 ${generating ? 'animate-spin' : ''}`} /> {t('Regenerate')}
             </button>
           )}
           {!hasDrafts && (
             <button onClick={onGenerate} disabled={generating} className="flex items-center gap-1.5 text-xs bg-primary-600 text-white px-3 py-1.5 rounded-full hover:bg-primary-700 disabled:opacity-50">
-              {generating ? (<><Loader2 className="w-3 h-3 animate-spin" />Thinking…</>) : (<><Sparkles className="w-3 h-3" />Suggest Reply</>)}
+              {generating ? (<><Loader2 className="w-3 h-3 animate-spin" />{t('Thinking…')}</>) : (<><Sparkles className="w-3 h-3" />{t('Suggest Reply')}</>)}
             </button>
           )}
           {hasDrafts && (
@@ -878,6 +886,7 @@ function formatBytes(bytes: number): string {
 // Trip chat — the reply shows on the client's trip page
 // ============================================
 function TripCompose({ itineraryId, onSent }: { itineraryId: string; onSent?: () => void }) {
+  const { t } = useI18n()
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -893,7 +902,7 @@ function TripCompose({ itineraryId, onSent }: { itineraryId: string; onSent?: ()
         body: JSON.stringify({ message }),
       })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json.success) { setError(json.error || 'The reply could not be sent.'); return }
+      if (!res.ok || !json.success) { setError(t(json.error || 'The reply could not be sent.')); return }
       setText('')
       onSent?.()
     } finally {
@@ -903,7 +912,7 @@ function TripCompose({ itineraryId, onSent }: { itineraryId: string; onSent?: ()
 
   return (
     <div className="px-4 py-3">
-      <p className="mb-2 text-xs text-gray-500">The client sees this on their trip page, in the Messages box.</p>
+      <p className="mb-2 text-xs text-gray-500">{t('The client sees this on their trip page, in the Messages box.')}</p>
       <div className="flex items-end gap-2">
         <textarea
           value={text}
@@ -911,7 +920,7 @@ function TripCompose({ itineraryId, onSent }: { itineraryId: string; onSent?: ()
           onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() } }}
           rows={3}
           maxLength={2000}
-          placeholder="Reply on the trip page…"
+          placeholder={t('Reply on the trip page…')}
           className="flex-1 resize-y rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
         />
         <button
@@ -921,7 +930,7 @@ function TripCompose({ itineraryId, onSent }: { itineraryId: string; onSent?: ()
           className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
         >
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          Send
+          {t('Send')}
         </button>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}

@@ -5,6 +5,8 @@
 // Cc / Date and body, oldest first. Header text is escaped; bodies must
 // already be sanitised (sanitizeEmailHtml) by the caller.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+
 export interface PrintableMessage {
   from: string
   to: string
@@ -18,25 +20,28 @@ function esc(s: string): string {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-export function printHtml(subject: string, messages: PrintableMessage[], ownerLabel = ''): string {
+/** The screen's words, when it is not in English. */
+export interface PrintWords extends Words { locale?: string }
+
+export function printHtml(subject: string, messages: PrintableMessage[], ownerLabel = '', { t, tn, locale }: PrintWords = ENGLISH): string {
   const parts = messages.map(m => {
     const when = new Date(m.date)
-    const whenText = isNaN(when.getTime()) ? m.date : when.toLocaleString()
+    const whenText = isNaN(when.getTime()) ? m.date : when.toLocaleString(locale)
     const files = m.attachments?.length
-      ? `<p class="files">Attachments: ${m.attachments.map(a => esc(a.filename)).join(', ')}</p>`
+      ? `<p class="files">${esc(t('Attachments:'))} ${m.attachments.map(a => esc(a.filename)).join(', ')}</p>`
       : ''
     return `<section class="msg">
   <table class="hdr">
-    <tr><th>From</th><td>${esc(m.from)}</td></tr>
-    <tr><th>To</th><td>${esc(m.to)}</td></tr>
+    <tr><th>${esc(t('From', undefined, 'sender'))}</th><td>${esc(m.from)}</td></tr>
+    <tr><th>${esc(t('To'))}</th><td>${esc(m.to)}</td></tr>
     ${m.cc ? `<tr><th>Cc</th><td>${esc(m.cc)}</td></tr>` : ''}
-    <tr><th>Date</th><td>${esc(whenText)}</td></tr>
+    <tr><th>${esc(t('Date'))}</th><td>${esc(whenText)}</td></tr>
   </table>
   <div class="body">${m.body}</div>
   ${files}
 </section>`
   })
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(subject || '(No subject)')}</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(subject || t('(No subject)'))}</title>
 <style>
   body { font: 13px/1.5 -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: #111; margin: 24px; }
   h1 { font-size: 18px; margin: 0 0 4px; }
@@ -48,18 +53,18 @@ export function printHtml(subject: string, messages: PrintableMessage[], ownerLa
   .body img { max-width: 100%; }
   .files { color: #666; font-size: 11px; }
 </style></head><body>
-<h1>${esc(subject || '(No subject)')}</h1>
-<p class="meta">${messages.length} message${messages.length === 1 ? '' : 's'}${ownerLabel ? ` · ${esc(ownerLabel)}` : ''}</p>
+<h1>${esc(subject || t('(No subject)'))}</h1>
+<p class="meta">${esc(tn(messages.length, { one: '{count} message', other: '{count} messages' }))}${ownerLabel ? ` · ${esc(ownerLabel)}` : ''}</p>
 ${parts.join('\n')}
 </body></html>`
 }
 
 /** Open the print view in a new tab and print it. */
-export function printEmails(subject: string, messages: PrintableMessage[], ownerLabel = ''): boolean {
+export function printEmails(subject: string, messages: PrintableMessage[], ownerLabel = '', words: PrintWords = ENGLISH): boolean {
   const w = window.open('', '_blank')
   if (!w) return false
   w.document.open()
-  w.document.write(printHtml(subject, messages, ownerLabel))
+  w.document.write(printHtml(subject, messages, ownerLabel, words))
   w.document.close()
   w.focus()
   // Let images load before the print dialog opens — once, whichever comes first.

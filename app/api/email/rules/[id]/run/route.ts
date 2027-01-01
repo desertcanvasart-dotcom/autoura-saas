@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { mailboxForSession } from '@/lib/gmail-mailbox'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -27,11 +28,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', id)
       .eq('tenant_id', session.tenantId)
       .maybeSingle()
-    if (!rule) return NextResponse.json({ error: 'Rule not found' }, { status: 404 })
+    if (!rule) return NextResponse.json({ error: msg('Rule not found') }, { status: 404 })
 
     const r = rule as MailRule
     if (Object.keys(r.conditions ?? {}).length === 0) {
-      return NextResponse.json({ error: 'This rule has no conditions' }, { status: 400 })
+      return NextResponse.json({ error: msg('This rule has no conditions') }, { status: 400 })
     }
     // Gmail's search finds the matching emails; the change is the rule's own.
     const plan = planFromActions([r.actions])
@@ -53,6 +54,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   } catch (err) {
     const e = err as { message?: string }
     console.error('Run rule error:', e?.message || err)
-    return NextResponse.json({ error: e?.message || 'Could not apply the rule' }, { status: 500 })
+    return NextResponse.json({ error: e?.message || msg('Could not apply the rule') }, { status: 500 })
   }
 }

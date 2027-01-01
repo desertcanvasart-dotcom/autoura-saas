@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Wand2, Undo2, Loader2, AlertTriangle, Check } from 'lucide-react'
 import { POLISH_STYLES, DEFAULT_POLISH_STYLE, polishStyle, type PolishStyle } from '@/lib/whatsapp/polish-reply'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 const STYLE_KEY = 'autoura.whatsapp.polishStyle'
 
@@ -26,6 +27,7 @@ export default function PolishBar({
   /** Among the message box's tools: what it says goes above the text. */
   inBox?: boolean
 }) {
+  const { t, language, locale } = useI18n()
   const [style, setStyle] = useState<PolishStyle>(DEFAULT_POLISH_STYLE)
   const [busy, setBusy] = useState(false)
   const [notes, setNotes] = useState<string | null>(null) // what was typed before polishing
@@ -51,7 +53,7 @@ export default function PolishBar({
     if (!conversationId || busy) return
     // Polishing again in another style starts from the original notes.
     const source = notes !== null && polished !== null && text === polished ? notes : text
-    if (!source.trim()) { setError('Type what you want to say first, in your own words.'); return }
+    if (!source.trim()) { setError(t('Type what you want to say first, in your own words.')); return }
     setBusy(true); setError(null)
     try {
       const res = await fetch('/api/whatsapp/polish', {
@@ -60,13 +62,13 @@ export default function PolishBar({
         body: JSON.stringify({ conversation_id: conversationId, notes: source, style }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) { setError(data.error || 'Could not polish the message.'); return }
+      if (!res.ok || !data.success) { setError(t(data.error || 'Could not polish the message.')); return }
       setNotes(source)
       setPolished(data.message)
       setText(data.message)
       setInfo({ language: data.language ?? null, unsourced: Array.isArray(data.unsourced_numbers) ? data.unsourced_numbers : [] })
     } catch {
-      setError('Could not reach the server — try again.')
+      setError(t('Could not reach the server — try again.'))
     } finally {
       setBusy(false)
     }
@@ -78,6 +80,8 @@ export default function PolishBar({
     setNotes(null); setPolished(null); setInfo(null)
   }
 
+  // A language's name inside a sentence: not capitalised outside English.
+  const inSentence = (name: string) => language === 'en' ? name : t(name, undefined, 'language').toLocaleLowerCase(locale)
   const showResult = info !== null && polished !== null && text === polished
 
   const said = inBox ? 'order-1 basis-full px-2 text-xs' : ''
@@ -90,37 +94,37 @@ export default function PolishBar({
           onClick={polish}
           disabled={disabled || busy || !conversationId || !text.trim()}
           className="flex items-center gap-1.5 rounded-l-full px-3 py-1.5 font-medium text-[#128C7E] hover:bg-gray-50 disabled:opacity-50"
-          title="Rewrite what you typed as a finished message, in the customer's language"
+          title={t("Rewrite what you typed as a finished message, in the customer's language")}
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-          {busy ? 'Polishing…' : 'Polish'}
+          {busy ? t('Polishing…') : t('Polish', undefined, 'text')}
         </button>
         <select
           value={style}
           onChange={e => pickStyle(e.target.value as PolishStyle)}
           disabled={busy}
-          aria-label="Polish style"
+          aria-label={t('Polish style')}
           className={`rounded-r-full bg-transparent py-1.5 text-gray-700 ${inBox ? '!border-0 !shadow-none pl-1 pr-6' : 'border-l border-gray-200 pl-2 pr-6 focus:outline-none'}`}
         >
-          {POLISH_STYLES.map(s => <option key={s.key} value={s.key} title={s.hint}>{s.label}</option>)}
+          {POLISH_STYLES.map(s => <option key={s.key} value={s.key} title={t(s.hint)}>{t(s.label)}</option>)}
         </select>
       </div>
 
       {notes !== null && (
         <button type="button" onClick={undo} disabled={busy} className={`flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-800 ${inBox ? 'order-3' : ''}`}>
-          <Undo2 className="h-3.5 w-3.5" /> Undo
+          <Undo2 className="h-3.5 w-3.5" /> {t('Undo')}
         </button>
       )}
 
       {showResult && info.unsourced.length === 0 && (
         <span className={`flex items-center gap-1 text-green-700 ${said}`}>
-          <Check className="h-3.5 w-3.5" /> Ready{info.language ? ` in ${info.language}` : ''} — read it, then send
+          <Check className="h-3.5 w-3.5" /> {info.language ? t('Ready in {language} — read it, then send', { language: inSentence(info.language) }) : t('Ready — read it, then send')}
         </span>
       )}
       {showResult && info.unsourced.length > 0 && (
         <span className={`flex items-center gap-1 text-amber-700 ${said}`}>
           <AlertTriangle className="h-3.5 w-3.5" />
-          Check {info.unsourced.join(', ')} — not in your notes or the chat
+          {t('Check {figures} — not in your notes or the chat', { figures: info.unsourced.join(', ') })}
         </span>
       )}
       {error && <span className={`text-red-600 ${said}`}>{error}</span>}

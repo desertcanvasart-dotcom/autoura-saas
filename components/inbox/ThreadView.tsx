@@ -12,6 +12,7 @@ import type { Email } from './types'
 import type { ComposeMode } from './ComposeModal'
 import { resolveInlinePictures, attachmentUrl } from '@/lib/email/render-body'
 import { canFoldQuotes, foldedCount } from '@/lib/email/thread-fold'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 function nameOf(header: string): string {
   const m = header.match(/^\s*"?([^"<]*?)"?\s*</)
@@ -53,6 +54,7 @@ export default function ThreadView({
   /** Unsubscribe from the newsletter this message came from. */
   onUnsubscribe?: (message: Email, method: UnsubscribeMethod) => void
 }) {
+  const { t, tn, language, locale } = useI18n()
   const customers = useMemo(() => new Map(messages.map(m => [m.id, customerOf(m)])), [messages, customerOf])
   const lastId = messages[messages.length - 1]?.id
   const [open, setOpen] = useState<Set<string>>(
@@ -82,7 +84,7 @@ export default function ThreadView({
   return (
     <div className="space-y-3" data-testid="thread-view">
       {messages.length > 1 && (
-        <p className="text-xs text-gray-500">{messages.length} messages in this conversation</p>
+        <p className="text-xs text-gray-500">{t('{count} messages in this conversation', { count: messages.length })}</p>
       )}
       {folded > 0 && (
         <button
@@ -91,7 +93,7 @@ export default function ThreadView({
           className="w-full flex items-center gap-2 px-4 py-2 text-xs text-gray-600 border border-dashed border-gray-300 rounded-lg hover:bg-gray-50"
         >
           <ChevronsUpDown className="w-3.5 h-3.5" />
-          {folded === 1 ? '1 earlier message' : `${folded} earlier messages`}
+          {tn(folded, { one: '{count} earlier message', other: '{count} earlier messages' })}
         </button>
       )}
       {messages.map((m, i) => {
@@ -117,20 +119,20 @@ export default function ThreadView({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className={`text-sm text-gray-900 ${m.isUnread ? 'font-semibold' : 'font-medium'}`}>
-                    {!mine ? nameOf(m.from) : m.sentBy && m.sentBy.userId !== userId ? m.sentBy.name : 'Me'}
+                    {!mine ? nameOf(m.from) : m.sentBy && m.sentBy.userId !== userId ? m.sentBy.name : t('Me')}
                   </span>
                   {!mine && <span className="text-xs text-gray-500 truncate">{addressOf(m.from)}</span>}
                 </div>
                 {expanded ? (
                   <p className="text-xs text-gray-500 truncate">
-                    To: {m.to}
-                    {m.cc ? ` · Cc: ${m.cc}` : ''}
+                    {t('To: {names}', { names: m.to })}
+                    {m.cc ? ` · ${t('Cc')}: ${m.cc}` : ''}
                   </p>
                 ) : (
                   <p className="text-xs text-gray-500 truncate">{m.snippet}</p>
                 )}
               </div>
-              <span className="text-xs text-gray-500 flex-shrink-0">{new Date(m.date).toLocaleString()}</span>
+              <span className="text-xs text-gray-500 flex-shrink-0">{new Date(m.date).toLocaleString(language === 'en' ? undefined : locale)}</span>
               <ChevronDown className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
             </button>
 
@@ -145,7 +147,7 @@ export default function ThreadView({
                       onClick={() => onUnsubscribe!(m, unsub)}
                       className="mb-2 inline-flex items-center gap-1 text-xs text-gray-600 underline hover:text-gray-900 print-hide"
                     >
-                      <MailX className="w-3.5 h-3.5" /> Unsubscribe
+                      <MailX className="w-3.5 h-3.5" /> {t('Unsubscribe')}
                     </button>
                   ) : null
                 })()}
@@ -178,9 +180,9 @@ export default function ThreadView({
                     type="button"
                     onClick={() => toggleQuotes(m.id)}
                     className="mt-2 px-2 py-0.5 text-xs text-gray-500 bg-gray-100 rounded hover:bg-gray-200 print-hide"
-                    title={quotesFolded ? 'Show the earlier emails quoted in this one' : 'Hide the quoted emails'}
+                    title={quotesFolded ? t('Show the earlier emails quoted in this one') : t('Hide the quoted emails')}
                   >
-                    {quotesFolded ? '··· Show quoted text' : 'Hide quoted text'}
+                    {quotesFolded ? t('··· Show quoted text') : t('Hide quoted text')}
                   </button>
                 )}
                 {m.attachments && m.attachments.length > 0 && (
@@ -188,17 +190,17 @@ export default function ThreadView({
                 )}
                 <div className="flex items-center gap-2 mt-4 print-hide">
                   <button type="button" onClick={() => onCompose('reply', m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50">
-                    <Reply className="w-3.5 h-3.5" /> Reply
+                    <Reply className="w-3.5 h-3.5" /> {t('Reply')}
                   </button>
                   <button type="button" onClick={() => onCompose('replyAll', m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50">
-                    <ReplyAll className="w-3.5 h-3.5" /> Reply all
+                    <ReplyAll className="w-3.5 h-3.5" /> {t('Reply all')}
                   </button>
                   <button type="button" onClick={() => onCompose('forward', m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50">
-                    <Forward className="w-3.5 h-3.5" /> Forward
+                    <Forward className="w-3.5 h-3.5" /> {t('Forward')}
                   </button>
                   {onPrint && (
-                    <button type="button" onClick={() => onPrint(m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50" title="Print this message">
-                      <Printer className="w-3.5 h-3.5" /> Print
+                    <button type="button" onClick={() => onPrint(m)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50" title={t('Print this message')}>
+                      <Printer className="w-3.5 h-3.5" /> {t('Print')}
                     </button>
                   )}
                 </div>
