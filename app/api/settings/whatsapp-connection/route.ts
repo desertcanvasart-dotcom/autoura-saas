@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -40,7 +41,7 @@ export async function GET() {
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('WhatsApp connection status:', (error as Error).message)
-    return NextResponse.json({ success: false, error: 'Could not check your WhatsApp connection. Please reload the page.' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not check your WhatsApp connection. Please reload the page.') }, { status: 500 })
   }
 }
 
@@ -71,20 +72,20 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       if (error instanceof SignupError) return fail(error.message, error.status)
       console.error('WhatsApp disconnection:', (error as Error).message)
-      return fail('Something went wrong on our side. Your number is still connected. Please try again.', 500)
+      return fail(msg('Something went wrong on our side. Your number is still connected. Please try again.'), 500)
     }
   }
-  if (body.action !== 'connect' && body.action !== 'retry') return fail('Unknown action', 400)
+  if (body.action !== 'connect' && body.action !== 'retry') return fail(msg('Unknown action'), 400)
 
   try {
     const db = createAdminClient()
-    if (!(await mayConnect(db, auth.tenantId))) return fail('Connecting WhatsApp is not switched on for your company yet. Please ask Autoura support.', 403)
-    if (!signupConfig()) return fail('Connecting WhatsApp is not set up yet. Please ask Autoura support.', 503)
+    if (!(await mayConnect(db, auth.tenantId))) return fail(msg('Connecting WhatsApp is not switched on for your company yet. Please ask Autoura support.'), 403)
+    if (!signupConfig()) return fail(msg('Connecting WhatsApp is not set up yet. Please ask Autoura support.'), 503)
 
     let done: { number: string }
     if (body.action === 'connect') {
       const code = typeof body.code === 'string' ? body.code.trim() : ''
-      if (!code || code.length > 4000) return fail('Meta’s sign-in did not finish. Please connect again.', 400)
+      if (!code || code.length > 4000) return fail(msg('Meta’s sign-in did not finish. Please connect again.'), 400)
       const hint = /^\d{1,32}$/.test(String(body.phoneNumberId ?? '')) ? String(body.phoneNumberId) : null
       done = await connectWhatsApp(db, { tenantId: auth.tenantId, userId: auth.userId, code, phoneNumberIdHint: hint })
     } else {
@@ -96,6 +97,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof SignupError) return fail(error.message, error.status)
     console.error('WhatsApp connection:', (error as Error).message)
-    return fail('Something went wrong on our side. Please try again.', 500)
+    return fail(msg('Something went wrong on our side. Please try again.'), 500)
   }
 }

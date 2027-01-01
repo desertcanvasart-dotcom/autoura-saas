@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -20,13 +21,13 @@ export async function GET(
       .single()
 
     if (error) {
-      return NextResponse.json({ success: false, error: 'Template not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Template not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Template GET error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -52,7 +53,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -100,13 +101,13 @@ export async function PUT(
 
     if (error) {
       console.error('Error updating template:', error)
-      return NextResponse.json({ success: false, error: 'Failed to update template' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to update template') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Template PUT error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -132,7 +133,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -144,12 +145,12 @@ export async function DELETE(
 
     if (error) {
       console.error('Error deleting template:', error)
-      return NextResponse.json({ success: false, error: 'Failed to delete template' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to delete template') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, message: 'Template deleted' })
   } catch (error) {
     console.error('Template DELETE error:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { requireAuth } from '@/lib/supabase-server'
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
     if ((ROLE_RANK[auth.role || ''] || 0) < ROLE_RANK.admin) {
       return NextResponse.json(
-        { success: false, error: 'Only an admin can send a test message' },
+        { success: false, error: msg('Only an admin can send a test message') },
         { status: 403 }
       )
     }
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     if (!phone) {
       return NextResponse.json(
-        { success: false, error: 'Phone number is required' },
+        { success: false, error: msg('Phone number is required') },
         { status: 400 }
       )
     }
@@ -51,8 +52,8 @@ export async function POST(request: NextRequest) {
     } else {
       return NextResponse.json(
         { success: false, error: result.code === 'window_closed'
-          ? 'WhatsApp delivers a test only to a phone that wrote to you in the last 24 hours. Send any message from that phone to your WhatsApp number, then test again.'
-          : result.error || 'Failed to send test message' },
+          ? msg('WhatsApp delivers a test only to a phone that wrote to you in the last 24 hours. Send any message from that phone to your WhatsApp number, then test again.')
+          : result.error || msg('Failed to send test message') },
         { status: result.code ? 409 : 500 }
       )
     }

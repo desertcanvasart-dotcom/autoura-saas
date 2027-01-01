@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -20,7 +21,7 @@ import { companyTemplates, languageOfMeta, saveTemplate } from '@/lib/whatsapp-t
 export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
-  if (!auth.tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!auth.tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   const account = await templateAccountFor(auth.tenant_id, auth.user)
   if (!account.available) return NextResponse.json({ success: true, data: { available: false, reason: account.reason, templates: [] } })
   try {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const denied = roleDenied(auth.role, 'admin')
   if (denied) return denied
-  if (!auth.tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!auth.tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
   const body = await request.json().catch(() => ({}))
   const checked = checkNewTemplate(body)
@@ -47,9 +48,9 @@ export async function POST(request: NextRequest) {
   const fields: unknown[] = Array.isArray(body.fields) ? body.fields.slice(0, blanksIn(template.body)) : []
   if (purpose) {
     const { fields: allowed, needs } = purposeInfo(purpose)
-    if (!language) return NextResponse.json({ success: false, error: 'Autoura does not write to customers in this language, so nothing would send it. Choose another language, or no purpose.' }, { status: 400 })
+    if (!language) return NextResponse.json({ success: false, error: msg('Autoura does not write to customers in this language, so nothing would send it. Choose another language, or no purpose.') }, { status: 400 })
     if (fields.length !== blanksIn(template.body) || !fields.every(f => (allowed as readonly unknown[]).includes(f)) || (needs && !fields.includes(needs))) {
-      return NextResponse.json({ success: false, error: needs && !fields.includes(needs) ? 'This one needs a blank for the link to the quote.' : 'Choose what goes in each blank.' }, { status: 400 })
+      return NextResponse.json({ success: false, error: needs && !fields.includes(needs) ? msg('This one needs a blank for the link to the quote.') : msg('Choose what goes in each blank.') }, { status: 400 })
     }
   }
   const account = await templateAccountFor(auth.tenant_id, auth.user)

@@ -12,9 +12,9 @@ export const SOURCING = ['own', 'network', 'both'] as const
 export type Sourcing = (typeof SOURCING)[number]
 
 export const SOURCING_LABEL: Record<Sourcing, string> = {
-  own: 'Own suppliers only',
-  network: 'Network suppliers only',
-  both: 'Own and network suppliers',
+  own: msg('Own suppliers only'),
+  network: msg('Network suppliers only'),
+  both: msg('Own and network suppliers'),
 }
 
 export function isSourcing(v: unknown): v is Sourcing {

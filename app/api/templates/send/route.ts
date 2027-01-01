@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     if (!messageBody || !recipient) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Message body and recipient are required' 
+        error: msg('Message body and recipient are required') 
       }, { status: 400 })
     }
 
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
       }
     }
     if (String(messageBody).length > 4000) {
-      return NextResponse.json({ success: false, error: 'Message is too long' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Message is too long') }, { status: 400 })
     }
 
     // Somebody who asked us to stop writing gets no offers or follow-ups by
@@ -82,11 +83,11 @@ export async function POST(request: NextRequest) {
         ? stopped.eq('id', known)
         // The email's own % and _ are literal.
         : stopped.ilike('email', String(recipient).trim().replace(/[\\%_]/g, '\\$&')))
-      if (stopError) return NextResponse.json({ success: false, error: 'Could not check whether this client asked us to stop writing. Nothing was sent.' }, { status: 500 })
+      if (stopError) return NextResponse.json({ success: false, error: msg('Could not check whether this client asked us to stop writing. Nothing was sent.') }, { status: 500 })
       if (found?.length) {
         return NextResponse.json({
           success: false, code: 'asked_to_stop',
-          error: 'This client asked not to get offers or follow-ups. Send it only if it is about a trip they booked.',
+          error: msg('This client asked not to get offers or follow-ups. Send it only if it is about a trip they booked.'),
         }, { status: 409 })
       }
     }
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
     } else {
       return NextResponse.json({
         success: false,
-        error: 'Invalid channel'
+        error: msg('Invalid channel')
       }, { status: 400 })
     }
 
@@ -175,7 +176,7 @@ export async function POST(request: NextRequest) {
     console.error('Template send error:', error)
     return NextResponse.json({ 
       success: false, 
-      error: 'Internal server error' 
+      error: msg('Internal server error') 
     }, { status: 500 })
   }
 }
@@ -191,7 +192,7 @@ function plainTextEmailHtml(text: string): string {
 
 async function sendEmail(to: string, subject: string, body: string, userId: string, tenantId: string | null, cookie: string, origin: string): Promise<{ success: boolean; error?: string }> {
   // The sender's mailbox in the company being worked in (migration 415).
-  if (!tenantId) return { success: false, error: 'No active company' }
+  if (!tenantId) return { success: false, error: msg('No active company') }
   try {
     // Gmail tokens for the signed-in user.
     //
@@ -211,7 +212,7 @@ async function sendEmail(to: string, subject: string, body: string, userId: stri
     if (!tokens) {
       return {
         success: false,
-        error: 'Gmail not connected. Please connect your Gmail account in Settings.'
+        error: msg('Gmail not connected. Please connect your Gmail account in Settings.')
       }
     }
 
@@ -242,14 +243,14 @@ async function sendEmail(to: string, subject: string, body: string, userId: stri
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}))
-      return { success: false, error: error.error || error.message || 'Failed to send email' }
+      return { success: false, error: error.error || error.message || msg('Failed to send email') }
     }
 
     return { success: true }
 
   } catch (error: any) {
     console.error('Email send error:', error)
-    return { success: false, error: error.message || 'Failed to send email' }
+    return { success: false, error: error.message || msg('Failed to send email') }
   }
 }
 
@@ -260,7 +261,7 @@ async function sendEmail(to: string, subject: string, body: string, userId: stri
 async function sendWhatsApp(to: string, body: string, tenantId: string | null | undefined, chat: 'save' | 'none'): Promise<{ success: boolean; error?: string }> {
   const result = await sendWhatsAppMessage({ to, body, tenantId: tenantId ?? null, chat })
   if (!result.success) {
-    return { success: false, error: result.error || 'Failed to send WhatsApp message' }
+    return { success: false, error: result.error || msg('Failed to send WhatsApp message') }
   }
   return { success: true }
 }
@@ -278,14 +279,14 @@ async function sendSMS(to: string, body: string): Promise<{ success: boolean; er
     if (!accountSid || !authToken) {
       return {
         success: false,
-        error: 'SMS (Twilio) not configured. Please add Twilio credentials.'
+        error: msg('SMS (Twilio) not configured. Please add Twilio credentials.')
       }
     }
 
     if (!fromNumber) {
       return {
         success: false,
-        error: 'SMS sender number not configured. Please set TWILIO_SMS_FROM or TWILIO_PHONE_NUMBER.'
+        error: msg('SMS sender number not configured. Please set TWILIO_SMS_FROM or TWILIO_PHONE_NUMBER.')
       }
     }
 
@@ -317,7 +318,7 @@ async function sendSMS(to: string, body: string): Promise<{ success: boolean; er
       console.error('Twilio SMS error:', error)
       return {
         success: false,
-        error: error.message || 'Failed to send SMS'
+        error: error.message || msg('Failed to send SMS')
       }
     }
 
@@ -325,6 +326,6 @@ async function sendSMS(to: string, body: string): Promise<{ success: boolean; er
 
   } catch (error: any) {
     console.error('SMS send error:', error)
-    return { success: false, error: error.message || 'Failed to send SMS' }
+    return { success: false, error: error.message || msg('Failed to send SMS') }
   }
 }

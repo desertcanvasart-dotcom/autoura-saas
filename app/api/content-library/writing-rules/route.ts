@@ -2,6 +2,7 @@
 // WRITING RULES API - SIMPLIFIED
 // =====================================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { gateRole, roleDenied } from '@/lib/api-role-gate'
@@ -66,7 +67,7 @@ export async function GET() {
   } catch (error) {
     console.error('Writing rules GET error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Writing rules POST error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -169,7 +170,7 @@ export async function PATCH(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Rule ID is required' },
+        { error: msg('Rule ID is required') },
         { status: 400 }
       )
     }
@@ -211,7 +212,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error('Writing rules PATCH error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -235,7 +236,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Rule ID is required' },
+        { error: msg('Rule ID is required') },
         { status: 400 }
       )
     }
@@ -254,7 +255,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('Writing rules DELETE error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }

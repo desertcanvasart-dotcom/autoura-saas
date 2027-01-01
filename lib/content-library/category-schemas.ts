@@ -4,6 +4,8 @@
 // 📁 COPY TO: lib/content-library/category-schemas.ts
 // =====================================================
 
+import { msg } from '@/lib/i18n/core'
+
 export type FieldType = 
   | 'text' 
   | 'textarea' 
@@ -55,44 +57,44 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'sites-attractions': {
     slug: 'sites-attractions',
-    label: 'Sites & Attractions',
+    label: msg('Sites & Attractions'),
     icon: 'Landmark',
     fields: [
       { 
         name: 'duration', 
         type: 'text', 
-        label: 'Typical Duration',
-        placeholder: 'e.g., 2-3 hours',
-        helpText: 'How long visitors typically spend here'
+        label: msg('Typical Duration'),
+        placeholder: msg('e.g., 2-3 hours'),
+        helpText: msg('How long visitors typically spend here')
       },
       { 
         name: 'best_time', 
         type: 'select', 
-        label: 'Best Time to Visit',
-        options: ['Early Morning', 'Morning', 'Afternoon', 'Late Afternoon', 'Sunset', 'Any Time']
+        label: msg('Best Time to Visit'),
+        options: [msg('Early Morning'), msg('Morning'), msg('Afternoon'), msg('Late Afternoon'), msg('Sunset'), msg('Any Time')]
       },
       { 
         name: 'accessibility', 
         type: 'select', 
-        label: 'Accessibility Level',
-        options: ['Easy (fully accessible)', 'Moderate (some walking)', 'Challenging (stairs/terrain)', 'Difficult (significant physical effort)']
+        label: msg('Accessibility Level'),
+        options: [msg('Easy (fully accessible)'), msg('Moderate (some walking)'), msg('Challenging (stairs/terrain)'), msg('Difficult (significant physical effort)')]
       },
       { 
         name: 'photography', 
         type: 'boolean', 
-        label: 'Photography Allowed'
+        label: msg('Photography Allowed')
       },
       { 
         name: 'ticket_required', 
         type: 'boolean', 
-        label: 'Separate Ticket Required'
+        label: msg('Separate Ticket Required')
       },
       {
         name: 'highlights_nearby',
         type: 'list',
-        label: 'Nearby Attractions',
-        placeholder: 'Add nearby site...',
-        helpText: 'Other attractions that can be combined with this visit'
+        label: msg('Nearby Attractions'),
+        placeholder: msg('Add nearby site...'),
+        helpText: msg('Other attractions that can be combined with this visit')
       }
     ],
     tierConfig: {
@@ -106,60 +108,60 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'hotels-accommodations': {
     slug: 'hotels-accommodations',
-    label: 'Hotels & Accommodations',
+    label: msg('Hotels & Accommodations'),
     icon: 'Hotel',
     fields: [
       { 
         name: 'star_rating', 
         type: 'rating', 
-        label: 'Star Rating',
+        label: msg('Star Rating'),
         max: 5
       },
       { 
         name: 'hotel_type', 
         type: 'select', 
-        label: 'Property Type',
-        options: ['Hotel', 'Resort', 'Boutique Hotel', 'Heritage Hotel', 'Lodge', 'Camp', 'Eco-Lodge']
+        label: msg('Property Type'),
+        options: [msg('Hotel'), msg('Resort'), msg('Boutique Hotel'), msg('Heritage Hotel'), msg('Lodge'), msg('Camp'), msg('Eco-Lodge')]
       },
       { 
         name: 'room_types', 
         type: 'multi-select', 
-        label: 'Room Types Available',
-        options: ['Standard', 'Superior', 'Deluxe', 'Junior Suite', 'Suite', 'Royal Suite', 'Presidential', 'Villa']
+        label: msg('Room Types Available'),
+        options: [msg('Standard'), msg('Superior'), msg('Deluxe'), msg('Junior Suite'), msg('Suite'), msg('Royal Suite'), msg('Presidential'), msg('Villa')]
       },
       { 
         name: 'amenities', 
         type: 'checkboxes', 
-        label: 'Hotel Amenities',
-        options: ['Pool', 'Spa', 'Gym', 'Restaurant', 'Bar', 'Room Service', 'WiFi', 'Parking', 'Shuttle', 'Concierge', 'Business Center', 'Kids Club']
+        label: msg('Hotel Amenities'),
+        options: [msg('Pool'), msg('Spa'), msg('Gym'), msg('Restaurant'), msg('Bar'), msg('Room Service'), msg('WiFi'), msg('Parking'), msg('Shuttle'), msg('Concierge'), msg('Business Center'), msg('Kids Club')]
       },
       { 
         name: 'room_amenities', 
         type: 'checkboxes', 
-        label: 'Room Features',
-        options: ['A/C', 'Minibar', 'Safe', 'Balcony', 'Sea View', 'Nile View', 'Pyramid View', 'City View', 'Bathtub', 'Rain Shower']
+        label: msg('Room Features'),
+        options: [msg('A/C'), msg('Minibar'), msg('Safe'), msg('Balcony'), msg('Sea View'), msg('Nile View'), msg('Pyramid View'), msg('City View'), msg('Bathtub'), msg('Rain Shower')]
       },
       { 
         name: 'check_in', 
         type: 'time', 
-        label: 'Check-in Time'
+        label: msg('Check-in Time')
       },
       { 
         name: 'check_out', 
         type: 'time', 
-        label: 'Check-out Time'
+        label: msg('Check-out Time')
       },
       { 
         name: 'breakfast_included', 
         type: 'boolean', 
-        label: 'Breakfast Typically Included'
+        label: msg('Breakfast Typically Included')
       },
       {
         name: 'distance_landmarks',
         type: 'textarea',
-        label: 'Distance to Key Landmarks',
-        placeholder: 'e.g., 5 min from Pyramids, 20 min from Cairo Airport...',
-        helpText: 'Useful distances for itinerary planning'
+        label: msg('Distance to Key Landmarks'),
+        placeholder: msg('e.g., 5 min from Pyramids, 20 min from Cairo Airport...'),
+        helpText: msg('Useful distances for itinerary planning')
       }
     ],
     tierConfig: {
@@ -173,59 +175,59 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'experiences-activities': {
     slug: 'experiences-activities',
-    label: 'Experiences & Activities',
+    label: msg('Experiences & Activities'),
     icon: 'Sparkles',
     fields: [
       { 
         name: 'duration', 
         type: 'text', 
-        label: 'Duration',
-        placeholder: 'e.g., 2 hours, Half day, Full day'
+        label: msg('Duration'),
+        placeholder: msg('e.g., 2 hours, Half day, Full day')
       },
       { 
         name: 'activity_type', 
         type: 'select', 
-        label: 'Activity Type',
-        options: ['Cultural', 'Adventure', 'Relaxation', 'Water Sports', 'Desert Safari', 'Dining Experience', 'Entertainment', 'Workshop/Class', 'Photography', 'Wellness']
+        label: msg('Activity Type'),
+        options: [msg('Cultural'), msg('Adventure'), msg('Relaxation'), msg('Water Sports'), msg('Desert Safari'), msg('Dining Experience'), msg('Entertainment'), msg('Workshop/Class'), msg('Photography'), msg('Wellness')]
       },
       { 
         name: 'physical_level', 
         type: 'select', 
-        label: 'Physical Difficulty',
-        options: ['Easy (suitable for all)', 'Moderate (some activity required)', 'Active (good fitness needed)', 'Challenging (high fitness required)']
+        label: msg('Physical Difficulty'),
+        options: [msg('Easy (suitable for all)'), msg('Moderate (some activity required)'), msg('Active (good fitness needed)'), msg('Challenging (high fitness required)')]
       },
       { 
         name: 'age_requirement', 
         type: 'text', 
-        label: 'Age Requirements',
-        placeholder: 'e.g., All ages, 8+, Adults only',
-        helpText: 'Minimum age or restrictions'
+        label: msg('Age Requirements'),
+        placeholder: msg('e.g., All ages, 8+, Adults only'),
+        helpText: msg('Minimum age or restrictions')
       },
       { 
         name: 'group_size', 
         type: 'select', 
-        label: 'Group Size',
-        options: ['Private', 'Small Group (2-8)', 'Medium Group (9-15)', 'Large Group (16+)', 'Flexible']
+        label: msg('Group Size'),
+        options: [msg('Private'), msg('Small Group (2-8)'), msg('Medium Group (9-15)'), msg('Large Group (16+)'), msg('Flexible')]
       },
       { 
         name: 'best_time', 
         type: 'select', 
-        label: 'Best Time',
-        options: ['Sunrise', 'Morning', 'Afternoon', 'Sunset', 'Evening', 'Night', 'Any Time']
+        label: msg('Best Time'),
+        options: [msg('Sunrise'), msg('Morning'), msg('Afternoon'), msg('Sunset'), msg('Evening'), msg('Night'), msg('Any Time')]
       },
       {
         name: 'what_to_bring',
         type: 'list',
-        label: 'What to Bring',
-        placeholder: 'Add item...',
-        helpText: 'Items guests should bring for this activity'
+        label: msg('What to Bring'),
+        placeholder: msg('Add item...'),
+        helpText: msg('Items guests should bring for this activity')
       },
       {
         name: 'not_suitable_for',
         type: 'list',
-        label: 'Not Suitable For',
-        placeholder: 'Add restriction...',
-        helpText: 'e.g., People with back problems, Pregnant women'
+        label: msg('Not Suitable For'),
+        placeholder: msg('Add restriction...'),
+        helpText: msg('e.g., People with back problems, Pregnant women')
       }
     ],
     tierConfig: {
@@ -235,8 +237,8 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
         {
           name: 'whats_included',
           type: 'list',
-          label: 'What\'s Included',
-          placeholder: 'Add inclusion...'
+          label: msg('What\'s Included'),
+          placeholder: msg('Add inclusion...')
         }
       ]
     }
@@ -247,68 +249,68 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'restaurants-dining': {
     slug: 'restaurants-dining',
-    label: 'Restaurants & Dining',
+    label: msg('Restaurants & Dining'),
     icon: 'UtensilsCrossed',
     fields: [
       { 
         name: 'cuisine_type', 
         type: 'multi-select', 
-        label: 'Cuisine Type',
-        options: ['Egyptian', 'Mediterranean', 'Middle Eastern', 'Italian', 'French', 'Asian', 'International', 'Seafood', 'Steakhouse', 'Vegetarian']
+        label: msg('Cuisine Type'),
+        options: [msg('Egyptian'), msg('Mediterranean'), msg('Middle Eastern'), msg('Italian'), msg('French'), msg('Asian'), msg('International'), msg('Seafood'), msg('Steakhouse'), msg('Vegetarian')]
       },
       { 
         name: 'meal_types', 
         type: 'checkboxes', 
-        label: 'Meals Served',
-        options: ['Breakfast', 'Brunch', 'Lunch', 'Dinner', 'All Day']
+        label: msg('Meals Served'),
+        options: [msg('Breakfast'), msg('Brunch'), msg('Lunch'), msg('Dinner'), msg('All Day')]
       },
       { 
         name: 'restaurant_type', 
         type: 'select', 
-        label: 'Restaurant Type',
-        options: ['Fine Dining', 'Casual Dining', 'Café', 'Rooftop', 'Waterfront', 'Hotel Restaurant', 'Local/Traditional', 'Buffet']
+        label: msg('Restaurant Type'),
+        options: [msg('Fine Dining'), msg('Casual Dining'), msg('Café'), msg('Rooftop'), msg('Waterfront'), msg('Hotel Restaurant'), msg('Local/Traditional'), msg('Buffet')]
       },
       { 
         name: 'dress_code', 
         type: 'select', 
-        label: 'Dress Code',
-        options: ['Casual', 'Smart Casual', 'Business Casual', 'Formal']
+        label: msg('Dress Code'),
+        options: [msg('Casual'), msg('Smart Casual'), msg('Business Casual'), msg('Formal')]
       },
       { 
         name: 'price_range', 
         type: 'select', 
-        label: 'Price Range',
-        options: ['$ Budget', '$$ Moderate', '$$$ Upscale', '$$$$ Fine Dining']
+        label: msg('Price Range'),
+        options: [msg('$ Budget'), msg('$$ Moderate'), msg('$$$ Upscale'), msg('$$$$ Fine Dining')]
       },
       { 
         name: 'dietary_options', 
         type: 'checkboxes', 
-        label: 'Dietary Options',
-        options: ['Vegetarian', 'Vegan', 'Halal', 'Gluten-Free', 'Kosher', 'Dairy-Free']
+        label: msg('Dietary Options'),
+        options: [msg('Vegetarian'), msg('Vegan'), msg('Halal'), msg('Gluten-Free'), msg('Kosher'), msg('Dairy-Free')]
       },
       { 
         name: 'reservations', 
         type: 'select', 
-        label: 'Reservations',
-        options: ['Required', 'Recommended', 'Not Needed', 'Walk-in Only']
+        label: msg('Reservations'),
+        options: [msg('Required'), msg('Recommended'), msg('Not Needed'), msg('Walk-in Only')]
       },
       { 
         name: 'alcohol_served', 
         type: 'boolean', 
-        label: 'Alcohol Served'
+        label: msg('Alcohol Served')
       },
       {
         name: 'signature_dishes',
         type: 'list',
-        label: 'Signature Dishes',
-        placeholder: 'Add dish...',
-        helpText: 'Recommended dishes to highlight'
+        label: msg('Signature Dishes'),
+        placeholder: msg('Add dish...'),
+        helpText: msg('Recommended dishes to highlight')
       },
       {
         name: 'average_meal_time',
         type: 'text',
-        label: 'Average Meal Duration',
-        placeholder: 'e.g., 1-1.5 hours'
+        label: msg('Average Meal Duration'),
+        placeholder: msg('e.g., 1-1.5 hours')
       }
     ],
     tierConfig: {
@@ -322,69 +324,69 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'cruises': {
     slug: 'cruises',
-    label: 'Cruises',
+    label: msg('Cruises'),
     icon: 'Ship',
     fields: [
       { 
         name: 'cruise_operator', 
         type: 'text', 
-        label: 'Cruise Operator',
-        placeholder: 'e.g., Oberoi, Sonesta, Sanctuary'
+        label: msg('Cruise Operator'),
+        placeholder: msg('e.g., Oberoi, Sonesta, Sanctuary')
       },
       { 
         name: 'cruise_type', 
         type: 'select', 
-        label: 'Cruise Type',
-        options: ['Nile Cruise', 'Lake Nasser Cruise', 'Dahabiya', 'Felucca']
+        label: msg('Cruise Type'),
+        options: [msg('Nile Cruise'), msg('Lake Nasser Cruise'), msg('Dahabiya'), msg('Felucca')]
       },
       { 
         name: 'route', 
         type: 'select', 
-        label: 'Route',
-        options: ['Luxor to Aswan', 'Aswan to Luxor', 'Round Trip (Luxor)', 'Round Trip (Aswan)', 'Abu Simbel (Lake Nasser)']
+        label: msg('Route'),
+        options: [msg('Luxor to Aswan'), msg('Aswan to Luxor'), msg('Round Trip (Luxor)'), msg('Round Trip (Aswan)'), msg('Abu Simbel (Lake Nasser)')]
       },
       { 
         name: 'duration_nights', 
         type: 'number', 
-        label: 'Duration (Nights)',
+        label: msg('Duration (Nights)'),
         min: 1,
         max: 14
       },
       { 
         name: 'cabin_types', 
         type: 'multi-select', 
-        label: 'Cabin Types',
-        options: ['Standard', 'Deluxe', 'Junior Suite', 'Suite', 'Royal Suite', 'Presidential']
+        label: msg('Cabin Types'),
+        options: [msg('Standard'), msg('Deluxe'), msg('Junior Suite'), msg('Suite'), msg('Royal Suite'), msg('Presidential')]
       },
       { 
         name: 'deck_info', 
         type: 'multi-select', 
-        label: 'Deck Options',
-        options: ['Main Deck', 'Upper Deck', 'Sun Deck', 'Promenade Deck']
+        label: msg('Deck Options'),
+        options: [msg('Main Deck'), msg('Upper Deck'), msg('Sun Deck'), msg('Promenade Deck')]
       },
       { 
         name: 'amenities', 
         type: 'checkboxes', 
-        label: 'Onboard Amenities',
-        options: ['Pool', 'Sun Deck', 'Spa', 'Gym', 'Restaurant', 'Bar', 'Entertainment', 'WiFi', 'Laundry', 'Gift Shop']
+        label: msg('Onboard Amenities'),
+        options: [msg('Pool'), msg('Sun Deck'), msg('Spa'), msg('Gym'), msg('Restaurant'), msg('Bar'), msg('Entertainment'), msg('WiFi'), msg('Laundry'), msg('Gift Shop')]
       },
       { 
         name: 'departure_days', 
         type: 'checkboxes', 
-        label: 'Departure Days',
-        options: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        label: msg('Departure Days'),
+        options: [msg('Mon'), msg('Tue'), msg('Wed'), msg('Thu'), msg('Fri'), msg('Sat'), msg('Sun')]
       },
       {
         name: 'included_excursions',
         type: 'list',
-        label: 'Included Excursions',
-        placeholder: 'Add excursion...',
-        helpText: 'Sites visited during the cruise'
+        label: msg('Included Excursions'),
+        placeholder: msg('Add excursion...'),
+        helpText: msg('Sites visited during the cruise')
       },
       { 
         name: 'full_board', 
         type: 'boolean', 
-        label: 'Full Board Included'
+        label: msg('Full Board Included')
       }
     ],
     tierConfig: {
@@ -398,43 +400,43 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'transfers-transportation': {
     slug: 'transfers-transportation',
-    label: 'Transfers & Transportation',
+    label: msg('Transfers & Transportation'),
     icon: 'Car',
     fields: [
       { 
         name: 'transfer_type', 
         type: 'select', 
-        label: 'Transfer Type',
-        options: ['Airport Transfer', 'Hotel Transfer', 'Inter-city', 'Day Trip', 'Train Station']
+        label: msg('Transfer Type'),
+        options: [msg('Airport Transfer'), msg('Hotel Transfer'), msg('Inter-city'), msg('Day Trip'), msg('Train Station')]
       },
       { 
         name: 'vehicle_types', 
         type: 'multi-select', 
-        label: 'Vehicle Types Available',
-        options: ['Sedan', 'SUV', 'Minivan 7-seat', 'Van 10-seat', 'Minibus 15-seat', 'Bus 25+', 'Luxury', '4x4']
+        label: msg('Vehicle Types Available'),
+        options: [msg('Sedan'), msg('SUV'), msg('Minivan 7-seat'), msg('Van 10-seat'), msg('Minibus 15-seat'), msg('Bus 25+'), msg('Luxury'), msg('4x4')]
       },
       { 
         name: 'features', 
         type: 'checkboxes', 
-        label: 'Vehicle Features',
-        options: ['A/C', 'WiFi', 'Water', 'Child Seat', 'Wheelchair Access', 'USB Charging']
+        label: msg('Vehicle Features'),
+        options: [msg('A/C'), msg('WiFi'), msg('Water'), msg('Child Seat'), msg('Wheelchair Access'), msg('USB Charging')]
       },
       { 
         name: 'driver_speaks', 
         type: 'multi-select', 
-        label: 'Driver Languages',
-        options: ['English', 'Arabic', 'French', 'Spanish', 'German', 'Italian']
+        label: msg('Driver Languages'),
+        options: [msg('English'), msg('Arabic'), msg('French'), msg('Spanish'), msg('German'), msg('Italian')]
       },
       { 
         name: 'meet_greet', 
         type: 'boolean', 
-        label: 'Meet & Greet Available'
+        label: msg('Meet & Greet Available')
       },
       { 
         name: 'estimated_duration', 
         type: 'text', 
-        label: 'Estimated Duration',
-        placeholder: 'e.g., 45 minutes'
+        label: msg('Estimated Duration'),
+        placeholder: msg('e.g., 45 minutes')
       }
     ],
     tierConfig: {
@@ -448,31 +450,31 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'day-structures': {
     slug: 'day-structures',
-    label: 'Day Structures',
+    label: msg('Day Structures'),
     icon: 'Calendar',
     fields: [
       { 
         name: 'structure_type', 
         type: 'select', 
-        label: 'Structure Type',
-        options: ['Full Day', 'Half Day (Morning)', 'Half Day (Afternoon)', 'Evening', 'Arrival Day', 'Departure Day', 'Free Day', 'Travel Day']
+        label: msg('Structure Type'),
+        options: [msg('Full Day'), msg('Half Day (Morning)'), msg('Half Day (Afternoon)'), msg('Evening'), msg('Arrival Day'), msg('Departure Day'), msg('Free Day'), msg('Travel Day')]
       },
       { 
         name: 'typical_start', 
         type: 'time', 
-        label: 'Typical Start Time'
+        label: msg('Typical Start Time')
       },
       { 
         name: 'typical_end', 
         type: 'time', 
-        label: 'Typical End Time'
+        label: msg('Typical End Time')
       },
       {
         name: 'time_slots',
         type: 'list',
-        label: 'Time Slots',
-        placeholder: 'Add time slot (e.g., "08:00 - Breakfast at hotel")...',
-        helpText: 'Define the flow of the day'
+        label: msg('Time Slots'),
+        placeholder: msg('Add time slot (e.g., "08:00 - Breakfast at hotel")...'),
+        helpText: msg('Define the flow of the day')
       }
     ],
     tierConfig: {
@@ -486,26 +488,26 @@ export const CATEGORY_SCHEMAS: Record<string, CategorySchema> = {
   // ---------------------------------------------------
   'phrases-expressions': {
     slug: 'phrases-expressions',
-    label: 'Phrases & Expressions',
+    label: msg('Phrases & Expressions'),
     icon: 'MessageSquare',
     fields: [
       { 
         name: 'phrase_type', 
         type: 'select', 
-        label: 'Phrase Type',
-        options: ['Greeting', 'Welcome Message', 'Day Opening', 'Day Closing', 'Transfer Description', 'Meal Description', 'Sign-off', 'Thank You', 'Special Occasion']
+        label: msg('Phrase Type'),
+        options: [msg('Greeting'), msg('Welcome Message'), msg('Day Opening'), msg('Day Closing'), msg('Transfer Description'), msg('Meal Description'), msg('Sign-off'), msg('Thank You'), msg('Special Occasion')]
       },
       { 
         name: 'use_context', 
         type: 'multi-select', 
-        label: 'Where to Use',
-        options: ['Itinerary', 'Email', 'WhatsApp', 'Quote', 'Invoice']
+        label: msg('Where to Use'),
+        options: [msg('Itinerary'), msg('Email'), msg('WhatsApp'), msg('Quote'), msg('Invoice')]
       },
       { 
         name: 'tone', 
         type: 'select', 
-        label: 'Tone',
-        options: ['Formal', 'Professional', 'Warm', 'Casual', 'Enthusiastic', 'Luxurious']
+        label: msg('Tone'),
+        options: [msg('Formal'), msg('Professional'), msg('Warm'), msg('Casual'), msg('Enthusiastic'), msg('Luxurious')]
       }
     ],
     tierConfig: {

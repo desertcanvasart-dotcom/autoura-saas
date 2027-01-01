@@ -6,6 +6,7 @@
 //                 (kb_faq / kb_policy / kb_tour / kb_custom), each stored separately
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { billTo } from '@/lib/ai/usage'
 import { NextRequest, NextResponse } from 'next/server'
 import { createMessageWithRetry, getUserFriendlyError, isAiServiceError, replyText } from '@/lib/ai/anthropic-client'
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
   const defaultTitle: string | null = (body.title || '').toString().trim() || null
 
   if (!text.trim() || text.trim().length < 20) {
-    return NextResponse.json({ success: false, error: 'Paste at least 20 characters of content' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('Paste at least 20 characters of content') }, { status: 400 })
   }
 
   // 1. Build list of entries
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `AI extraction failed: ${err?.message}` }, { status: 502 })
     }
     if (entries.length === 0) {
-      return NextResponse.json({ success: false, error: 'AI extracted no entries from the text' }, { status: 422 })
+      return NextResponse.json({ success: false, error: msg('AI extracted no entries from the text') }, { status: 422 })
     }
   } else {
     entries = [{ source_type: defaultType, title: defaultTitle, content: text.trim() }]
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (prepared.length === 0) {
-    return NextResponse.json({ success: false, error: 'No usable chunks after normalization' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('No usable chunks after normalization') }, { status: 400 })
   }
 
   let vectors: number[][]
@@ -156,7 +157,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: `Embedding failed: ${err?.message}` }, { status: 502 })
   }
   if (vectors.length !== allQueryTexts.length) {
-    return NextResponse.json({ success: false, error: 'Embedding count mismatch' }, { status: 502 })
+    return NextResponse.json({ success: false, error: msg('Embedding count mismatch') }, { status: 502 })
   }
 
   // 3. Insert parents + child chunks

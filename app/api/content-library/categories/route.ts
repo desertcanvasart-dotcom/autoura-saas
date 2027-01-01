@@ -4,6 +4,7 @@
 // 📁 COPY TO: app/api/content-library/categories/route.ts
 // =====================================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { gateRole, roleDenied } from '@/lib/api-role-gate'
@@ -81,7 +82,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Categories GET error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
 
     if (!name) {
       return NextResponse.json(
-        { error: 'Name is required' },
+        { error: msg('Name is required') },
         { status: 400 }
       )
     }
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       if (error.code === '23505') { // Unique violation
         return NextResponse.json(
-          { error: 'A category with this slug already exists' },
+          { error: msg('A category with this slug already exists') },
           { status: 409 }
         )
       }
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Categories POST error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -167,7 +168,7 @@ export async function PATCH(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Category ID is required' },
+        { error: msg('Category ID is required') },
         { status: 400 }
       )
     }
@@ -188,7 +189,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error('Categories PATCH error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -212,7 +213,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Category ID is required' },
+        { error: msg('Category ID is required') },
         { status: 400 }
       )
     }
@@ -244,7 +245,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('Categories DELETE error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }

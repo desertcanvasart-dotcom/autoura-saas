@@ -284,11 +284,42 @@ const TRANSLATED = [
   'app/settings/staff-directory/page.tsx',
   'app/settings/departments/page.tsx',
   'components/team/StaffViews.tsx',
+  // Settings, part 2: prices, trip building, messaging, AI and content
+  'components/SupplierSourcingSetting.tsx',
+  'app/settings/pricing/page.tsx',
+  'app/settings/destinations/page.tsx',
+  'app/settings/zones/page.tsx',
+  'app/settings/road-times/page.tsx',
+  'app/settings/currencies/page.tsx',
+  'app/settings/seasons/page.tsx',
+  'app/settings/sales/page.tsx',
+  'app/settings/supplier-network/page.tsx',
+  'app/settings/day-blocks/page.tsx',
+  'app/settings/attraction-names/page.tsx',
+  'app/settings/vocabulary/page.tsx',
+  'app/settings/google-drive/page.tsx',
+  'app/settings/webhooks/page.tsx',
+  'app/settings/whatsapp/page.tsx',
+  'components/whatsapp/BlockedNumbersCard.tsx',
+  'components/whatsapp/ConnectWhatsAppCard.tsx',
+  'components/whatsapp/MetaTemplatesCard.tsx',
+  'components/whatsapp/TemplatesCard.tsx',
+  'components/whatsapp/WhatsAppUsageCard.tsx',
+  'app/settings/writing-rules/page.tsx',
+  'app/settings/content-library/page.tsx',
+  'app/settings/content-library/[id]/page.tsx',
+  'app/settings/ai-prompts/page.tsx',
+  'app/settings/copilot-knowledge/page.tsx',
+  'app/settings/copilot/page.tsx',
+  'app/settings/message-templates/page.tsx',
+  'components/whatsapp/BlankFields.tsx',
 ]
 
 /** The same in every language: names, keys, examples. */
 const SAME_EVERYWHERE = new Set(['you@example.com', 'Esc', '⌘K', 'Ctrl K', '© {} Autoura by Online Era.', 'Autoura by Online Era.', 'WhatsApp', 'PayPal', 'Stripe', 'Tab', 'https://', 'john@example.com', 'recipient@example.com', 'https://drive.google.com/...', 'Africa/Cairo',
-  'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…'])
+  'Authorization: Bearer …', 'aut_agent_', '· {} ms', 'KB', 'PDF', 'contact@company.com', 'hello@another-domain.com partner-office.com', 'trips.yourwebsite.com', 'https://…',
+  // Codes, names of fields and units, the same in every language.
+  'km', 'pax', 'IATA', 'MS', 'WINTER10', 'booking_follow_up', 'POST', 'HTTP {}{}', 'X-Autoura-Signature', 'X-Autoura-Signature: t=unix,v1=hex', '`${t}.${rawBody}`', 'X-Request-Id', 'id', 'sequence', 'v1'])
 
 /** Words that reach t() through a variable, so reading the code cannot find them. */
 const FROM_SERVICES = [

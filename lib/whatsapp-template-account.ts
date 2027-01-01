@@ -6,6 +6,7 @@
 // there, so that account is the Autoura team's (super admins) until the
 // company connects its own number.
 
+import { msg } from '@/lib/i18n/core'
 import { createAdminClient } from '@/lib/supabase-server'
 import { isConfirmedSuperAdmin } from '@/lib/super-admin-shared'
 import { connectionForTenant, connectionToken } from '@/lib/whatsapp-connection'
@@ -30,13 +31,13 @@ export async function templateAccountFor(
     return { available: false, reason: (error as Error).message }
   }
   if (!process.env.META_WHATSAPP_ACCESS_TOKEN || metaBusinessAccountIds().length === 0) {
-    return { available: false, reason: 'WhatsApp templates need the Meta connection, which is not set up yet.' }
+    return { available: false, reason: msg('WhatsApp templates need the Meta connection, which is not set up yet.') }
   }
   const { data } = await createAdminClient().from('tenants').select('whatsapp_number').eq('id', tenantId).maybeSingle()
   const own = toWhatsAppE164((data as { whatsapp_number?: string | null } | null)?.whatsapp_number)
   const shared = !own
   if (shared && !isConfirmedSuperAdmin(user)) {
-    return { available: false, reason: 'Your company sends from the shared Autoura number, whose templates the Autoura team manages. You can create your own once your company has its own WhatsApp number.' }
+    return { available: false, reason: msg('Your company sends from the shared Autoura number, whose templates the Autoura team manages. You can create your own once your company has its own WhatsApp number.') }
   }
   const number = own ?? sharedWhatsAppNumber()
   let found

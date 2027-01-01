@@ -15,6 +15,7 @@
 // Until step 6 nothing uses the connection. Meta's own error texts are not
 // shown or stored as they are: they name IDs and apps, not what to do.
 
+import { msg } from '@/lib/i18n/core'
 import { randomInt } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { GRAPH_BASE, graphVersion } from '@/lib/meta-graph'
@@ -85,24 +86,24 @@ const accessIsOver = (e: unknown) =>
 /** What an admin can do about it. */
 function explain(error: unknown): string {
   if (error instanceof SignupError) return error.message
-  if (!(error instanceof MetaError)) return 'Something went wrong on our side. Please try again.'
-  if (error.httpStatus === null) return 'Meta did not answer. Please try again in a minute.'
-  if (error.code === 190) return 'Meta no longer accepts this sign-in. Please connect again.'
+  if (!(error instanceof MetaError)) return msg('Something went wrong on our side. Please try again.')
+  if (error.httpStatus === null) return msg('Meta did not answer. Please try again in a minute.')
+  if (error.code === 190) return msg('Meta no longer accepts this sign-in. Please connect again.')
   switch (error.code) {
     case 133005:
     case 131031:
-      return 'This number already has a two-step verification PIN. Turn it off in WhatsApp Manager (Phone numbers → the number → Two-step verification), then try again.'
+      return msg('This number already has a two-step verification PIN. Turn it off in WhatsApp Manager (Phone numbers → the number → Two-step verification), then try again.')
     case 133006:
-      return 'Meta has not confirmed this number with a code yet. Please connect again and enter the code Meta sends.'
+      return msg('Meta has not confirmed this number with a code yet. Please connect again and enter the code Meta sends.')
     case 133008:
     case 133009:
     case 133016:
-      return 'Meta has had too many attempts for this number. Please wait a few hours, then try again.'
+      return msg('Meta has had too many attempts for this number. Please wait a few hours, then try again.')
     case 133015:
-      return 'This number was deleted from WhatsApp a moment ago. Please wait five minutes, then try again.'
+      return msg('This number was deleted from WhatsApp a moment ago. Please wait five minutes, then try again.')
   }
-  if (error.step === 'code') return 'Meta’s sign-in has run out: it lasts five minutes. Please connect again.'
-  return 'Meta did not accept this step. Please try again; if it happens twice, contact Autoura support.'
+  if (error.step === 'code') return msg('Meta’s sign-in has run out: it lasts five minutes. Please connect again.')
+  return msg('Meta did not accept this step. Please try again; if it happens twice, contact Autoura support.')
 }
 
 /** Logged for us: the step and Meta's code. No number, token or name. */
@@ -189,7 +190,7 @@ async function coveredAccounts(token: string): Promise<{ wabaIds: string[]; expi
   const [manage, message] = NEEDED_SCOPES.map(scope => data.granular_scopes?.find(g => g.scope === scope)?.target_ids ?? [])
   const wabaIds = manage.map(String).filter(id => /^\d+$/.test(id) && message.map(String).includes(id))
   if (wabaIds.length === 0) {
-    throw new SignupError('Meta did not give Autoura access to a WhatsApp account. Please connect again and leave both WhatsApp permissions switched on.')
+    throw new SignupError(msg('Meta did not give Autoura access to a WhatsApp account. Please connect again and leave both WhatsApp permissions switched on.'))
   }
   return { wabaIds, expiresAt: data.expires_at ? new Date(data.expires_at * 1000).toISOString() : null }
 }
@@ -210,17 +211,17 @@ async function findNumber(token: string, wabaIds: string[], hint: string | null)
   if (hint) {
     const match = found.find(f => f.phoneNumberId === hint)
     if (match) return match
-    throw new SignupError('Meta does not list the number you chose in this WhatsApp account. Please connect again.')
+    throw new SignupError(msg('Meta does not list the number you chose in this WhatsApp account. Please connect again.'))
   }
   if (found.length === 1) return found[0]
   throw new SignupError(found.length === 0
-    ? 'No phone number was added in Meta’s window. Please connect again and add one.'
-    : 'This WhatsApp account has more than one number, and Meta did not say which one you chose. Please connect again.')
+    ? msg('No phone number was added in Meta’s window. Please connect again and add one.')
+    : msg('This WhatsApp account has more than one number, and Meta did not say which one you chose. Please connect again.'))
 }
 
 /** Step 3: a number may not be taken from another company, nor from Autoura. */
 async function refuseTaken(db: Admin, tenantId: string, found: Found): Promise<void> {
-  const taken = new SignupError('This number is already used in Autoura. Please contact Autoura support.', 409)
+  const taken = new SignupError(msg('This number is already used in Autoura. Please contact Autoura support.'), 409)
   if (metaBusinessAccountIds().includes(found.wabaId) || found.number === sharedWhatsAppNumber() || metaWhatsAppNumbers().has(found.number)) throw taken
   const [company, connection] = await Promise.all([
     db.from('tenants').select('id').eq('whatsapp_number', found.number).neq('id', tenantId).limit(1),
@@ -233,7 +234,7 @@ async function refuseTaken(db: Admin, tenantId: string, found: Found): Promise<v
 /** On a phone's WhatsApp Business app: not in this version (plan, D3). The window has that choice switched off; this is for when it comes back anyway. */
 async function refuseBusinessApp(token: string, phoneNumberId: string): Promise<void> {
   const { is_on_biz_app: onApp } = await meta<{ is_on_biz_app?: boolean }>('number check', `${phoneNumberId}?fields=is_on_biz_app,platform_type`, { token })
-  if (onApp) throw new SignupError('This number is used in the WhatsApp Business app on a phone. Autoura cannot connect those yet: please use a new number.')
+  if (onApp) throw new SignupError(msg('This number is used in the WhatsApp Business app on a phone. Autoura cannot connect those yet: please use a new number.'))
 }
 
 // ---------------------------------------------------------------------------
@@ -243,7 +244,7 @@ async function refuseBusinessApp(token: string, phoneNumberId: string): Promise<
 async function finish(db: Admin, tenantId: string): Promise<{ number: string }> {
   const row = await readRow(db, tenantId)
   if (!row?.waba_id || !row.phone_number_id || !row.number || !row.access_token_sealed) {
-    throw new SignupError('There is no connection to finish. Please connect again.', 409)
+    throw new SignupError(msg('There is no connection to finish. Please connect again.'), 409)
   }
   const token = openToken(row.access_token_sealed)
   const id = row.phone_number_id
@@ -267,8 +268,8 @@ async function finish(db: Admin, tenantId: string): Promise<{ number: string }> 
 
     const { error } = await db.rpc('activate_whatsapp_connection', { p_tenant_id: tenantId, p_phone_number_id: id })
     if (error) {
-      if (/whatsapp_other_number/.test(error.message)) throw new SignupError('Your company already has another WhatsApp number in Autoura. Please contact Autoura support.', 409)
-      if (error.code === '23505') throw new SignupError('This number is already used in Autoura. Please contact Autoura support.', 409)
+      if (/whatsapp_other_number/.test(error.message)) throw new SignupError(msg('Your company already has another WhatsApp number in Autoura. Please contact Autoura support.'), 409)
+      if (error.code === '23505') throw new SignupError(msg('This number is already used in Autoura. Please contact Autoura support.'), 409)
       throw new Error(`WhatsApp activation: ${error.message}`)
     }
     return { number: row.number }
@@ -298,7 +299,7 @@ export async function connectWhatsApp(
   const working = !!before && before.state !== 'pending'
   const current = await tenantNumber(db, p.tenantId)
   if (current && !working) {
-    throw new SignupError('Your company already has a WhatsApp number in Autoura. Please ask Autoura support to move it.', 409)
+    throw new SignupError(msg('Your company already has a WhatsApp number in Autoura. Please ask Autoura support to move it.'), 409)
   }
 
   let found: Found, token: string, expiresAt: string | null
@@ -334,7 +335,7 @@ export async function connectWhatsApp(
     updated_at: new Date().toISOString(),
   }, { onConflict: 'tenant_id' })
   if (error) {
-    if (error.code === '23505') throw new SignupError('This number is already used in Autoura. Please contact Autoura support.', 409)
+    if (error.code === '23505') throw new SignupError(msg('This number is already used in Autoura. Please contact Autoura support.'), 409)
     throw new Error(`WhatsApp connection save: ${error.message}`)
   }
   return finish(db, p.tenantId)
@@ -359,8 +360,8 @@ export async function retryWhatsApp(db: Admin, tenantId: string): Promise<{ numb
  */
 export async function disconnectWhatsApp(db: Admin, tenantId: string, number: string): Promise<{ number: string }> {
   const row = await readRow(db, tenantId)
-  if (!row || row.state === 'pending' || !row.phone_number_id) throw new SignupError('There is no WhatsApp number to disconnect.', 409)
-  const changed = new SignupError('Your WhatsApp connection changed a moment ago. Please reload the page and look again.', 409)
+  if (!row || row.state === 'pending' || !row.phone_number_id) throw new SignupError(msg('There is no WhatsApp number to disconnect.'), 409)
+  const changed = new SignupError(msg('Your WhatsApp connection changed a moment ago. Please reload the page and look again.'), 409)
   if (row.number !== number) throw changed
 
   const { error } = await db.rpc('disconnect_whatsapp_connection', { p_tenant_id: tenantId, p_phone_number_id: row.phone_number_id })
@@ -445,6 +446,6 @@ export async function connectionView(db: Admin, tenantId: string): Promise<Conne
     // Meta being slow is not a broken connection; access that is over is.
     return error instanceof MetaError && !accessIsOver(error)
       ? view
-      : { ...view, state: 'needs_attention', problem: 'Meta no longer accepts this connection. Please reconnect.' }
+      : { ...view, state: 'needs_attention', problem: msg('Meta no longer accepts this connection. Please reconnect.') }
   }
 }

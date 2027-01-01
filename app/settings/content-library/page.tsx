@@ -31,6 +31,8 @@ import {
   X,
   Library
 } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 // Icon mapping for categories
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
@@ -80,6 +82,7 @@ interface ContentItem {
 }
 
 export default function ContentLibraryPage() {
+  const { t, tn } = useI18n()
   const [categories, setCategories] = useState<Category[]>([])
   const [content, setContent] = useState<ContentItem[]>([])
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
@@ -105,12 +108,12 @@ export default function ContentLibraryPage() {
   async function fetchCategories() {
     try {
       const response = await fetch('/api/content-library/categories?include_count=true')
-      if (!response.ok) throw new Error('Failed to fetch categories')
+      if (!response.ok) throw new Error(t('Failed to fetch categories'))
       const data = await response.json()
       setCategories(data)
     } catch (err) {
       console.error('Error fetching categories:', err)
-      setError('Failed to load categories')
+      setError(msg('Failed to load categories'))
     }
   }
 
@@ -134,12 +137,12 @@ export default function ContentLibraryPage() {
         // 409 = it exists already; anything else stops and says so.
         if (!res.ok && res.status !== 409) {
           const data = await res.json().catch(() => ({}))
-          throw new Error(data.error || 'Could not add the categories')
+          throw new Error(t(data.error || 'Could not add the categories'))
         }
       }
       await fetchCategories()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add the categories')
+      setError(err instanceof Error ? err.message : t('Could not add the categories'))
     } finally {
       setAddingCategories(false)
     }
@@ -153,12 +156,12 @@ export default function ContentLibraryPage() {
       if (searchQuery) url += `search=${encodeURIComponent(searchQuery)}&`
       
       const response = await fetch(url)
-      if (!response.ok) throw new Error('Failed to fetch content')
+      if (!response.ok) throw new Error(t('Failed to fetch content'))
       const data = await response.json()
       setContent(data.data || [])
     } catch (err) {
       console.error('Error fetching content:', err)
-      setError('Failed to load content')
+      setError(msg('Failed to load content'))
     } finally {
       setLoading(false)
     }
@@ -169,7 +172,7 @@ export default function ContentLibraryPage() {
       const response = await fetch(`/api/content-library?id=${id}`, {
         method: 'DELETE'
       })
-      if (!response.ok) throw new Error('Failed to delete')
+      if (!response.ok) throw new Error(t('Failed to delete'))
       
       setContent(content.filter(c => c.id !== id))
       setShowDeleteConfirm(false)
@@ -177,7 +180,7 @@ export default function ContentLibraryPage() {
       fetchCategories() // Refresh counts
     } catch (err) {
       console.error('Error deleting content:', err)
-      setError('Failed to delete content')
+      setError(t('Failed to delete content'))
     }
   }
 
@@ -190,18 +193,18 @@ export default function ContentLibraryPage() {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-gray-500">
-              {totalContent} items across {categories.length} categories
+              {t('{items} items across {categories} categories', { items: totalContent, categories: categories.length })}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               {missingCategories.length > 0 && (
                 <button
                   onClick={addStandardCategories}
                   disabled={addingCategories}
-                  title={`Adds: ${missingCategories.map(c => c.label).join(', ')}`}
+                  title={t('Adds: {names}', { names: missingCategories.map(c => t(c.label)).join(', ') })}
                   className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
                 >
                   <Plus className="w-4 h-4" />
-                  {addingCategories ? 'Adding…' : categories.length === 0 ? 'Add categories' : `Add ${missingCategories.length} more categor${missingCategories.length === 1 ? 'y' : 'ies'}`}
+                  {addingCategories ? t('Adding…') : categories.length === 0 ? t('Add categories') : tn(missingCategories.length, { one: 'Add {count} more category', other: 'Add {count} more categories' })}
                 </button>
               )}
               <Link
@@ -209,14 +212,14 @@ export default function ContentLibraryPage() {
                 className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
               >
                 <BookOpen className="w-4 h-4" />
-                Writing Rules
+                {t('Writing Rules')}
               </Link>
               <Link
                 href="/settings/content-library/new"
                 className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-[#4f613a] transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                Add Content
+                {t('Add Content')}
               </Link>
             </div>
           </div>
@@ -229,7 +232,7 @@ export default function ContentLibraryPage() {
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between">
             <div className="flex items-center gap-2 text-red-700">
               <AlertCircle className="w-5 h-5" />
-              <span>{error}</span>
+              <span>{t(error)}</span>
             </div>
             <button onClick={() => setError(null)} className="text-red-500 hover:text-red-700">
               <X className="w-5 h-5" />
@@ -248,7 +251,7 @@ export default function ContentLibraryPage() {
                   : 'bg-white text-gray-700 border border-gray-200 hover:border-primary-500'
               }`}
             >
-              All
+              {t('All')}
               <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                 selectedCategory === null ? 'bg-white/20' : 'bg-gray-100'
               }`}>
@@ -268,7 +271,7 @@ export default function ContentLibraryPage() {
                   }`}
                 >
                   <IconComponent className="w-4 h-4" />
-                  {category.name}
+                  {t(category.name)}
                   <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                     selectedCategory === category.id ? 'bg-white/20' : 'bg-gray-100'
                   }`}>
@@ -285,7 +288,7 @@ export default function ContentLibraryPage() {
           <div className="relative">
             <input
               type="text"
-              placeholder="Search content by name, description, or location..."
+              placeholder={t('Search content by name, description, or location...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-4 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
@@ -319,13 +322,13 @@ export default function ContentLibraryPage() {
         ) : content.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-xl border border-gray-200">
             <Library className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No content found</h3>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">{t('No content found')}</h3>
             <p className="text-gray-500 mb-6">
               {searchQuery 
-                ? `No results for "${searchQuery}"`
+                ? t('No results for "{query}"', { query: searchQuery })
                 : selectedCategory 
-                  ? 'No content in this category yet'
-                  : 'Start building your content library'
+                  ? t('No content in this category yet')
+                  : t('Start building your content library')
               }
             </p>
             <Link
@@ -333,7 +336,7 @@ export default function ContentLibraryPage() {
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-[#4f613a] transition-colors"
             >
               <Plus className="w-4 h-4" />
-              Add First Content
+              {t('Add First Content')}
             </Link>
           </div>
         ) : (
@@ -354,7 +357,7 @@ export default function ContentLibraryPage() {
                         <div className="p-1.5 bg-gray-100 rounded-lg">
                           <IconComponent className="w-4 h-4 text-gray-600" />
                         </div>
-                        <span className="text-xs text-gray-500">{item.category?.name}</span>
+                        <span className="text-xs text-gray-500">{item.category?.name && t(item.category.name)}</span>
                       </div>
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Link
@@ -398,12 +401,12 @@ export default function ContentLibraryPage() {
                         {hasAllTiers ? (
                           <div className="flex items-center gap-1 text-xs text-primary-600">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>All tiers</span>
+                            <span>{t('All tiers')}</span>
                           </div>
                         ) : (
                           <div className="flex items-center gap-1 text-xs text-amber-600">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            <span>{item.variation_count}/4 tiers</span>
+                            <span>{t('{count}/4 tiers', { count: item.variation_count })}</span>
                           </div>
                         )}
                       </div>
@@ -411,10 +414,10 @@ export default function ContentLibraryPage() {
                       {/* Tier Indicators - B S D L */}
                       <div className="flex gap-0.5">
                         {[
-                          { key: 'budget', label: 'B', color: 'bg-primary-500' },
-                          { key: 'standard', label: 'S', color: 'bg-blue-500' },
-                          { key: 'deluxe', label: 'D', color: 'bg-primary-500' },
-                          { key: 'luxury', label: 'L', color: 'bg-amber-500' }
+                          { key: 'budget', name: msg('Budget'), label: 'B', color: 'bg-primary-500' },
+                          { key: 'standard', name: msg('Standard'), label: 'S', color: 'bg-blue-500' },
+                          { key: 'deluxe', name: msg('Deluxe'), label: 'D', color: 'bg-primary-500' },
+                          { key: 'luxury', name: msg('Luxury'), label: 'L', color: 'bg-amber-500' }
                         ].map(tier => {
                           const hasTier = !item.missing_tiers.includes(tier.key)
                           return (
@@ -425,7 +428,7 @@ export default function ContentLibraryPage() {
                                   ? `${tier.color} text-white`
                                   : 'bg-gray-200 text-gray-400'
                               }`}
-                              title={`${tier.key.charAt(0).toUpperCase() + tier.key.slice(1)}: ${hasTier ? 'Complete' : 'Missing'}`}
+                              title={hasTier ? t('{tier}: Complete', { tier: t(tier.name) }) : t('{tier}: Missing', { tier: t(tier.name) })}
                             >
                               {tier.label}
                             </div>
@@ -464,9 +467,9 @@ export default function ContentLibraryPage() {
       {showDeleteConfirm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 shadow-xl">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Content?</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Content?')}</h3>
             <p className="text-gray-600 mb-6">
-              This will permanently delete this content and all its tier variations. This action cannot be undone.
+              {t('This will permanently delete this content and all its tier variations. This action cannot be undone.')}
             </p>
             <div className="flex justify-end gap-3">
               <button
@@ -476,13 +479,13 @@ export default function ContentLibraryPage() {
                 }}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 onClick={() => deleteId && handleDelete(deleteId)}
                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
               >
-                Delete
+                {t('Delete')}
               </button>
             </div>
           </div>

@@ -25,8 +25,8 @@ export const ZONE_COLS = 'id, tenant_id, city, key, label, is_default, rank, cre
 /** The tenant's owner is its first admin (see the vocabulary API). */
 export const ZONE_WRITE_ROLES = ['owner', 'admin']
 
-export const ZONE_WRITE_DENIED =
-  'Only the agency owner or an admin can change zones. Ask one of them to make the change, or to make you an admin under Settings → User Management.'
+export const ZONE_WRITE_DENIED = msg(
+  'Only the agency owner or an admin can change zones. Ask one of them to make the change, or to make you an admin under Settings → User Management.')
 
 /** Cities are stored as typed; they match ignoring capitals and spaces at the ends. */
 export const cityMatch = (city: unknown) => String(city ?? '').trim().toLowerCase()
@@ -95,8 +95,8 @@ export function validateZone(
 ): ZoneVerdict {
   const city = String(input.city ?? '').trim()
   const label = String(input.label ?? '').trim().replace(/\s+/g, ' ')
-  if (!city) return { ok: false, error: 'Choose the city this zone is in.' }
-  if (!label) return { ok: false, error: 'Give the zone a name, for example "West Bank".' }
+  if (!city) return { ok: false, error: msg('Choose the city this zone is in.') }
+  if (!label) return { ok: false, error: msg('Give the zone a name, for example "West Bank".') }
   if (label.length > LABEL_MAX) return { ok: false, error: `Keep the name under ${LABEL_MAX} characters.` }
   if (label.toLowerCase() === ANY_ZONE_LABEL.toLowerCase() || label.toLowerCase() === ANY_ZONE) return { ok: false, error: `"${label}" is kept for transport cards that serve every area of a city. Give the zone its own name.` }
   const clash = zonesOfCity(existing, city).find(z => z.id !== selfId && z.label.trim().toLowerCase() === label.toLowerCase())

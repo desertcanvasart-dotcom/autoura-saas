@@ -9,6 +9,7 @@
 // Absent tables (migration 304 not applied) → success + empty, so the page
 // renders and pricing simply carries no premium.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -20,7 +21,7 @@ export async function GET() {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase } = authResult
-    if (!supabase) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const { data: seasons, error } = await supabase
       .from('pricing_seasons')
@@ -51,7 +52,7 @@ export async function GET() {
     })
   } catch (err) {
     console.error('pricing-seasons GET:', err)
-    return NextResponse.json({ success: false, error: 'Failed to load seasons' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load seasons') }, { status: 500 })
   }
 }
 
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status })
     }
     const { supabase, tenant_id, role } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     // Managers price, so they keep the demand calendar (as the sidebar shows it).
     const denied = roleDenied(role, 'manage')
     if (denied) return denied
@@ -73,9 +74,9 @@ export async function POST(request: NextRequest) {
     switch (action) {
       case 'create_season': {
         const name = String(body.name || '').trim().slice(0, 80)
-        if (!name) return bad('Name is required')
+        if (!name) return bad(msg('Name is required'))
         const uplift = clampUplift(body.uplift_percent)
-        if (uplift === null) return bad('Premium must be between 0 and 200%')
+        if (uplift === null) return bad(msg('Premium must be between 0 and 200%'))
         const { data, error } = await supabase
           .from('pricing_seasons')
           .insert({ tenant_id, name, uplift_percent: uplift, colour: colourOf(body.colour) })
@@ -94,19 +95,19 @@ export async function POST(request: NextRequest) {
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
         if ('name' in body) {
           const name = String(body.name || '').trim().slice(0, 80)
-          if (!name) return bad('Name is required')
+          if (!name) return bad(msg('Name is required'))
           patch.name = name
         }
         if ('uplift_percent' in body) {
           const uplift = clampUplift(body.uplift_percent)
-          if (uplift === null) return bad('Premium must be between 0 and 200%')
+          if (uplift === null) return bad(msg('Premium must be between 0 and 200%'))
           patch.uplift_percent = uplift
         }
         if ('colour' in body) patch.colour = colourOf(body.colour)
         if ('is_active' in body) patch.is_active = body.is_active !== false
         const { data: changed, error } = await supabase.from('pricing_seasons').update(patch).eq('id', id).eq('tenant_id', tenant_id).select('id')
         if (error) {
-          if (error.code === '23505') return bad('Another season already has that name')
+          if (error.code === '23505') return bad(msg('Another season already has that name'))
           return dbFail(error)
         }
         if (!changed?.length) return notFound()
@@ -127,9 +128,9 @@ export async function POST(request: NextRequest) {
         const seasonId = String(body.season_id || '')
         const start = String(body.start_date || '').slice(0, 10)
         const end = String(body.end_date || '').slice(0, 10)
-        if (!seasonId) return bad('season_id is required')
-        if (!isDate(start) || !isDate(end)) return bad('Both dates are required')
-        if (end < start) return bad('The end date cannot be before the start date')
+        if (!seasonId) return bad(msg('season_id is required'))
+        if (!isDate(start) || !isDate(end)) return bad(msg('Both dates are required'))
+        if (end < start) return bad(msg('The end date cannot be before the start date'))
         // The season must be this agency's: the foreign key does not check
         // the tenant, so a window could hang off another agency's season.
         const { data: season } = await supabase.from('pricing_seasons').select('id').eq('id', seasonId).eq('tenant_id', tenant_id).maybeSingle()
@@ -159,12 +160,12 @@ export async function POST(request: NextRequest) {
     }
   } catch (err) {
     console.error('pricing-seasons POST:', err)
-    return NextResponse.json({ success: false, error: 'Request failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Request failed') }, { status: 500 })
   }
 }
 
 function notFound() {
-  return NextResponse.json({ success: false, error: 'Not found — it may have been deleted' }, { status: 404 })
+  return NextResponse.json({ success: false, error: msg('Not found — it may have been deleted') }, { status: 404 })
 }
 function bad(error: string) {
   return NextResponse.json({ success: false, error }, { status: 400 })

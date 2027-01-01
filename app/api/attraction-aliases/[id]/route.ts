@@ -9,6 +9,7 @@
 // Owner/admin only. RLS already hides every other agency's rows; the explicit
 // tenant filter is there so that stays true even under a service-role client.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { validateAlias, type FeeName, type StoredAlias } from '@/lib/pricing/alias-admin'
@@ -23,13 +24,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!ALIAS_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: ALIAS_WRITE_DENIED }, { status: 403 })
 
     const { id } = await params
     const { data: all } = await supabase.from('attraction_aliases').select('id, alias, canonical, is_active').eq('tenant_id', tenant_id)
     const current = (all ?? []).find(a => a.id === id)
-    if (!current) return NextResponse.json({ success: false, error: 'Alias not found' }, { status: 404 })
+    if (!current) return NextResponse.json({ success: false, error: msg('Alias not found') }, { status: 404 })
 
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
     const patch: { alias?: string; canonical?: string; is_active?: boolean; updated_at: string } = { updated_at: new Date().toISOString() }
@@ -55,13 +56,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const { data, error } = await supabase
       .from('attraction_aliases').update(patch).eq('id', id).eq('tenant_id', tenant_id).select(ALIAS_COLS).single()
     if (error) {
-      if (error.code === '23505') return NextResponse.json({ success: false, error: 'Another alias already uses that wording.' }, { status: 409 })
+      if (error.code === '23505') return NextResponse.json({ success: false, error: msg('Another alias already uses that wording.') }, { status: 409 })
       throw error
     }
     return NextResponse.json({ success: true, data, ...(note ? { note } : {}) })
   } catch (error) {
     console.error('PATCH attraction-aliases error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to update the alias' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to update the alias') }, { status: 500 })
   }
 }
 
@@ -70,7 +71,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!ALIAS_WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: ALIAS_WRITE_DENIED }, { status: 403 })
 
     const { id } = await params
@@ -79,10 +80,10 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
     if (error) throw error
     // "Deleted" only if a row actually went — a silent no-op reads as success
     // and is how "delete did nothing" reports start.
-    if (!data || data.length === 0) return NextResponse.json({ success: false, error: 'Alias not found' }, { status: 404 })
+    if (!data || data.length === 0) return NextResponse.json({ success: false, error: msg('Alias not found') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE attraction-aliases error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to delete the alias' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to delete the alias') }, { status: 500 })
   }
 }

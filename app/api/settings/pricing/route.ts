@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -37,19 +38,19 @@ export async function PATCH(request: NextRequest) {
   const { supabase, tenant_id } = auth
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  if (!body) return NextResponse.json({ success: false, error: 'Nothing to save' }, { status: 400 })
+  if (!body) return NextResponse.json({ success: false, error: msg('Nothing to save') }, { status: 400 })
 
   const patch: { default_cost_mode?: string; default_tier?: string | null; default_margin_percent?: number | null; markup_by_type?: MarkupByType | null; child_rules?: Json | null; public_rate_excludes_flights?: boolean } = {}
   if ('default_cost_mode' in body) {
     if (body.default_cost_mode !== 'auto' && body.default_cost_mode !== 'manual') {
-      return NextResponse.json({ success: false, error: 'Cost calculation is auto or manual' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Cost calculation is auto or manual') }, { status: 400 })
     }
     patch.default_cost_mode = body.default_cost_mode
   }
   if ('default_tier' in body) {
     const t = body.default_tier
     if (t !== null && (typeof t !== 'string' || t.trim() === '' || t.length > 64)) {
-      return NextResponse.json({ success: false, error: 'Choose a service tier' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Choose a service tier') }, { status: 400 })
     }
     patch.default_tier = t === null ? null : t.trim()
   }
@@ -75,7 +76,7 @@ export async function PATCH(request: NextRequest) {
 
   if ('public_rate_excludes_flights' in body) {
     if (typeof body.public_rate_excludes_flights !== 'boolean') {
-      return NextResponse.json({ success: false, error: 'Flights in the public price: included or not' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Flights in the public price: included or not') }, { status: 400 })
     }
     patch.public_rate_excludes_flights = body.public_rate_excludes_flights
   }

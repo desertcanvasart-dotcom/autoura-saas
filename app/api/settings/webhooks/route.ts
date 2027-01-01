@@ -8,6 +8,7 @@
 // Owner/admin only; the tenant is the caller's, never the request's.
 // docs/integrations/PLAN.md, Part A; migration 478.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { catalogueForDisplay } from '@/lib/events/catalogue'
 import { eventsKeyConfigured, newSigningSecret, sealSecret } from '@/lib/events/secrets'
@@ -30,7 +31,7 @@ export async function GET() {
     })
   } catch (e) {
     console.error('GET webhooks error:', e)
-    return NextResponse.json({ success: false, error: 'Could not load your webhooks' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not load your webhooks') }, { status: 500 })
   }
 }
 
@@ -63,6 +64,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { subscription: data, secret } }, { status: 201 })
   } catch (e) {
     console.error('POST webhooks error:', e)
-    return NextResponse.json({ success: false, error: 'Could not add the webhook' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not add the webhook') }, { status: 500 })
   }
 }

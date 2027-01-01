@@ -8,6 +8,7 @@
 // Reads are for any signed-in user; writes are admin-only, like the
 // destination manager. RLS scopes everything to the caller's tenant.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import type { Json } from '@/types/database.types'
@@ -38,7 +39,7 @@ export async function GET() {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase } = auth
-    if (!supabase) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
 
     const { data, error } = await supabase
       .from('tenant_vocabularies')
@@ -55,7 +56,7 @@ export async function GET() {
     return NextResponse.json({ success: true, data: data ?? [] })
   } catch (error) {
     console.error('GET vocabulary error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load vocabulary' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load vocabulary') }, { status: 500 })
   }
 }
 
@@ -64,12 +65,12 @@ export async function POST(request: NextRequest) {
     const auth = await requireAuth()
     if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     const { supabase, tenant_id, role } = auth
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     if (!WRITE_ROLES.includes(role || '')) return NextResponse.json({ success: false, error: WRITE_DENIED }, { status: 403 })
 
     const body = await request.json().catch(() => ({})) as Record<string, unknown>
     const kind = String(body.kind ?? '')
-    if (!isVocabularyKind(kind)) return NextResponse.json({ success: false, error: 'Unknown vocabulary kind' }, { status: 400 })
+    if (!isVocabularyKind(kind)) return NextResponse.json({ success: false, error: msg('Unknown vocabulary kind') }, { status: 400 })
     const label = String(body.label ?? '').trim()
 
     const { data: existing, error: readError } = await supabase
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
     const requested = String(body.key ?? '').trim()
     const base = requested ? requested : slugifyKey(label)
     if (requested && !KEY_PATTERN.test(requested)) {
-      return NextResponse.json({ success: false, error: 'The key must be lowercase letters, digits and underscores' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('The key must be lowercase letters, digits and underscores') }, { status: 400 })
     }
     const key = requested ? requested : uniqueKey(base, (existing ?? []).map(e => e.key))
     if (requested && (existing ?? []).some(e => e.key === requested)) {
@@ -123,6 +124,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('POST vocabulary error:', error)
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : msg('Internal server error') }, { status: 500 })
   }
 }

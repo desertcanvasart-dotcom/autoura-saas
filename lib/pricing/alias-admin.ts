@@ -21,6 +21,7 @@ import { chooseEntranceFee } from './entrance-fee-match'
 import { buildAliasIndex, resolveAttractionAlias, type AttractionAliasRow } from './attraction-aliases'
 
 import { wordedAttractionsForDay } from '@/lib/tours/day-attractions'
+import { ENGLISH, msg, type Vars } from '@/lib/i18n/core'
 import { COMBO_SEPARATOR, MAX_ALIAS_LENGTH, canonicalParts, type AliasHealth, type FeeName, type UnresolvedWording } from './alias-shared'
 
 // The browser-safe pieces live in ./alias-shared (see the note there); they
@@ -30,19 +31,21 @@ export type { AliasHealth, FeeName, UnresolvedWording }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 
+const notReached = (text: string, vars?: Vars): AliasHealth => ({ ok: false, problem: ENGLISH.t(text, vars), said: { text, vars } })
+
 /** Does every part of this canonical land on exactly one fee of the sheet? */
 export function aliasHealth(canonical: string, fees: readonly FeeName[]): AliasHealth {
   const parts = canonicalParts(canonical)
-  if (parts.length === 0) return { ok: false, problem: 'It does not say which fee to use.' }
+  if (parts.length === 0) return notReached(msg('It does not say which fee to use.'))
   const landed: string[] = []
   for (const part of parts) {
     const choice = chooseEntranceFee(fees, part)
     if (choice.kind === 'none') {
-      return { ok: false, problem: `There is no fee called "${part}" on your sheet (Rates → Attractions). It may have been renamed or removed.` }
+      return notReached(msg('There is no fee called "{name}" on your sheet (Rates → Attractions). It may have been renamed or removed.'), { name: part })
     }
     if (choice.kind === 'ambiguous') {
       const names = choice.ambiguity.names.map(n => `"${n}"`).join(', ')
-      return { ok: false, problem: `"${part}" fits ${choice.ambiguity.count} fees (${names}) and none is named exactly that. Name the fee in full.` }
+      return notReached(msg('"{name}" fits {count} fees ({fees}) and none is named exactly that. Name the fee in full.'), { name: part, count: choice.ambiguity.count, fees: names })
     }
     landed.push(choice.row.attraction_name)
   }
@@ -68,11 +71,11 @@ export function validateAlias(
 ): AliasVerdict {
   const alias = String(input.alias ?? '').trim().replace(/\s+/g, ' ')
   const parts = canonicalParts(String(input.canonical ?? ''))
-  if (!alias) return { ok: false, error: 'Say what the tour says — the wording this alias is for.' }
+  if (!alias) return { ok: false, error: msg('Say what the tour says — the wording this alias is for.') }
   if (alias.length > MAX_ALIAS_LENGTH) return { ok: false, error: `Keep the wording under ${MAX_ALIAS_LENGTH} characters.` }
-  if (alias.includes(COMBO_SEPARATOR)) return { ok: false, error: 'The wording is one attraction. Use " + " only on the fee side, for a ticket that covers several fees.' }
-  if (parts.length === 0) return { ok: false, error: 'Choose the fee this wording should be priced as.' }
-  if (new Set(parts.map(norm)).size !== parts.length) return { ok: false, error: 'The same fee is listed twice.' }
+  if (alias.includes(COMBO_SEPARATOR)) return { ok: false, error: msg('The wording is one attraction. Use " + " only on the fee side, for a ticket that covers several fees.') }
+  if (parts.length === 0) return { ok: false, error: msg('Choose the fee this wording should be priced as.') }
+  if (new Set(parts.map(norm)).size !== parts.length) return { ok: false, error: msg('The same fee is listed twice.') }
 
   const clash = existing.find(e => e.id !== selfId && norm(e.alias) === norm(alias))
   if (clash) return { ok: false, error: `"${clash.alias}" already has an alias (→ ${clash.canonical}). Edit that one instead — a wording can only mean one thing.` }

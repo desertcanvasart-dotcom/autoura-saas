@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { refreshExchangeRates } from '@/lib/exchange-rate-refresh'
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error refreshing exchange rates:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to refresh rates' },
+      { success: false, error: error.message || msg('Failed to refresh rates') },
       { status: 500 }
     )
   }

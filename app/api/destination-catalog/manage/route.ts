@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
     const { tenant_id, role } = authResult
     if (!tenant_id || !ADMIN_ROLES.includes(role || '')) {
-      return NextResponse.json({ success: false, error: 'Admin access required' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('Admin access required') }, { status: 403 })
     }
 
     const body = await request.json()
@@ -291,7 +292,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     console.error('destination-catalog manage error:', error)
-    return NextResponse.json({ success: false, error: 'Request failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Request failed') }, { status: 500 })
   }
 }
 

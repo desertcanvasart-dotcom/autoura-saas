@@ -127,7 +127,7 @@ export function sameMarkupByType(a: MarkupByType | null | undefined, b: MarkupBy
 /** Why percentages sent to Settings cannot be saved, or null. */
 export function markupByTypeError(raw: unknown): string | null {
   if (raw === null) return null
-  if (typeof raw !== 'object' || Array.isArray(raw)) return 'The markup by type is not a list of percentages'
+  if (typeof raw !== 'object' || Array.isArray(raw)) return msg('The markup by type is not a list of percentages')
   for (const [type, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!(MARKUP_TYPES as readonly string[]).includes(type)) return `Unknown type of service: ${type}`
     if (typeof value !== 'number' || percent(value) === null) {

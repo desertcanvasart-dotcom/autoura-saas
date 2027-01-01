@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { shapeCatalog } from '@/lib/destination-catalog'
@@ -23,7 +24,7 @@ export async function GET() {
     }
     const { supabase } = authResult
     if (!supabase) {
-      return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
     }
 
     const [{ data: catalog, error: catalogError }, { data: selections }] = await Promise.all([
@@ -51,6 +52,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error('destination-catalog error:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load destinations' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load destinations') }, { status: 500 })
   }
 }

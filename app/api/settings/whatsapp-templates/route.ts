@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -27,7 +28,7 @@ export async function GET() {
   const auth = await requireAuth()
   if (auth.error !== null) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
   const { tenant_id } = auth
-  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
   try {
     const [saved, provider] = await Promise.all([companyTemplates(tenant_id), providerForTenant(tenant_id)])
     const templates: Row[] = (await refreshStatuses(tenant_id, saved, provider)).map(t => ({ ...t, problem: templateProblem(t, provider) }))
@@ -43,23 +44,23 @@ export async function PUT(request: NextRequest) {
   const denied = roleDenied(auth.role, 'admin')
   if (denied) return denied
   const { tenant_id } = auth
-  if (!tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+  if (!tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
   const body = await request.json().catch(() => ({}))
   const { purpose, language } = body
   const fail = (error: string) => NextResponse.json({ success: false, error }, { status: 400 })
-  if (!isTemplatePurpose(purpose)) return fail('Choose what the template is for.')
-  if (!isFollowUpLanguage(language)) return fail('Choose a language from the list.')
+  if (!isTemplatePurpose(purpose)) return fail(msg('Choose what the template is for.'))
+  if (!isFollowUpLanguage(language)) return fail(msg('Choose a language from the list.'))
 
   try {
     const was = (await companyTemplates(tenant_id)).find(t => t.purpose === purpose && t.language === language)
     let next: StoredTemplate
 
     if ('fields' in body) {
-      if (!was) return NextResponse.json({ success: false, error: 'This template is not saved yet.' }, { status: 404 })
+      if (!was) return NextResponse.json({ success: false, error: msg('This template is not saved yet.') }, { status: 404 })
       const allowed: readonly string[] = purposeInfo(purpose).fields
       const fields: unknown[] = Array.isArray(body.fields) ? body.fields : []
-      if (fields.length !== blanksIn(was.body) || !fields.every(f => typeof f === 'string' && allowed.includes(f))) return fail('Choose what goes in each blank.')
+      if (fields.length !== blanksIn(was.body) || !fields.every(f => typeof f === 'string' && allowed.includes(f))) return fail(msg('Choose what goes in each blank.'))
       next = { ...was, fields: fields as TemplateField[] }
     } else {
       const asMeta = 'metaName' in body
@@ -72,8 +73,8 @@ export async function PUT(request: NextRequest) {
           return NextResponse.json({ success: true, data: { template: null } })
         }
       } else {
-        if (asMeta && !isMetaTemplateName(raw)) return fail('A Meta template name has lower-case letters, digits and underscores only, as in WhatsApp Manager.')
-        if (!asMeta && !isContentSid(raw)) return fail('A Twilio template ID starts with HX and has 34 characters.')
+        if (asMeta && !isMetaTemplateName(raw)) return fail(msg('A Meta template name has lower-case letters, digits and underscores only, as in WhatsApp Manager.'))
+        if (!asMeta && !isContentSid(raw)) return fail(msg('A Twilio template ID starts with HX and has 34 characters.'))
         let info: { approval: string; body: string; rejectionReason: string | null; category?: string | null }
         let ids: Pick<StoredTemplate, 'meta' | 'contentSid'>
         try {
@@ -86,12 +87,12 @@ export async function PUT(request: NextRequest) {
             ids = { contentSid: raw, meta: base.meta }
           }
         } catch (e) {
-          return fail(asMeta ? (e as Error).message : 'Twilio has no template with this ID.')
+          return fail(asMeta ? (e as Error).message : msg('Twilio has no template with this ID.'))
         }
         if (['rejected', 'disabled', 'unsubmitted'].includes(info.approval)) {
           return fail(`WhatsApp has not approved this template: it is "${info.approval}"${info.rejectionReason ? ` (${info.rejectionReason})` : ''}.`)
         }
-        if (!info.body.trim()) return fail('This template has no text Autoura can send.')
+        if (!info.body.trim()) return fail(msg('This template has no text Autoura can send.'))
         next = {
           ...base, ...ids, body: info.body, fields: fieldsFor(info.body, purpose, was),
           status: info.approval, category: info.category ?? base.category, rejectionReason: info.rejectionReason,

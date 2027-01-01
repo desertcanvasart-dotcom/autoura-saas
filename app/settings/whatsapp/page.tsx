@@ -2,17 +2,19 @@
 
 import { useState, useEffect } from 'react'
 import BlockedNumbersCard from '@/components/whatsapp/BlockedNumbersCard'
-import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
+import { TECH_PROVIDER_LINE, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 import ConnectWhatsAppCard from '@/components/whatsapp/ConnectWhatsAppCard'
 import TemplatesCard from '@/components/whatsapp/TemplatesCard'
 import MetaTemplatesCard from '@/components/whatsapp/MetaTemplatesCard'
 import WhatsAppUsageCard from '@/components/whatsapp/WhatsAppUsageCard'
 import { MessageCircle, Send, Check, AlertCircle, Settings, Phone, Zap, CheckCircle2, XCircle } from 'lucide-react'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { msg } from '@/lib/i18n/core'
 
 // The card at the top (ConnectWhatsAppCard) shows only in companies the
 // Autoura team switched on, so the text covers both.
-const GET_A_NUMBER =
-  'Press Connect WhatsApp at the top of this page to connect your own number. If you do not see it, ask Autoura support.'
+const GET_A_NUMBER = msg(
+  'Press Connect WhatsApp at the top of this page to connect your own number. If you do not see it, ask Autoura support.')
 
 // /api/whatsapp/status — the page read /api/whatsapp/test, which only
 // answers POST, so it always showed "Configuration Incomplete".
@@ -30,6 +32,7 @@ interface ConfigStatus {
 }
 
 export default function WhatsAppSettingsPage() {
+  const { t } = useI18n()
   const [config, setConfig] = useState<ConfigStatus | null>(null)
   const [loading, setLoading] = useState(true)
   // Up by one when a template was created, so the list above it reads again.
@@ -57,7 +60,7 @@ export default function WhatsAppSettingsPage() {
 
   const handleTestConnection = async () => {
     if (!testPhone) {
-      setTestResult({ success: false, message: 'Please enter a phone number' })
+      setTestResult({ success: false, message: t('Please enter a phone number') })
       return
     }
 
@@ -77,8 +80,8 @@ export default function WhatsAppSettingsPage() {
       setTestResult({
         success: !!data.success,
         message: data.success
-          ? data.warning || 'Test message sent — check your WhatsApp.'
-          : data.error || 'Failed to send test message',
+          ? t(data.warning || 'Test message sent — check your WhatsApp.')
+          : t(data.error || 'Failed to send test message'),
       })
 
     } catch (error: any) {
@@ -120,16 +123,16 @@ export default function WhatsAppSettingsPage() {
             {config?.configured ? (
               <>
                 <Check className="w-3 h-3" />
-                <span>Fully Configured</span>
+                <span>{t('Fully Configured')}</span>
               </>
             ) : (
               <>
                 <AlertCircle className="w-3 h-3" />
-                <span>{config?.no_number ? 'No number connected' : 'Configuration Incomplete'}</span>
+                <span>{config?.no_number ? t('No number connected') : t('Configuration Incomplete')}</span>
               </>
             )}
           </div>
-          <p className="mt-2 text-xs text-gray-600">Autoura is a {TECH_PROVIDER}. {TECH_PROVIDER_MEANS}</p>
+          <p className="mt-2 text-xs text-gray-600">{t(TECH_PROVIDER_LINE)} {t(TECH_PROVIDER_MEANS)}</p>
         </div>
 
         <ConnectWhatsAppCard onConnected={loadConfig} />
@@ -138,20 +141,20 @@ export default function WhatsAppSettingsPage() {
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
           <div className="flex items-center gap-2 mb-4">
             <Settings className="w-4 h-4 text-gray-500" />
-            <h2 className="text-sm font-semibold text-gray-900">Configuration Status</h2>
+            <h2 className="text-sm font-semibold text-gray-900">{t('Configuration Status')}</h2>
           </div>
 
           <div className="space-y-0">
             {([
               ...(config?.no_number ? [] : [
-                ['Provider', config?.provider === 'meta' ? 'Meta Cloud API' : 'Twilio', null],
-                ['Credentials', config?.has_credentials ? 'Set' : 'Missing', config?.has_credentials ? 'ok' : 'bad'],
+                [t('Provider'), config?.provider === 'meta' ? 'Meta Cloud API' : 'Twilio', null],
+                [t('Credentials'), config?.has_credentials ? t('Set') : t('Missing'), config?.has_credentials ? 'ok' : 'bad'],
               ]),
               [
-                'Your WhatsApp number',
+                t('Your WhatsApp number'),
                 config?.whatsapp_number
-                  ? `${config.whatsapp_number} ${config.own_number ? '(your own)' : '(shared platform number)'}`
-                  : config?.no_number ? 'None' : 'Not set',
+                  ? `${config.whatsapp_number} ${config.own_number ? t('(your own)') : t('(shared platform number)')}`
+                  : config?.no_number ? t('None') : t('Not set'),
                 config?.whatsapp_number || config?.no_number ? null : 'bad',
               ],
             ] as Array<[string, string, 'ok' | 'bad' | null]>).map(([key, value, tone]) => (
@@ -173,8 +176,7 @@ export default function WhatsAppSettingsPage() {
 
           {config && !config.own_number && !config.no_number && config.provider !== 'meta' && (
             <p className="mt-3 text-[11px] text-gray-500">
-              You send from the shared platform number. Someone writing to it for the first time cannot be matched to
-              your company. {GET_A_NUMBER}
+              {t('You send from the shared platform number. Someone writing to it for the first time cannot be matched to your company.')} {t(GET_A_NUMBER)}
             </p>
           )}
 
@@ -183,8 +185,8 @@ export default function WhatsAppSettingsPage() {
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
                 <div className="text-xs text-amber-800">
-                  <p className="font-medium mb-1">{config?.no_number ? 'Your company has no WhatsApp number' : 'WhatsApp is not set up yet'}</p>
-                  <p>{config?.no_number && 'It cannot send WhatsApp messages now. '}{GET_A_NUMBER}</p>
+                  <p className="font-medium mb-1">{config?.no_number ? t('Your company has no WhatsApp number') : t('WhatsApp is not set up yet')}</p>
+                  <p>{config?.no_number && `${t('It cannot send WhatsApp messages now.')} `}{t(GET_A_NUMBER)}</p>
                 </div>
               </div>
             </div>
@@ -195,17 +197,17 @@ export default function WhatsAppSettingsPage() {
         {!config?.no_number && <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5">
           <div className="flex items-center gap-2 mb-4">
             <Phone className="w-4 h-4 text-gray-500" />
-            <h2 className="text-sm font-semibold text-gray-900">Test Connection</h2>
+            <h2 className="text-sm font-semibold text-gray-900">{t('Test Connection')}</h2>
           </div>
 
           <p className="text-xs text-gray-600 mb-4">
-            Send any message from your phone to your WhatsApp number first, then a test from here. WhatsApp delivers one only within 24 hours of your message.
+            {t('Send any message from your phone to your WhatsApp number first, then a test from here. WhatsApp delivers one only within 24 hours of your message.')}
           </p>
 
           <div className="space-y-3">
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                Your Phone Number
+                {t('Your Phone Number')}
               </label>
               <input
                 type="tel"
@@ -215,7 +217,7 @@ export default function WhatsAppSettingsPage() {
                 className="w-full h-9 px-3 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
               />
               <p className="text-[11px] text-gray-500 mt-1.5">
-                Include country code (e.g., +20 for Egypt, +1 for USA)
+                {t('Include country code (e.g., +20 for Egypt, +1 for USA)')}
               </p>
             </div>
 
@@ -227,12 +229,12 @@ export default function WhatsAppSettingsPage() {
               {testLoading ? (
                 <>
                   <MessageCircle className="w-3.5 h-3.5 animate-pulse" />
-                  <span>Sending...</span>
+                  <span>{t('Sending...')}</span>
                 </>
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send Test Message</span>
+                  <span>{t('Send Test Message')}</span>
                 </>
               )}
             </button>
@@ -249,7 +251,7 @@ export default function WhatsAppSettingsPage() {
                   <>
                     <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
                     <div className="text-xs text-green-800">
-                      <p className="font-medium">Success!</p>
+                      <p className="font-medium">{t('Success!')}</p>
                       <p className="mt-0.5">{testResult.message}</p>
                     </div>
                   </>
@@ -257,7 +259,7 @@ export default function WhatsAppSettingsPage() {
                   <>
                     <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
                     <div className="text-xs text-red-800">
-                      <p className="font-medium">Error</p>
+                      <p className="font-medium">{t('Error')}</p>
                       <p className="mt-0.5">{testResult.message}</p>
                     </div>
                   </>
@@ -283,7 +285,7 @@ export default function WhatsAppSettingsPage() {
         <div className="bg-primary-600 rounded-lg shadow-sm p-5 text-white">
           <div className="flex items-center gap-2 mb-4">
             <Zap className="w-4 h-4" />
-            <h2 className="text-sm font-semibold">Quick Start Guide</h2>
+            <h2 className="text-sm font-semibold">{t('Quick Start Guide')}</h2>
           </div>
 
           <div className="space-y-3">
@@ -292,8 +294,8 @@ export default function WhatsAppSettingsPage() {
                 <span className="text-[10px] font-bold">1</span>
               </div>
               <div>
-                <p className="text-xs font-medium">{config?.own_number ? 'Your number is ready' : 'Get your own number'}</p>
-                <p className="text-white/70 text-[11px] mt-0.5">{config?.own_number ? 'Clients write to your company’s own number, and hear back from it.' : GET_A_NUMBER}</p>
+                <p className="text-xs font-medium">{config?.own_number ? t('Your number is ready') : t('Get your own number')}</p>
+                <p className="text-white/70 text-[11px] mt-0.5">{config?.own_number ? t('Clients write to your company’s own number, and hear back from it.') : t(GET_A_NUMBER)}</p>
               </div>
             </div>
 
@@ -302,8 +304,8 @@ export default function WhatsAppSettingsPage() {
                 <span className="text-[10px] font-bold">2</span>
               </div>
               <div>
-                <p className="text-xs font-medium">Test the Connection</p>
-                <p className="text-white/70 text-[11px] mt-0.5">Write to your number from your phone, then send yourself a test with the form above</p>
+                <p className="text-xs font-medium">{t('Test the Connection')}</p>
+                <p className="text-white/70 text-[11px] mt-0.5">{t('Write to your number from your phone, then send yourself a test with the form above')}</p>
               </div>
             </div>
 
@@ -312,8 +314,8 @@ export default function WhatsAppSettingsPage() {
                 <span className="text-[10px] font-bold">3</span>
               </div>
               <div>
-                <p className="text-xs font-medium">Start Sending Messages</p>
-                <p className="text-white/70 text-[11px] mt-0.5">Use the "Send via WhatsApp" buttons throughout the app</p>
+                <p className="text-xs font-medium">{t('Start Sending Messages')}</p>
+                <p className="text-white/70 text-[11px] mt-0.5">{t('Use the "Send via WhatsApp" buttons throughout the app')}</p>
               </div>
             </div>
           </div>

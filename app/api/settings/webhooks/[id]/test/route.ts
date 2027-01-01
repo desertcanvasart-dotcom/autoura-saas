@@ -6,6 +6,7 @@
 // admin (status, time, error). Not queued, not retried, not counted against
 // the endpoint's failure count. Owner/admin only, own company only.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { openSecret } from '@/lib/events/secrets'
 import { eventHeaders } from '@/lib/events/signing'
@@ -21,12 +22,12 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   const missing = notConfigured()
   if (missing) return missing
   const { id } = await params
-  if (!isUuid(id)) return NextResponse.json({ success: false, error: 'Webhook not found' }, { status: 404 })
+  if (!isUuid(id)) return NextResponse.json({ success: false, error: msg('Webhook not found') }, { status: 404 })
   try {
     const { data: sub, error } = await ctx.db.from('event_subscriptions')
       .select('url, secret_ciphertext').eq('id', id).eq('tenant_id', ctx.tenantId).maybeSingle()
     if (error) throw error
-    if (!sub) return NextResponse.json({ success: false, error: 'Webhook not found' }, { status: 404 })
+    if (!sub) return NextResponse.json({ success: false, error: msg('Webhook not found') }, { status: 404 })
 
     const envelope = testEnvelope(ctx.tenantId, new Date())
     const body = JSON.stringify(envelope)
@@ -38,6 +39,6 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ success: true, data: result })
   } catch (e) {
     console.error('test webhook error:', e)
-    return NextResponse.json({ success: false, error: 'Could not send the test event' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Could not send the test event') }, { status: 500 })
   }
 }

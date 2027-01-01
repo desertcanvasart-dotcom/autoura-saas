@@ -151,7 +151,7 @@
   "Could not note it as sent": "No se pudo anotar como enviada",
   "Could not prepare the message": "No se pudo preparar el mensaje",
   "Could not read the booking": "No se pudo leer la reserva",
-  "Could not read the company’s markup": "No se pudo leer el margen de la empresa",
+  "Could not read the company’s markup": "No se pudo leer el recargo de la empresa",
   "Could not read the flights": "No se pudieron leer los vuelos",
   "Could not remove the travellers' uploaded documents, so the booking was kept. Please try again.": "No se pudieron borrar los documentos que subieron los viajeros, así que la reserva se ha conservado. Inténtalo de nuevo.",
   "Could not resolve the request": "No se pudo resolver la petición",

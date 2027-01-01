@@ -13,18 +13,19 @@
 //
 // Pure: the screens import it. Reading and saving is lib/whatsapp-template-store.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import { CUSTOMER_LANGUAGES, LANGUAGE_INFO, type CustomerLanguage } from '@/lib/customer-language/languages'
 
 /** What can stand in a blank, and how the Settings screen says it. */
 export const TEMPLATE_FIELDS = {
-  first_name: 'First name',
-  company: 'Your company’s name',
-  trip_name: 'Trip name',
-  dates: 'Trip dates',
-  quote_number: 'Quote number',
-  booking_number: 'Booking number',
-  guests: 'Number of guests',
-  link: 'Link to the quote',
+  first_name: msg('First name'),
+  company: msg('Your company’s name'),
+  trip_name: msg('Trip name'),
+  dates: msg('Trip dates'),
+  quote_number: msg('Quote number'),
+  booking_number: msg('Booking number'),
+  guests: msg('Number of guests'),
+  link: msg('Link to the quote'),
 } as const
 export type TemplateField = keyof typeof TEMPLATE_FIELDS
 export type TemplateValues = Partial<Record<TemplateField, string | null | undefined>>
@@ -32,23 +33,23 @@ export type TemplateValues = Partial<Record<TemplateField, string | null | undef
 interface Purpose { label: string; when: string; fields: readonly TemplateField[]; needs?: TemplateField; example: string }
 export const TEMPLATE_PURPOSES = {
   follow_up: {
-    label: 'Follow-up', when: 'You press “Send follow-up” in a chat that has been quiet for more than 24 hours.',
+    label: msg('Follow-up'), when: msg('You press “Send follow-up” in a chat that has been quiet for more than 24 hours.'),
     fields: ['first_name', 'company'],
     example: 'Hello {{1}}, this is {{2}}. You wrote to us about a trip, and we would be glad to help you plan it. Reply here whenever suits you.',
   },
   quote_ready: {
-    label: 'Quote ready', when: 'You send a quote on WhatsApp to a client who has been quiet for more than 24 hours.',
+    label: msg('Quote ready'), when: msg('You send a quote on WhatsApp to a client who has been quiet for more than 24 hours.'),
     // Without the link they would hear of a quote and never see it.
     fields: ['first_name', 'company', 'trip_name', 'quote_number', 'link'], needs: 'link',
     example: 'Hello {{1}}, your quote for {{2}} is ready. You can see it here: {{3}} Reply to this message with any question.',
   },
   booking_confirmed: {
-    label: 'Booking confirmed', when: 'You send a booking confirmation to a client who has been quiet for more than 24 hours.',
+    label: msg('Booking confirmed'), when: msg('You send a booking confirmation to a client who has been quiet for more than 24 hours.'),
     fields: ['first_name', 'company', 'trip_name', 'dates', 'booking_number'],
     example: 'Hello {{1}}, your booking {{2}} is confirmed: {{3}}, {{4}}. Reply here if you have any question.',
   },
   supplier_request: {
-    label: 'Supplier request', when: 'You notify a guide, a driver or a restaurant who has not written to you in 24 hours.',
+    label: msg('Supplier request'), when: msg('You notify a guide, a driver or a restaurant who has not written to you in 24 hours.'),
     fields: ['first_name', 'company', 'trip_name', 'dates', 'guests'],
     example: 'Hello {{1}}, {{2}} would like to book you: {{3}}, {{4}}, {{5}} guests. Please reply here to confirm and get the details.',
   },
@@ -121,14 +122,14 @@ export function blanksIn(body: string): number {
 }
 
 /** Why a saved template cannot be sent yet, in words for the Settings screen; null when it can. */
-export function templateProblem(t: StoredTemplate, provider: 'twilio' | 'meta'): string | null {
-  if (provider === 'meta' ? !t.meta : !t.contentSid) {
-    return provider === 'meta' ? 'Your number sends through Meta, and this has no Meta name yet.' : 'Your number sends through Twilio, and this has no Twilio ID yet.'
+export function templateProblem(row: StoredTemplate, provider: 'twilio' | 'meta', t: Words['t'] = ENGLISH.t): string | null {
+  if (provider === 'meta' ? !row.meta : !row.contentSid) {
+    return provider === 'meta' ? t('Your number sends through Meta, and this has no Meta name yet.') : t('Your number sends through Twilio, and this has no Twilio ID yet.')
   }
-  if (t.status !== 'approved') return t.status === 'pending' ? 'Waiting for WhatsApp to approve it.' : `WhatsApp’s answer: ${t.status}.`
-  if (t.fields.length < blanksIn(t.body)) return 'Choose what goes in each blank.'
-  const { needs } = purposeInfo(t.purpose)
-  if (needs && !t.fields.slice(0, blanksIn(t.body)).includes(needs)) return `It must have a blank for: ${TEMPLATE_FIELDS[needs].toLowerCase()}.`
+  if (row.status !== 'approved') return row.status === 'pending' ? t('Waiting for WhatsApp to approve it.') : t('WhatsApp’s answer: {status}.', { status: row.status })
+  if (row.fields.length < blanksIn(row.body)) return t('Choose what goes in each blank.')
+  const { needs } = purposeInfo(row.purpose)
+  if (needs && !row.fields.slice(0, blanksIn(row.body)).includes(needs)) return t('It must have a blank for: {field}.', { field: t(TEMPLATE_FIELDS[needs]).toLowerCase() })
   return null
 }
 

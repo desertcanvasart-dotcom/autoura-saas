@@ -4,6 +4,7 @@
 // 📁 COPY TO: app/api/content-library/[id]/variations/route.ts
 // =====================================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { gateRole } from '@/lib/api-role-gate'
 import { createServerClient } from '@supabase/ssr'
@@ -80,7 +81,7 @@ export async function GET(
   } catch (error) {
     console.error('Variations GET error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -117,7 +118,7 @@ export async function POST(
 
     if (!description) {
       return NextResponse.json(
-        { error: 'Description is required' },
+        { error: msg('Description is required') },
         { status: 400 }
       )
     }
@@ -131,7 +132,7 @@ export async function POST(
 
     if (contentError || !content) {
       return NextResponse.json(
-        { error: 'Content item not found' },
+        { error: msg('Content item not found') },
         { status: 404 }
       )
     }
@@ -168,7 +169,7 @@ export async function POST(
   } catch (error) {
     console.error('Variations POST error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -196,7 +197,7 @@ export async function PUT(
 
     if (!Array.isArray(variations)) {
       return NextResponse.json(
-        { error: 'variations must be an array' },
+        { error: msg('variations must be an array') },
         { status: 400 }
       )
     }
@@ -222,7 +223,7 @@ export async function PUT(
     const tiers = variations.map(v => v.tier)
     if (new Set(tiers).size !== tiers.length) {
       return NextResponse.json(
-        { error: 'Duplicate tiers in request' },
+        { error: msg('Duplicate tiers in request') },
         { status: 400 }
       )
     }
@@ -287,7 +288,7 @@ export async function PUT(
   } catch (error) {
     console.error('Variations PUT error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -315,7 +316,7 @@ export async function PATCH(
 
     if (!tier && !variation_id) {
       return NextResponse.json(
-        { error: 'Either tier or variation_id is required' },
+        { error: msg('Either tier or variation_id is required') },
         { status: 400 }
       )
     }
@@ -344,7 +345,7 @@ export async function PATCH(
     if (error) {
       if (error.code === 'PGRST116') {
         return NextResponse.json(
-          { error: 'Variation not found' },
+          { error: msg('Variation not found') },
           { status: 404 }
         )
       }
@@ -356,7 +357,7 @@ export async function PATCH(
   } catch (error) {
     console.error('Variations PATCH error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -393,7 +394,7 @@ export async function DELETE(
       query = query.eq('content_id', contentId).eq('tier', tier)
     } else {
       return NextResponse.json(
-        { error: 'Either tier or variation_id query parameter is required' },
+        { error: msg('Either tier or variation_id query parameter is required') },
         { status: 400 }
       )
     }
@@ -409,7 +410,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Variations DELETE error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }

@@ -14,6 +14,7 @@
 //
 // A failed lookup THROWS: "could not check" is not "has none".
 
+import { msg } from '@/lib/i18n/core'
 import { openToken } from '@/lib/token-crypto'
 import { toWhatsAppE164 } from '@/lib/whatsapp-tenant'
 
@@ -97,8 +98,8 @@ export async function numberIsConnecting(number: unknown): Promise<boolean> {
 }
 
 /** What the person whose send or template failed is told. */
-export const RECONNECT_MESSAGE =
-  'Your company’s WhatsApp connection is not working. An admin can fix it in Settings → WhatsApp.'
+export const RECONNECT_MESSAGE = msg(
+  'Your company’s WhatsApp connection is not working. An admin can fix it in Settings → WhatsApp.')
 
 /** The token to call Meta with. Throws the message above when the connection cannot be used. */
 export function connectionToken(connection: WhatsAppConnection): string {

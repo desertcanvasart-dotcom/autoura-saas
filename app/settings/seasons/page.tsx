@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, Trash2, Loader2, AlertCircle, Check, X } from 'lucide-react'
 import { useRole } from '@/hooks/useRole'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface SeasonDate {
   id: string
@@ -27,6 +28,7 @@ interface Season {
 }
 
 export default function SeasonsPage() {
+  const { t, tn, language, locale, date } = useI18n()
   // Managers price, so they edit the calendar too (the API and the sidebar
   // already let them; the page showed them "viewing only").
   const { isAdmin, isManager } = useRole()
@@ -71,14 +73,14 @@ export default function SeasonsPage() {
       })
       const data = await res.json().catch(() => ({}))
       if (!data.success) {
-        setNotice({ ok: false, text: data.error || 'Request failed' })
+        setNotice({ ok: false, text: t(data.error || 'Request failed') })
         return false
       }
       if (okText) setNotice({ ok: true, text: okText })
       await load()
       return true
     } catch {
-      setNotice({ ok: false, text: 'Request failed' })
+      setNotice({ ok: false, text: t('Request failed') })
       return false
     } finally {
       setBusy(null)
@@ -92,7 +94,7 @@ export default function SeasonsPage() {
       name: newSeason.name,
       // As typed: the server refuses a blank or a non-number (it was saved as 0%).
       uplift_percent: newSeason.uplift_percent,
-    }, `${newSeason.name.trim()} added`)
+    }, t('{name} added', { name: newSeason.name.trim() }))
     if (ok) setNewSeason({ name: '', uplift_percent: '10' })
   }
 
@@ -105,7 +107,7 @@ export default function SeasonsPage() {
       start_date: f.start,
       end_date: f.end,
       label: f.label,
-    }, 'Dates added')
+    }, t('Dates added'))
     if (ok) setDateForms(prev => ({ ...prev, [seasonId]: { start: '', end: '', label: '' } }))
   }
 
@@ -115,9 +117,7 @@ export default function SeasonsPage() {
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 max-w-5xl">
       <p className="mb-6 text-xs text-gray-500">
-        A supplier&rsquo;s high season is already priced into their rate — this premium is
-        applied to the selling price after your margin. A departure inside two overlapping
-        seasons takes the higher premium.
+        {t('A supplier’s high season is already priced into their rate — this premium is applied to the selling price after your margin. A departure inside two overlapping seasons takes the higher premium.')}
       </p>
 
       {notice && (
@@ -134,25 +134,23 @@ export default function SeasonsPage() {
 
       {!canEdit && !loading && (
         <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
-          Viewing only — an admin or a manager can change the seasonal premiums.
+          {t('Viewing only — an admin or a manager can change the seasonal premiums.')}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center gap-2 text-gray-500 py-12 justify-center">
-          <Loader2 className="w-5 h-5 animate-spin" /> Loading…
+          <Loader2 className="w-5 h-5 animate-spin" /> {t('Loading…')}
         </div>
       ) : !available ? (
         <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          Seasonal premiums are not available yet (database migration pending). Pricing
-          runs without a premium until then.
+          {t('Seasonal premiums are not available yet (database migration pending). Pricing runs without a premium until then.')}
         </div>
       ) : (
         <div className="space-y-3">
           {seasons.length === 0 && (
             <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500">
-              No seasons yet. Add one — for example &ldquo;New Year&rdquo; at +15% — then give it the
-              dates it covers this year.
+              {t('No seasons yet. Add one — for example “New Year” at +15% — then give it the dates it covers this year.')}
             </div>
           )}
 
@@ -161,14 +159,14 @@ export default function SeasonsPage() {
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search seasons…"
+              placeholder={t('Search seasons…')}
               className="w-full md:w-80 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           )}
 
           {seasons.length > 0 && filtered.length === 0 && (
             <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-400 text-center">
-              No matches.
+              {t('No matches.')}
             </div>
           )}
 
@@ -178,13 +176,13 @@ export default function SeasonsPage() {
                 <div className="min-w-0">
                   <p className="font-medium text-gray-900">
                     {s.name}
-                    <span className="ml-2 text-sm text-[#4a5c35]">+{s.uplift_percent}%</span>
-                    {!s.is_active && <span className="ml-2 text-xs text-gray-400">(off)</span>}
+                    <span className="ml-2 text-sm text-[#4a5c35]">+{language === 'en' ? s.uplift_percent : s.uplift_percent.toLocaleString(locale)}{language === 'en' ? '%' : ' %'}</span>
+                    {!s.is_active && <span className="ml-2 text-xs text-gray-400">{t('(off)')}</span>}
                   </p>
                   <p className="text-xs text-gray-500">
                     {s.dates.length === 0
-                      ? 'No dates yet — this season never applies until it has some.'
-                      : `${s.dates.length} date range${s.dates.length === 1 ? '' : 's'}`}
+                      ? t('No dates yet — this season never applies until it has some.')
+                      : tn(s.dates.length, { one: '{count} date range', other: '{count} date ranges' })}
                   </p>
                 </div>
                 {canEdit && (
@@ -193,29 +191,29 @@ export default function SeasonsPage() {
                       onClick={() => {
                         // The premium and the name can change without
                         // re-entering every date (delete was the only way).
-                        const pct = window.prompt(`Premium for ${s.name} (%)`, String(s.uplift_percent))
+                        const pct = window.prompt(t('Premium for {name} (%)', { name: s.name }), String(s.uplift_percent))
                         if (pct === null) return
-                        const name = window.prompt('Name', s.name)
+                        const name = window.prompt(t('Name'), s.name)
                         if (name === null) return
-                        act(`edit-${s.id}`, { action: 'update_season', id: s.id, name, uplift_percent: pct }, `${name.trim() || s.name} updated`)
+                        act(`edit-${s.id}`, { action: 'update_season', id: s.id, name, uplift_percent: pct }, t('{name} updated', { name: name.trim() || s.name }))
                       }}
                       disabled={busy !== null}
                       className="text-xs text-gray-500 hover:text-primary-500 border border-gray-200 rounded px-2 py-0.5"
                     >
-                      Edit
+                      {t('Edit')}
                     </button>
                     <button
-                      onClick={() => act(`toggle-${s.id}`, { action: 'update_season', id: s.id, is_active: !s.is_active }, s.is_active ? 'Season switched off' : 'Season switched on')}
+                      onClick={() => act(`toggle-${s.id}`, { action: 'update_season', id: s.id, is_active: !s.is_active }, s.is_active ? t('Season switched off') : t('Season switched on'))}
                       disabled={busy !== null}
                       className="text-xs text-gray-500 hover:text-primary-500 border border-gray-200 rounded px-2 py-0.5"
                     >
-                      {s.is_active ? 'Switch off' : 'Switch on'}
+                      {s.is_active ? t('Switch off') : t('Switch on')}
                     </button>
                     <button
-                      onClick={() => act(`del-${s.id}`, { action: 'delete_season', id: s.id }, `${s.name} removed`)}
+                      onClick={() => act(`del-${s.id}`, { action: 'delete_season', id: s.id }, t('{name} removed', { name: s.name }))}
                       disabled={busy !== null}
                       className="p-1 text-gray-400 hover:text-red-600"
-                      title="Delete season and its dates"
+                      title={t('Delete season and its dates')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -228,16 +226,16 @@ export default function SeasonsPage() {
                   {s.dates.map(d => (
                     <li key={d.id} className="flex items-center justify-between gap-2 text-sm">
                       <span className="text-gray-700">
-                        {d.start_date} → {d.end_date}
+                        {language === 'en' ? d.start_date : date(d.start_date)} → {language === 'en' ? d.end_date : date(d.end_date)}
                         {d.label && <span className="ml-2 text-xs text-gray-400">{d.label}</span>}
                       </span>
                       {canEdit && (
                         <button
-                          onClick={() => act(`deldate-${d.id}`, { action: 'delete_dates', id: d.id }, 'Dates removed')}
+                          onClick={() => act(`deldate-${d.id}`, { action: 'delete_dates', id: d.id }, t('Dates removed'))}
                           disabled={busy !== null}
                           className="text-xs text-gray-400 hover:text-red-600"
                         >
-                          Remove
+                          {t('Remove')}
                         </button>
                       )}
                     </li>
@@ -248,7 +246,7 @@ export default function SeasonsPage() {
               {canEdit && (
                 <div className="mt-3 flex flex-wrap items-end gap-2">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('From')}</label>
                     <input
                       type="date"
                       value={dateForms[s.id]?.start ?? ''}
@@ -257,7 +255,7 @@ export default function SeasonsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('To', undefined, 'dates')}</label>
                     <input
                       type="date"
                       value={dateForms[s.id]?.end ?? ''}
@@ -266,11 +264,11 @@ export default function SeasonsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Label (optional)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Label (optional)')}</label>
                     <input
                       value={dateForms[s.id]?.label ?? ''}
                       onChange={e => setDateForms(p => ({ ...p, [s.id]: { ...(p[s.id] ?? { start: '', end: '', label: '' }), label: e.target.value } }))}
-                      placeholder="e.g. New Year 2026/27"
+                      placeholder={t('e.g. New Year 2026/27')}
                       className="px-2 py-1.5 text-sm border border-gray-300 rounded-md w-44"
                     />
                   </div>
@@ -280,7 +278,7 @@ export default function SeasonsPage() {
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-sm text-white bg-primary-500 rounded-md hover:bg-primary-700 disabled:opacity-50"
                   >
                     {busy === `dates-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                    Add dates
+                    {t('Add dates')}
                   </button>
                 </div>
               )}
@@ -290,16 +288,16 @@ export default function SeasonsPage() {
           {canEdit && (
             <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">New season</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('New season')}</label>
                 <input
                   value={newSeason.name}
                   onChange={e => setNewSeason(s => ({ ...s, name: e.target.value }))}
-                  placeholder="e.g. New Year"
+                  placeholder={t('e.g. New Year')}
                   className="px-3 py-1.5 text-sm border border-gray-300 rounded-md w-48"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Premium %</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Premium %')}</label>
                 <input
                   type="number"
                   min={0}
@@ -316,7 +314,7 @@ export default function SeasonsPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-700 disabled:opacity-50"
               >
                 {busy === 'new-season' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                Add season
+                {t('Add season')}
               </button>
             </div>
           )}

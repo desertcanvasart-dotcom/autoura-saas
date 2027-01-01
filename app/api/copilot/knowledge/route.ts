@@ -3,6 +3,7 @@
 // POST /api/copilot/knowledge — create a knowledge entry (auto-chunks + embeds)
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: `source_type must be one of ${KB_TYPES.join(', ')}` }, { status: 400 })
   }
   if (!content.trim()) {
-    return NextResponse.json({ success: false, error: 'content is required' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('content is required') }, { status: 400 })
   }
 
   // For FAQs, the "query" is the question; for everything else, it's title + content.
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
   // Chunk long content; each chunk gets its own embedding for better recall.
   const chunks = chunkText(content)
   if (chunks.length === 0) {
-    return NextResponse.json({ success: false, error: 'content is empty after normalization' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('content is empty after normalization') }, { status: 400 })
   }
 
   // Embed all chunks in one batch
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: `Embedding failed: ${err?.message}` }, { status: 502 })
   }
   if (vectors.length !== chunks.length) {
-    return NextResponse.json({ success: false, error: 'Embedding count mismatch' }, { status: 502 })
+    return NextResponse.json({ success: false, error: msg('Embedding count mismatch') }, { status: 502 })
   }
 
   // Insert parent row first
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
     .single()
 
   if (parentErr || !parent) {
-    return NextResponse.json({ success: false, error: parentErr?.message || 'Insert failed' }, { status: 500 })
+    return NextResponse.json({ success: false, error: parentErr?.message || msg('Insert failed') }, { status: 500 })
   }
 
   // Insert additional chunks pointing to parent

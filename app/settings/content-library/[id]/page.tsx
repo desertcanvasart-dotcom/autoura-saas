@@ -43,6 +43,9 @@ import {
   type CategoryField
 } from '@/lib/content-library/category-schemas'
 import { showToast } from '@/app/contexts/ToastContext'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { msg } from '@/lib/i18n/core'
 
 // =====================================================
 // TYPES
@@ -85,10 +88,10 @@ interface ContentItem {
 type Tier = string
 const TIER_ICONS = [Wallet, Star, Gem, Crown]
 const TIER_TIPS = [
-  <p key="0">Focus on <strong>value and essentials</strong>. Highlight what&apos;s included, emphasize good-value experiences, and use straightforward language.</p>,
-  <p key="1">Balance <strong>comfort and experience</strong>. Mention quality aspects, comfortable arrangements, and reliable service without excessive luxury language.</p>,
-  <p key="2">Emphasize <strong>enhanced experiences and refinement</strong>. Highlight superior quality, added comforts, and exclusive touches that elevate the experience.</p>,
-  <p key="3">Convey <strong>exclusivity and ultimate comfort</strong>. Use sophisticated language, emphasize private access, personalized service, and exceptional quality.</p>,
+  { text: msg('Focus on {focus}. Highlight what’s included, emphasize good-value experiences, and use straightforward language.'), focus: msg('value and essentials') },
+  { text: msg('Balance {focus}. Mention quality aspects, comfortable arrangements, and reliable service without excessive luxury language.'), focus: msg('comfort and experience') },
+  { text: msg('Emphasize {focus}. Highlight superior quality, added comforts, and exclusive touches that elevate the experience.'), focus: msg('enhanced experiences and refinement') },
+  { text: msg('Convey {focus}. Use sophisticated language, emphasize private access, personalized service, and exceptional quality.'), focus: msg('exclusivity and ultimate comfort') },
 ]
 const ladderIndex = (position: number, total: number) => (total <= 1 || position < 0) ? 3 : Math.round((position * 3) / (total - 1))
 const emptyVariation = (tier: string): ContentVariation => ({ tier, title: '', description: '', highlights: [], inclusions: [], internal_notes: '', is_active: true })
@@ -127,13 +130,14 @@ interface DynamicListFieldProps {
 // and the page dies with "rendered fewer hooks than expected". Own component,
 // hook at the top level, order is unconditional.
 function DynamicListField({ field, value, onChange }: DynamicListFieldProps) {
+  const { t } = useI18n()
   const listItems = (value as string[]) || []
   const [newItem, setNewItem] = useState('')
 
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-1">
-        {field.label}
+        {t(field.label)}
         {field.required && <span className="text-red-500 ml-1">*</span>}
       </label>
       <div className="space-y-2">
@@ -163,7 +167,7 @@ function DynamicListField({ field, value, onChange }: DynamicListFieldProps) {
             type="text"
             value={newItem}
             onChange={(e) => setNewItem(e.target.value)}
-            placeholder={field.placeholder}
+            placeholder={field.placeholder && t(field.placeholder)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && newItem.trim()) {
                 e.preventDefault()
@@ -190,7 +194,7 @@ function DynamicListField({ field, value, onChange }: DynamicListFieldProps) {
       {field.helpText && (
         <p className="mt-1 text-xs text-gray-500 flex items-center gap-1">
           <Info className="w-3 h-3" />
-          {field.helpText}
+          {t(field.helpText)}
         </p>
       )}
     </div>
@@ -198,6 +202,7 @@ function DynamicListField({ field, value, onChange }: DynamicListFieldProps) {
 }
 
 function DynamicField({ field, value, onChange }: DynamicFieldProps) {
+  const { t } = useI18n()
   const handleChange = (newValue: unknown) => {
     onChange(field.name, newValue)
   }
@@ -207,20 +212,20 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <input
             type="text"
             value={(value as string) || ''}
             onChange={(e) => handleChange(e.target.value)}
-            placeholder={field.placeholder}
+            placeholder={field.placeholder && t(field.placeholder)}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
           />
           {field.helpText && (
             <p className="mt-1 text-xs text-gray-500 flex items-center gap-1">
               <Info className="w-3 h-3" />
-              {field.helpText}
+              {t(field.helpText)}
             </p>
           )}
         </div>
@@ -230,20 +235,20 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <textarea
             value={(value as string) || ''}
             onChange={(e) => handleChange(e.target.value)}
-            placeholder={field.placeholder}
+            placeholder={field.placeholder && t(field.placeholder)}
             rows={3}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 resize-none"
           />
           {field.helpText && (
             <p className="mt-1 text-xs text-gray-500 flex items-center gap-1">
               <Info className="w-3 h-3" />
-              {field.helpText}
+              {t(field.helpText)}
             </p>
           )}
         </div>
@@ -253,7 +258,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <input
@@ -271,7 +276,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <select
@@ -279,9 +284,9 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
             onChange={(e) => handleChange(e.target.value)}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-white"
           >
-            <option value="">Select...</option>
+            <option value="">{t('Select...')}</option>
             {(field.options as string[])?.map((opt) => (
-              <option key={opt} value={opt}>{opt}</option>
+              <option key={opt} value={opt}>{t(opt, undefined, 'content')}</option>
             ))}
           </select>
         </div>
@@ -292,7 +297,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <div className="flex flex-wrap gap-2 p-3 border border-gray-200 rounded-lg min-h-[48px] bg-white">
@@ -315,14 +320,14 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                   }`}
                 >
-                  {opt}
+                  {t(opt, undefined, field.name === 'cuisine_type' ? 'cuisine' : 'content')}
                 </button>
               )
             })}
           </div>
           {selectedValues.length > 0 && (
             <p className="mt-1.5 text-xs text-gray-500">
-              {selectedValues.length} selected
+              {t('{count} selected', { count: selectedValues.length })}
             </p>
           )}
         </div>
@@ -333,7 +338,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-3">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -360,7 +365,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
                     }}
                     className="w-4 h-4 text-primary-500 rounded border-gray-300 focus:ring-primary-500 flex-shrink-0"
                   />
-                  <span className="text-sm text-gray-700 leading-tight">{opt}</span>
+                  <span className="text-sm text-gray-700 leading-tight">{t(opt, undefined, 'content')}</span>
                 </label>
               )
             })}
@@ -387,7 +392,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
                 }`} />
               </div>
             </div>
-            <span className="text-sm font-medium text-gray-700">{field.label}</span>
+            <span className="text-sm font-medium text-gray-700">{t(field.label)}</span>
           </label>
         </div>
       )
@@ -396,7 +401,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <input
@@ -413,7 +418,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {field.label}
+            {t(field.label)}
             {field.required && <span className="text-red-500 ml-1">*</span>}
           </label>
           <div className="flex gap-1">
@@ -437,7 +442,7 @@ function DynamicField({ field, value, onChange }: DynamicFieldProps) {
                 onClick={() => handleChange(0)}
                 className="ml-2 text-xs text-gray-400 hover:text-gray-600"
               >
-                Clear
+                {t('Clear')}
               </button>
             )}
           </div>
@@ -463,7 +468,8 @@ interface ListInputProps {
   placeholder?: string
 }
 
-function ListInput({ label, items, onChange, placeholder = 'Add item...' }: ListInputProps) {
+function ListInput({ label, items, onChange, placeholder }: ListInputProps) {
+  const { t } = useI18n()
   const [newItem, setNewItem] = useState('')
 
   const addItem = () => {
@@ -503,7 +509,7 @@ function ListInput({ label, items, onChange, placeholder = 'Add item...' }: List
             type="text"
             value={newItem}
             onChange={(e) => setNewItem(e.target.value)}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('Add item...')}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -518,7 +524,7 @@ function ListInput({ label, items, onChange, placeholder = 'Add item...' }: List
             className="flex items-center gap-1 px-3 py-2 text-sm text-primary-500 hover:bg-primary-500/10 rounded-lg transition-colors"
           >
             <Plus className="w-4 h-4" />
-            Add
+            {t('Add')}
           </button>
         </div>
       </div>
@@ -531,6 +537,7 @@ function ListInput({ label, items, onChange, placeholder = 'Add item...' }: List
 // =====================================================
 
 export default function ContentEditorPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = useI18n()
   const { id } = use(params)
   const router = useRouter()
   const isNew = id === 'new'
@@ -565,14 +572,15 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
     setFormData(prev => ({
       ...prev,
       variations: [
-        ...tierItems.map(t => prev.variations.find(v => v.tier === t.key) ?? emptyVariation(t.key)),
-        ...prev.variations.filter(v => !tierItems.some(t => t.key === v.tier)),
+        ...tierItems.map(x => prev.variations.find(v => v.tier === x.key) ?? emptyVariation(x.key)),
+        ...prev.variations.filter(v => !tierItems.some(x => x.key === v.tier)),
       ],
     }))
-    setActiveTier(prev => (prev && tierItems.some(t => t.key === prev)) ? prev : tierItems[0].key)
+    setActiveTier(prev => (prev && tierItems.some(x => x.key === prev)) ? prev : tierItems[0].key)
   }, [tierItems])
-  const tierTabs = [...tierItems.map(t => t.key), ...formData.variations.map(v => v.tier).filter(k => !tierItems.some(t => t.key === k))]
-  const tierLabel = (key: string) => allTiers.find(t => t.key === key)?.label ?? key
+  const tierTabs = [...tierItems.map(x => x.key), ...formData.variations.map(v => v.tier).filter(k => !tierItems.some(x => x.key === k))]
+  const tierLabel = (key: string) => t(allTiers.find(x => x.key === key)?.label ?? key)
+  const tip = TIER_TIPS[ladderIndex(tierPosition(allTiers, activeTier), tierItems.length)]
   const tierIcon = (key: string) => TIER_ICONS[ladderIndex(tierPosition(allTiers, key), tierItems.length)] ?? Star
 
   const [tagInput, setTagInput] = useState('')
@@ -717,7 +725,7 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
   // Save content
   const handleSave = async () => {
     if (!formData.name || !formData.category_id) {
-      showToast('error', 'Please fill in required fields')
+      showToast('error', t('Please fill in required fields'))
       return
     }
 
@@ -742,11 +750,11 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
         router.push('/settings/content-library')
       } else {
         const error = await res.json()
-        showToast('error', error.message || 'Error saving content')
+        showToast('error', t(error.message || 'Error saving content'))
       }
     } catch (error) {
       console.error('Error saving:', error)
-      showToast('error', 'Error saving content')
+      showToast('error', t('Error saving content'))
     } finally {
       setSaving(false)
     }
@@ -784,10 +792,10 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
             </Link>
             <div>
               <h1 className="text-2xl font-semibold text-gray-900">
-                {isNew ? 'New Content' : formData.name}
+                {isNew ? t('New Content') : formData.name}
               </h1>
               <p className="text-sm text-gray-500">
-                {formData.variations.filter(v => v.description).length}/4 tier variations
+                {t('{count}/4 tier variations', { count: formData.variations.filter(v => v.description).length })}
               </p>
             </div>
           </div>
@@ -801,7 +809,7 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
             ) : (
               <Save className="w-4 h-4" />
             )}
-            Save
+            {t('Save')}
           </button>
         </div>
       </div>
@@ -815,14 +823,14 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <h2 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
                 <span className="w-6 h-6 bg-gray-100 rounded flex items-center justify-center"><FileText className="w-4 h-4 text-gray-500" /></span>
-                Basic Information
+                {t('Basic Information')}
               </h2>
 
               <div className="space-y-4">
                 {/* Category */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Category <span className="text-red-500">*</span>
+                    {t('Category')} <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={formData.category_id}
@@ -833,9 +841,9 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                     }))}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 bg-white"
                   >
-                    <option value="">Select category...</option>
+                    <option value="">{t('Select category...')}</option>
                     {categories.map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      <option key={cat.id} value={cat.id}>{t(cat.name)}</option>
                     ))}
                   </select>
                 </div>
@@ -843,20 +851,20 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                 {/* Name */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Name <span className="text-red-500">*</span>
+                    {t('Name')} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder="e.g., Pyramids of Giza"
+                    placeholder={t('e.g., Pyramids of Giza')}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                   />
                 </div>
 
                 {/* Slug */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Slug</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Slug')}</label>
                   <input
                     type="text"
                     value={formData.slug}
@@ -867,11 +875,11 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
 
                 {/* Short Description */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Short Description</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Short Description')}</label>
                   <textarea
                     value={formData.short_description}
                     onChange={(e) => setFormData(prev => ({ ...prev, short_description: e.target.value }))}
-                    placeholder="Brief summary for listings..."
+                    placeholder={t('Brief summary for listings...')}
                     rows={3}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 resize-none"
                   />
@@ -880,12 +888,12 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                 {/* Location - Show for most categories */}
                 {categorySchema?.slug !== 'phrases-expressions' && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Location')}</label>
                     <input
                       type="text"
                       value={formData.location}
                       onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
-                      placeholder="e.g., Giza, Cairo"
+                      placeholder={t('e.g., Giza, Cairo')}
                       className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                     />
                   </div>
@@ -893,7 +901,7 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
 
                 {/* Tags */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Tags</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('Tags')}</label>
                   <div className="flex flex-wrap gap-2 mb-2">
                     {formData.tags.map((tag, index) => (
                       <span
@@ -925,7 +933,7 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                           addTag()
                         }
                       }}
-                      placeholder="Add tag..."
+                      placeholder={t('Add tag...')}
                       className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                     />
                     <button
@@ -950,7 +958,7 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                       return <IconComponent className="w-4 h-4 text-primary-500" />
                     })()}
                   </span>
-                  {categorySchema.label} Details
+                  {t('{category} Details', { category: t(categorySchema.label) })}
                 </h2>
 
                 <div className="space-y-6">
@@ -1004,13 +1012,13 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                     {/* Title */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Title (Optional)
+                        {t('Title (Optional)')}
                       </label>
                       <input
                         type="text"
                         value={currentVariation.title}
                         onChange={(e) => updateVariation('title', e.target.value)}
-                        placeholder={`${tierLabel(activeTier)} experience title...`}
+                        placeholder={t('{tier} experience title...', { tier: tierLabel(activeTier) })}
                         className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                       />
                     </div>
@@ -1018,49 +1026,49 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
                     {/* Description */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Description <span className="text-red-500">*</span>
+                        {t('Description')} <span className="text-red-500">*</span>
                       </label>
                       <textarea
                         value={currentVariation.description}
                         onChange={(e) => updateVariation('description', e.target.value)}
-                        placeholder={`How you describe this at the ${tierLabel(activeTier)} tier...`}
+                        placeholder={t('How you describe this at the {tier} tier...', { tier: tierLabel(activeTier) })}
                         rows={6}
                         className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 resize-none"
                       />
                       <p className="mt-1 text-xs text-gray-500">
-                        {currentVariation.description.length} characters
+                        {t('{count} characters', { count: currentVariation.description.length })}
                       </p>
                     </div>
 
                     {/* Highlights - Show if schema allows */}
                     {categorySchema?.tierConfig.showHighlights !== false && (
                       <ListInput
-                        label="Highlights"
+                        label={t('Highlights')}
                         items={currentVariation.highlights}
                         onChange={(items) => updateVariation('highlights', items)}
-                        placeholder="Add highlight..."
+                        placeholder={t('Add highlight...')}
                       />
                     )}
 
                     {/* Inclusions - Only show if schema allows */}
                     {categorySchema?.tierConfig.showInclusions && (
                       <ListInput
-                        label="Inclusions"
+                        label={t('Inclusions')}
                         items={currentVariation.inclusions}
                         onChange={(items) => updateVariation('inclusions', items)}
-                        placeholder="Add inclusion..."
+                        placeholder={t('Add inclusion...')}
                       />
                     )}
 
                     {/* Internal Notes */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Internal Notes
+                        {t('Internal Notes')}
                       </label>
                       <textarea
                         value={currentVariation.internal_notes}
                         onChange={(e) => updateVariation('internal_notes', e.target.value)}
-                        placeholder="Notes for your team (not shown in itineraries)..."
+                        placeholder={t('Notes for your team (not shown in itineraries)...')}
                         rows={3}
                         className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 resize-none bg-amber-50/50"
                       />
@@ -1073,10 +1081,10 @@ export default function ContentEditorPage({ params }: { params: Promise<{ id: st
             {/* Tips Card */}
             <div className="mt-6 bg-primary-500/5 rounded-xl border border-primary-500/20 p-6">
               <h3 className="text-sm font-semibold text-primary-500 mb-2 flex items-center gap-1.5">
-                <Lightbulb className="w-4 h-4" /> Tier Writing Tips
+                <Lightbulb className="w-4 h-4" /> {t('Tier Writing Tips')}
               </h3>
               <div className="text-sm text-gray-600 space-y-2">
-                {TIER_TIPS[ladderIndex(tierPosition(allTiers, activeTier), tierItems.length)]}
+                <p><SentenceWith text={t(tip.text)} parts={{ focus: <strong>{t(tip.focus)}</strong> }} /></p>
               </div>
             </div>
           </div>

@@ -8,19 +8,24 @@ export { PREFERRED_FIRST } from '@/lib/currency'
 // knows every ISO code in the reader's language; the static list in
 // lib/currency.ts covers runtimes without it.
 
-let names: Intl.DisplayNames | null | undefined
-function displayNames(): Intl.DisplayNames | null {
-  if (names !== undefined) return names
-  try {
-    names = new Intl.DisplayNames(undefined, { type: 'currency' })
-  } catch {
-    names = null
+const names = new Map<string, Intl.DisplayNames | null>()
+function displayNames(locale?: string): Intl.DisplayNames | null {
+  const key = locale ?? ''
+  let known = names.get(key)
+  if (known === undefined) {
+    try {
+      known = new Intl.DisplayNames(locale, { type: 'currency' })
+    } catch {
+      known = null
+    }
+    names.set(key, known)
   }
-  return names
+  return known
 }
 
-export function currencyName(code: string): string {
-  const fromIntl = displayNames()?.of(code)
+/** `locale`: a language to say it in; the browser's own when left out. */
+export function currencyName(code: string, locale?: string): string {
+  const fromIntl = displayNames(locale)?.of(code)
   if (fromIntl && fromIntl !== code) return fromIntl.charAt(0).toUpperCase() + fromIntl.slice(1)
   return CURRENCY_NAMES[code as CurrencyCode] ?? code
 }

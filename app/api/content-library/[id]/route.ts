@@ -4,6 +4,7 @@
 // 📁 COPY TO: app/api/content-library/[id]/route.ts
 // =====================================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { gateRole } from '@/lib/api-role-gate'
 import { createServerClient } from '@supabase/ssr'
@@ -51,7 +52,7 @@ export async function GET(
 
     if (error) {
       if (error.code === 'PGRST116') {
-        return NextResponse.json({ error: 'Content not found' }, { status: 404 })
+        return NextResponse.json({ error: msg('Content not found') }, { status: 404 })
       }
       console.error('Error fetching content:', error)
       return NextResponse.json({ error: error.message }, { status: 500 })
@@ -70,7 +71,7 @@ export async function GET(
   } catch (error) {
     console.error('Content GET error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -223,7 +224,7 @@ export async function PUT(
   } catch (error) {
     console.error('Content PUT error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -276,7 +277,7 @@ export async function PATCH(
   } catch (error) {
     console.error('Content PATCH error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
@@ -314,7 +315,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Content DELETE error:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: msg('Internal server error') },
       { status: 500 }
     )
   }
