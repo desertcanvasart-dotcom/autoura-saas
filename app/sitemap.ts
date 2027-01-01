@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { listPublishedPosts } from '@/lib/blog/posts'
 import { SITE_URL } from '@/lib/seo/site'
+import { SITE_PAGES, siteAlternates, sitePath, type SiteLanguage } from '@/lib/site/paths'
 import { CATEGORIES } from './(public)/docs/toc'
 
 // Marketing pages only — the app and traveller share links are not for
@@ -12,11 +13,26 @@ import { CATEGORIES } from './(public)/docs/toc'
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const top = ['', '/pricing', '/about', '/demo', '/contact', '/integrations', '/docs', '/blog'].map((p) => ({
+  // A page that exists in several languages names them all (hreflang), on
+  // every one of its addresses.
+  const languagesOf = (path: string) => {
+    const all = siteAlternates(path)
+    return all ? { alternates: { languages: Object.fromEntries(Object.entries(all).map(([l, p]) => [l, `${SITE_URL}${p === '/' ? '' : p}`])) } } : {}
+  }
+  const english = ['', '/pricing', '/about', '/demo', '/contact', '/integrations', '/docs', '/blog'].map((p) => ({
     url: `${SITE_URL}${p}`,
     changeFrequency: 'weekly' as const,
     priority: p === '' ? 1 : 0.8,
+    ...languagesOf(p || '/'),
   }))
+  const translated = (Object.keys(SITE_PAGES) as Array<Exclude<SiteLanguage, 'en'>>).flatMap(language =>
+    SITE_PAGES[language].map(path => ({
+      url: `${SITE_URL}${sitePath(path, language)}`,
+      changeFrequency: 'weekly' as const,
+      priority: path === '/' ? 1 : 0.8,
+      ...languagesOf(path),
+    })))
+  const top = [...english, ...translated]
   const legal = ['/privacy', '/terms', '/data-deletion'].map((p) => ({
     url: `${SITE_URL}${p}`,
     changeFrequency: 'yearly' as const,

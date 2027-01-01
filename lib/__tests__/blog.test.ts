@@ -130,6 +130,7 @@ describe('wiring', () => {
   })
 
   it('the landing page links to the blog', () => {
-    expect(read('app/page.tsx').match(/href="\/blog"/g)?.length).toBe(3)
+    // to(): the page's address in the visitor's language (lib/site/paths).
+    expect(read('app/page.tsx').match(/href=\{to\('\/blog'\)\}/g)?.length).toBe(3)
   })
 })

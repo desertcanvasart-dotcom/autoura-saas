@@ -98,8 +98,11 @@ function store(language: UiLanguage) {
   try { localStorage.setItem(STORED, language) } catch { /* storage blocked */ }
 }
 
-/** `enabled` is false on pages that are not the staff app: they stay English. */
-export function LanguageProvider({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
+/**
+ * `enabled` is false on pages that are not the staff app: they stay English.
+ * `pageLanguage` is the language of a public site page that has its own (/es).
+ */
+export function LanguageProvider({ enabled, pageLanguage = 'en', children }: { enabled: boolean; pageLanguage?: string; children: React.ReactNode }) {
   const { user } = useAuth()
   const { tenant } = useTenant()
   const personal: unknown = user?.user_metadata?.ui_language
@@ -134,7 +137,9 @@ export function LanguageProvider({ enabled, children }: { enabled: boolean; chil
     return () => { live = false }
   }, [wanted])
 
-  useEffect(() => { document.documentElement.lang = current.language }, [current.language])
+  useEffect(() => {
+    document.documentElement.lang = enabled ? current.language : pageLanguage
+  }, [enabled, current.language, pageLanguage])
 
   // Each title this screen translated, to put the English back with the language.
   const titles = useRef(new Map<string, string>())

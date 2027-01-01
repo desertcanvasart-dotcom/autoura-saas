@@ -10,7 +10,7 @@ describe('how we say we are a Tech Provider', () => {
 
   it('says on the home page that the number is the agency’s own, and never as Meta’s recommendation', () => {
     const home = readFileSync('app/page.tsx', 'utf8')
-    expect(home.match(/\{TECH_PROVIDER\}/g)).toHaveLength(2) // the label and the section
+    expect(home.match(/\{w\(TECH_PROVIDER\)\}/g)).toHaveLength(2) // the label and the section, in the page's language
     expect(home).toContain('id="whatsapp"')
     expect(home).not.toMatch(/meta partner|(approved|recommended|reviewed|certified) by meta/i)
   })

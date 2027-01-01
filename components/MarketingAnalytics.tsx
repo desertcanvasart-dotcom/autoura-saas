@@ -1,6 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { siteLanguageOf } from '@/lib/site/paths'
+
+// The banner's words on a page of the site that is in Spanish (lib/site/paths).
+// Three sentences, kept here: the banner sits outside the pages and their lists.
+const WORDS = {
+  en: { text: 'We use analytics cookies to understand how visitors use our site. No tracking happens unless you accept.', decline: 'Decline', accept: 'Accept' },
+  es: { text: 'Usamos cookies de analítica para entender cómo se usa nuestro sitio. No hay ningún seguimiento si no aceptas.', decline: 'Rechazar', accept: 'Aceptar' },
+} as const
 
 // Consent-aware marketing analytics (GA4 + Google Tag Manager), public
 // pages only.
@@ -115,6 +123,7 @@ export default function MarketingAnalytics() {
   // Banner shows if ANY tag platform is configured for this build.
   if ((!GA_ID && !GTM_ID) || consent === 'loading' || consent !== 'unset') return null
 
+  const words = WORDS[siteLanguageOf(pathname)]
   const decide = (choice: 'granted' | 'denied') => {
     localStorage.setItem(CONSENT_KEY, choice)
     setConsent(choice)
@@ -126,21 +135,20 @@ export default function MarketingAnalytics() {
     // above it on a phone, in the other corner on a computer.
     <div className="fixed bottom-24 left-4 right-4 sm:bottom-4 sm:right-auto sm:max-w-sm z-50 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
       <p className="text-sm text-gray-700 mb-3">
-        We use analytics cookies to understand how visitors use our site.
-        No tracking happens unless you accept.
+        {words.text}
       </p>
       <div className="flex gap-2 justify-end">
         <button
           onClick={() => decide('denied')}
           className="px-3 py-1.5 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
         >
-          Decline
+          {words.decline}
         </button>
         <button
           onClick={() => decide('granted')}
           className="px-3 py-1.5 text-sm text-white bg-primary-500 rounded-lg hover:bg-[#55683c]"
         >
-          Accept
+          {words.accept}
         </button>
       </div>
     </div>
