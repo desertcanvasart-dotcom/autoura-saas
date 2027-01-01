@@ -85,7 +85,7 @@ export default async function SupplierHomePage() {
             <h2 className="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2">{a.data.operatorName}</h2>
             <SupplierAgencyView
               data={a.data}
-              answerUrl="/api/supplier-account/lines"
+              answerUrl="/api/supplier-account/lines/{line}"
               daysOffUrl="/api/supplier-account/days-off"
               daysOffBody={{ link_id: a.link.id }}
             />

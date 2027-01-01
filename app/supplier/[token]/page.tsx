@@ -47,7 +47,7 @@ export default async function SupplierPage({ params }: Props) {
       <div className="max-w-md mx-auto px-4 py-6">
         <SupplierAgencyView
           data={data}
-          answerUrl={`/api/supplier-page/${token}/lines`}
+          answerUrl={`/api/supplier-page/${token}/lines/{line}`}
           daysOffUrl={`/api/supplier-page/${token}/days-off`}
         />
         <p className="mt-8 text-xs text-gray-500"><Say text={msg('Work with several agencies on Autoura? {link} to see them all in one place.')} parts={{ link: <a href="/supplier-login" className="underline"><Say text={msg('Sign in')} /></a> }} /></p>

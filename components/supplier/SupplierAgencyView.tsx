@@ -29,7 +29,7 @@ export default function SupplierAgencyView({
   daysOffBody,
 }: {
   data: SupplierAgencyData
-  /** Where a tap on a line posts: this, then the line. */
+  /** Where a tap on a line posts, with {line} for the line's id. */
   answerUrl: string
   daysOffUrl: string
   /** Added to every days-off request (the inbox names the agency). */
@@ -59,7 +59,7 @@ export default function SupplierAgencyView({
           {!answerable && (l.plate || l.guideName) && <p>{l.plate ? t('Car: {plate}', { plate: l.plate }) : t('Guide: {name}', { name: l.guideName ?? '' })}{l.driverNote ? ` · ${t('Driver: {name}', { name: l.driverNote })}` : ''}</p>}
         </div>
       </div>
-      {answerable && <ReplyButtons token="" view={asView(l, operatorName, supplierName)} endpoint={`${answerUrl}/${l.id}`} />}
+      {answerable && <ReplyButtons token="" view={asView(l, operatorName, supplierName)} endpoint={answerUrl.replace('{line}', l.id)} />}
     </li>
   )
 
