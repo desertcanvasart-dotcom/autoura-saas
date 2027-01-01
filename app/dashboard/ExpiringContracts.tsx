@@ -17,6 +17,8 @@ import {
   type ContractDocumentType,
   type ContractStatus,
 } from '@/lib/supplier-contracts'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 interface Item {
   id: string
@@ -30,12 +32,13 @@ interface Item {
   href: string
 }
 
-function fmtDate(d: string) {
+function fmtDate(d: string, locale: string) {
   const dt = new Date(`${d.slice(0, 10)}T00:00:00`)
-  return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export default function ExpiringContracts() {
+  const { t, tn, locale } = useI18n()
   const [items, setItems] = useState<Item[]>([])
   const [today, setToday] = useState('')
   const [horizon, setHorizon] = useState(60)
@@ -71,19 +74,19 @@ export default function ExpiringContracts() {
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
           <FileSignature className="w-4 h-4 text-amber-500" />
-          Supplier contracts
+          {t('Supplier contracts')}
           {expired > 0 && (
             <span className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded px-1.5 py-0.5">
-              {expired} expired
+              {tn(expired, { one: '{count} expired', other: '{count} expired' })}
             </span>
           )}
           {expiring > 0 && (
             <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
-              {expiring} expiring
+              {t('{count} expiring', { count: expiring })}
             </span>
           )}
         </h2>
-        <span className="text-xs text-gray-400">Next {horizon} days</span>
+        <span className="text-xs text-gray-400">{t('Next {count} days', { count: horizon })}</span>
       </div>
 
       {state === 'loading' ? (
@@ -92,14 +95,15 @@ export default function ExpiringContracts() {
         </div>
       ) : state === 'failed' ? (
         <p className="text-xs text-gray-500">
-          This check couldn’t run just now. Everything else on the dashboard is unaffected.
+          {t('This check couldn’t run just now. Everything else on the dashboard is unaffected.')}
         </p>
       ) : items.length === 0 ? (
         <div className="flex items-center gap-2 py-3">
           <CheckCircle2 className="w-4 h-4 text-green-600" />
           <p className="text-sm text-gray-600">
-            No supplier contracts run out in the next {horizon} days.{' '}
-            <Link href="/suppliers" className="text-primary-600 hover:underline">Add validity dates</Link> to the contracts you upload and they show up here.
+            {t('No supplier contracts run out in the next {count} days.', { count: horizon })}{' '}
+            <SentenceWith text={t('{link} to the contracts you upload and they show up here.')}
+              parts={{ link: <Link href="/suppliers" className="text-primary-600 hover:underline">{t('Add validity dates')}</Link> }} />
           </p>
         </div>
       ) : (
@@ -112,16 +116,16 @@ export default function ExpiringContracts() {
                   <FileSignature className={`w-4 h-4 mt-0.5 shrink-0 ${lapsed ? 'text-red-600' : 'text-amber-500'}`} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-gray-900 truncate">
-                      {item.supplier?.name ?? 'Supplier'}
+                      {item.supplier?.name ?? t('Supplier')}
                       {item.property?.name && <span className="text-gray-500"> · {item.property.name}</span>}
                     </p>
                     <p className="text-xs text-gray-500 truncate">
-                      {CONTRACT_DOCUMENT_TYPE_LABELS[item.documentType as ContractDocumentType] ?? item.documentType}: {item.title}
-                      {' · '}{today ? describeExpiry(today, item.validTo) : ''} ({fmtDate(item.validTo)})
+                      {t(CONTRACT_DOCUMENT_TYPE_LABELS[item.documentType as ContractDocumentType] ?? item.documentType)}: {item.title}
+                      {' · '}{today ? describeExpiry(today, item.validTo, { t, tn }) : ''} ({fmtDate(item.validTo, locale)})
                     </p>
                   </div>
                   <span className={`text-xs uppercase tracking-wide rounded px-1.5 py-0.5 shrink-0 border ${lapsed ? 'text-red-700 bg-red-50 border-red-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}>
-                    {lapsed ? 'expired' : `${item.daysLeft}d`}
+                    {lapsed ? t('expired') : t('{n}d', { n: item.daysLeft })}
                   </span>
                 </Link>
               </li>

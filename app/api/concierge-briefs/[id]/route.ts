@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { markTeamNotificationsRead } from '@/lib/notifications'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
@@ -16,7 +17,7 @@ export async function GET(
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Not authenticated') }, { status: 401 })
     }
 
     const { data, error } = await supabase
@@ -26,13 +27,13 @@ export async function GET(
       .single()
 
     if (error) {
-      return NextResponse.json({ success: false, error: 'Brief not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Brief not found') }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in concierge-brief GET:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -48,7 +49,7 @@ export async function PATCH(
     const authResult = await requireAuth()
     if (authResult.error || !authResult.supabase) {
       return NextResponse.json(
-        { success: false, error: authResult.error || 'Authentication failed' },
+        { success: false, error: authResult.error || msg('Authentication failed') },
         { status: authResult.status || 401 }
       )
     }
@@ -74,11 +75,11 @@ export async function PATCH(
 
     if (error) {
       console.error('Error updating concierge brief:', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to update brief' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to update brief') }, { status: 500 })
     }
 
     if (!data) {
-      return NextResponse.json({ success: false, error: 'Brief not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Brief not found') }, { status: 404 })
     }
 
     // Picked up (or answered, or archived) by one = no longer new for anyone.
@@ -87,7 +88,7 @@ export async function PATCH(
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error in concierge-briefs PATCH:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -107,13 +108,13 @@ export async function DELETE(
     const authResult = await requireAuth()
     if (authResult.error || !authResult.supabase) {
       return NextResponse.json(
-        { success: false, error: authResult.error || 'Authentication failed' },
+        { success: false, error: authResult.error || msg('Authentication failed') },
         { status: authResult.status || 401 }
       )
     }
     if (!['owner', 'admin', 'manager'].includes(authResult.role || '')) {
       return NextResponse.json(
-        { success: false, error: 'Only a manager or admin can delete a lead' },
+        { success: false, error: msg('Only a manager or admin can delete a lead') },
         { status: 403 }
       )
     }
@@ -127,17 +128,17 @@ export async function DELETE(
       .select('id')
     if (error) {
       console.error('Error deleting concierge brief:', error.message)
-      return NextResponse.json({ success: false, error: 'Failed to delete the lead' }, { status: 500 })
+      return NextResponse.json({ success: false, error: msg('Failed to delete the lead') }, { status: 500 })
     }
     // Zero rows = RLS refused it; never report a delete that did not happen.
     if (!deleted || deleted.length === 0) {
-      return NextResponse.json({ success: false, error: 'The lead could not be deleted' }, { status: 403 })
+      return NextResponse.json({ success: false, error: msg('The lead could not be deleted') }, { status: 403 })
     }
 
     await markTeamNotificationsRead(`concierge:${id}`)
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error in concierge-briefs DELETE:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

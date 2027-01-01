@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { bareAddress } from '@/lib/email/office-addresses'
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({} as Record<string, unknown>))
   const sender = bareAddress(typeof body.sender_email === 'string' ? body.sender_email : '')
   if (!sender.includes('@')) {
-    return NextResponse.json({ success: false, error: 'A sender email address is required' }, { status: 400 })
+    return NextResponse.json({ success: false, error: msg('A sender email address is required') }, { status: 400 })
   }
 
   const { error } = await auth.supabase!

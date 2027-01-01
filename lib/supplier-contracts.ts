@@ -9,7 +9,7 @@
 // The bucket is PRIVATE (migration 332). Nothing here ever builds a public
 // URL; reads are short-lived signed URLs issued behind a staff session.
 
-import { msg } from '@/lib/i18n/core'
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
 import { safeKeySegment } from '@/lib/storage-key'
 import { sniffType } from '@/lib/portal/traveller-documents'
 
@@ -208,11 +208,11 @@ export function contractsExpiryWindow(today: string): { from: string; to: string
 }
 
 /** "Expires in 12 days", "Expires today", "Expired 3 days ago". */
-export function describeExpiry(today: string, validTo: string): string {
+export function describeExpiry(today: string, validTo: string, { t, tn }: Words = ENGLISH): string {
   const n = daysUntil(today, validTo)
-  if (n === 0) return 'Expires today'
-  if (n === 1) return 'Expires tomorrow'
-  if (n > 1) return `Expires in ${n} days`
-  if (n === -1) return 'Expired yesterday'
-  return `Expired ${-n} days ago`
+  if (n === 0) return t('Expires today')
+  if (n === 1) return t('Expires tomorrow')
+  if (n > 1) return tn(n, { one: 'Expires in {count} day', other: 'Expires in {count} days' })
+  if (n === -1) return t('Expired yesterday')
+  return tn(-n, { one: 'Expired {count} day ago', other: 'Expired {count} days ago' })
 }

@@ -115,7 +115,7 @@ describe('the reminder', () => {
     ], '2027-03-07')
     expect(items.map(i => i.severity)).toEqual(['soon', 'urgent', 'urgent'])
     expect(items[0].href).toBe('/bookings/b1?tab=cash')
-    expect(items.map(describeItem)).toEqual([
+    expect(items.map(i => describeItem(i))).toEqual([
       'Trip cash not settled: Ahmed has EGP 800 left',
       'Trip cash: Mona spent USD 12 more than given (and 1 more)',
       'Trip cash not settled: Sara',

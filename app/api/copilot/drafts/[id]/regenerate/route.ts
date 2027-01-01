@@ -1,6 +1,7 @@
 // POST /api/copilot/drafts/[id]/regenerate — generate a fresh draft for the
 // same inbound, optionally with an operator instruction. Reuses our existing
 // generateDraftReplies engine (RAG + tone), recording parent_draft_id.
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { messagesDenied } from '@/lib/api-role-gate'
 import { requireAuth } from '@/lib/supabase-server'
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', id)
       .single()
     if (dErr || !draft || draft.tenant_id !== tenant_id) {
-      return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Draft not found') }, { status: 404 })
     }
 
     const { data: thread, error: tErr } = await supabase
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('id', draft.thread_id)
       .single()
     if (tErr || !thread) {
-      return NextResponse.json({ success: false, error: 'Thread not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Thread not found') }, { status: 404 })
     }
 
     const channel = thread.channel === 'whatsapp' || thread.channel === 'email' ? thread.channel : null
@@ -59,12 +60,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     })
 
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error || 'Regeneration failed' }, { status: 500 })
+      return NextResponse.json({ success: false, error: result.error || msg('Regeneration failed') }, { status: 500 })
     }
 
     return NextResponse.json({ success: true, drafts: result.drafts || [] })
   } catch (e: any) {
     console.error('copilot draft regenerate error:', e?.message)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

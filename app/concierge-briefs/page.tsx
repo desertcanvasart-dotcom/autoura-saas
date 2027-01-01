@@ -27,6 +27,8 @@ import { useRole } from '@/hooks/useRole'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
 import { showToast } from '@/app/contexts/ToastContext'
 import { normalizeClientStage, clientStageBadge, clientStageLabel } from '@/lib/client-stage'
+import { msg, type Words } from '@/lib/i18n/core'
+import { useI18n, type I18n } from '@/components/i18n/LanguageProvider'
 
 interface Brief {
   id: string
@@ -97,9 +99,9 @@ interface WebsiteEnquiry {
 }
 
 /** "/cairo-private-day-tours" from a full address — the page, not the site. */
-function pagePath(url: string | null): string {
+function pagePath(url: string | null, t: Words['t']): string {
   if (!url) return ''
-  try { const u = new URL(url); return u.pathname === '/' ? 'Home page' : u.pathname } catch { return url }
+  try { const u = new URL(url); return u.pathname === '/' ? t('Home page') : u.pathname } catch { return url }
 }
 
 function enquiryDates(d: WebsiteEnquiry['dates']): string {
@@ -112,42 +114,42 @@ type SourceKey = 'all' | 'concierge' | 'email' | 'whatsapp' | 'website'
 type StageKey = 'lead' | 'active' | 'all'
 
 const SOURCES: { key: SourceKey; label: string; icon?: typeof Mail }[] = [
-  { key: 'all', label: 'All sources' },
-  { key: 'concierge', label: 'AI Concierge', icon: ConciergeBell },
-  { key: 'email', label: 'Email', icon: Mail },
-  { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
-  { key: 'website', label: 'Website', icon: Globe },
+  { key: 'all', label: msg('All sources') },
+  { key: 'concierge', label: msg('AI Concierge'), icon: ConciergeBell },
+  { key: 'email', label: msg('Email'), icon: Mail },
+  { key: 'whatsapp', label: msg('WhatsApp'), icon: MessageCircle },
+  { key: 'website', label: msg('Website'), icon: Globe },
 ]
 
 const SOURCE_TAG: Record<Exclude<SourceKey, 'all'>, { label: string; icon: typeof Mail }> = {
-  concierge: { label: 'AI Concierge', icon: ConciergeBell },
-  email: { label: 'Email', icon: Mail },
-  whatsapp: { label: 'WhatsApp', icon: MessageCircle },
-  website: { label: 'Website', icon: Globe },
+  concierge: { label: msg('AI Concierge'), icon: ConciergeBell },
+  email: { label: msg('Email'), icon: Mail },
+  whatsapp: { label: msg('WhatsApp'), icon: MessageCircle },
+  website: { label: msg('Website'), icon: Globe },
 }
 
 // Lead → Customer is the client's stage (lib/client-stage): a first booking
 // promotes them, in the database. A brief with no client yet is a lead.
 const STAGES: { key: StageKey; label: string }[] = [
-  { key: 'lead', label: 'Leads' },
-  { key: 'active', label: 'Became customers' },
-  { key: 'all', label: 'Everyone' },
+  { key: 'lead', label: msg('Leads') },
+  { key: 'active', label: msg('Became customers') },
+  { key: 'all', label: msg('Everyone') },
 ]
 
 type StatusKey = 'needs_review' | 'in_progress' | 'responded' | 'archived'
 
 const STATUS: Record<StatusKey, { label: string; badge: string; dot: string }> = {
-  needs_review: { label: 'Needs Review', badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
-  in_progress: { label: 'In Progress', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
-  responded: { label: 'Responded', badge: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
-  archived: { label: 'Archived', badge: 'bg-gray-100 text-gray-500', dot: 'bg-gray-400' },
+  needs_review: { label: msg('Needs Review'), badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  in_progress: { label: msg('In Progress'), badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
+  responded: { label: msg('Responded'), badge: 'bg-green-100 text-green-700', dot: 'bg-green-500' },
+  archived: { label: msg('Archived'), badge: 'bg-gray-100 text-gray-500', dot: 'bg-gray-400' },
 }
 
 const ACTIONS: Record<StatusKey, { to: StatusKey; label: string; primary?: boolean }[]> = {
-  needs_review: [{ to: 'in_progress', label: 'Start review', primary: true }, { to: 'archived', label: 'Archive' }],
-  in_progress: [{ to: 'responded', label: 'Mark responded', primary: true }, { to: 'archived', label: 'Archive' }],
-  responded: [{ to: 'needs_review', label: 'Reopen' }, { to: 'archived', label: 'Archive' }],
-  archived: [{ to: 'needs_review', label: 'Reopen', primary: true }],
+  needs_review: [{ to: 'in_progress', label: msg('Start review'), primary: true }, { to: 'archived', label: msg('Archive') }],
+  in_progress: [{ to: 'responded', label: msg('Mark responded'), primary: true }, { to: 'archived', label: msg('Archive') }],
+  responded: [{ to: 'needs_review', label: msg('Reopen') }, { to: 'archived', label: msg('Archive') }],
+  archived: [{ to: 'needs_review', label: msg('Reopen'), primary: true }],
 }
 
 const SLA_BADGE: Record<SlaLevel, string> = {
@@ -159,45 +161,48 @@ const SLA_BADGE: Record<SlaLevel, string> = {
 }
 
 const TABS: { key: 'all' | StatusKey; label: string }[] = [
-  { key: 'needs_review', label: 'Needs Review' },
-  { key: 'in_progress', label: 'In Progress' },
-  { key: 'responded', label: 'Responded' },
-  { key: 'archived', label: 'Archived' },
-  { key: 'all', label: 'All' },
+  { key: 'needs_review', label: msg('Needs Review') },
+  { key: 'in_progress', label: msg('In Progress') },
+  { key: 'responded', label: msg('Responded') },
+  { key: 'archived', label: msg('Archived') },
+  { key: 'all', label: msg('All') },
 ]
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, { t, locale, language }: Pick<I18n, 't' | 'locale' | 'language'>): string {
   const d = new Date(iso).getTime()
   const mins = Math.floor((Date.now() - d) / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
+  if (mins < 1) return t('just now')
+  if (mins < 60) return t('{n}m ago', { n: mins })
   const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
+  if (hrs < 24) return t('{n}h ago', { n: hrs })
   const days = Math.floor(hrs / 24)
-  if (days < 30) return `${days}d ago`
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (days < 30) return t('{n}d ago', { n: days })
+  return new Date(iso).toLocaleDateString(language === 'en' ? undefined : locale, { month: 'short', day: 'numeric' })
 }
 
 function SourceTag({ k }: { k: Exclude<SourceKey, 'all'> }) {
-  const t = SOURCE_TAG[k]
-  const Icon = t.icon
+  const { t } = useI18n()
+  const tag = SOURCE_TAG[k]
+  const Icon = tag.icon
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">
-      <Icon className="h-3 w-3" /> {t.label}
+      <Icon className="h-3 w-3" /> {t(tag.label)}
     </span>
   )
 }
 
 function StageBadge({ status }: { status: string | null | undefined }) {
+  const { t } = useI18n()
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${clientStageBadge(status)}`}>
       {normalizeClientStage(status) === 'active' && <Star className="h-3 w-3" />}
-      {clientStageLabel(status)}
+      {t(clientStageLabel(status), undefined, 'client')}
     </span>
   )
 }
 
 export default function ConciergeBriefsPage() {
+  const { t, tn, language, locale } = useI18n()
   const [briefs, setBriefs] = useState<Brief[]>([])
   const [clientLeads, setClientLeads] = useState<ClientLead[]>([])
   const [loading, setLoading] = useState(true)
@@ -245,16 +250,16 @@ export default function ConciergeBriefsPage() {
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        showToast('error', data.error || 'Could not update the lead')
+        showToast('error', t(data.error || 'Could not update the lead'))
         return false
       }
       setBriefs(prev => prev.map(b => (b.id === id ? { ...b, review_status: to } : b)))
       requestBadgeRefresh() // the sidebar's "needs review" count follows now
-      if (to === 'archived') showToast('success', 'Lead archived — find it under AI Concierge → Archived')
+      if (to === 'archived') showToast('success', t('Lead archived — find it under AI Concierge → Archived'))
       return true
     } catch (e) {
       console.error('Error updating brief:', e)
-      showToast('error', 'Could not update the lead')
+      showToast('error', t('Could not update the lead'))
       return false
     } finally {
       setUpdating(null)
@@ -266,10 +271,10 @@ export default function ConciergeBriefsPage() {
   const deleteBrief = async (id: string): Promise<boolean> => {
     const lead = briefs.find(b => b.id === id)
     const ok = await confirm({
-      title: 'Delete this lead permanently?',
-      message: `${lead?.visitor_name || 'This lead'} will be removed for good, with its conversation history. The CRM client it created stays in Clients.`,
-      confirmText: 'Delete permanently',
-      cancelText: 'Cancel',
+      title: t('Delete this lead permanently?'),
+      message: t('{name} will be removed for good, with its conversation history. The CRM client it created stays in Clients.', { name: lead?.visitor_name || t('This lead') }),
+      confirmText: t('Delete permanently'),
+      cancelText: t('Cancel'),
       variant: 'danger',
     })
     if (!ok) return false
@@ -278,17 +283,17 @@ export default function ConciergeBriefsPage() {
       const res = await fetch(`/api/concierge-briefs/${id}`, { method: 'DELETE' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) {
-        showToast('error', data.error || 'Could not delete the lead')
+        showToast('error', t(data.error || 'Could not delete the lead'))
         return false
       }
       setBriefs(prev => prev.filter(b => b.id !== id))
       if (detailId === id) setDetailId(null)
       requestBadgeRefresh()
-      showToast('success', 'Lead deleted')
+      showToast('success', t('Lead deleted'))
       return true
     } catch (e) {
       console.error('Error deleting brief:', e)
-      showToast('error', 'Could not delete the lead')
+      showToast('error', t('Could not delete the lead'))
       return false
     } finally {
       setUpdating(null)
@@ -301,15 +306,15 @@ export default function ConciergeBriefsPage() {
   // remembered as "not a lead" (migration 368), or the next sync would read
   // their mail the same way and file them again.
   const deleteClientLead = async (lead: ClientLead) => {
-    const name = lead.full_name || lead.email || lead.phone || 'This lead'
+    const name = lead.full_name || lead.email || lead.phone || t('This lead')
     const fromEmail = lead.client_source === 'email' && lead.email
     const ok = await confirm({
-      title: 'Delete this lead?',
+      title: t('Delete this lead?'),
       message: fromEmail
-        ? `${name} will be removed from Clients, and mail from ${lead.email} won't be read as a trip request again. The conversation stays in the Inbox.`
-        : `${name} will be removed from Clients. The conversation stays in the Inbox.`,
-      confirmText: 'Delete',
-      cancelText: 'Cancel',
+        ? t("{name} will be removed from Clients, and mail from {email} won't be read as a trip request again. The conversation stays in the Inbox.", { name, email: lead.email ?? '' })
+        : t('{name} will be removed from Clients. The conversation stays in the Inbox.', { name }),
+      confirmText: t('Delete'),
+      cancelText: t('Cancel'),
       variant: 'danger',
     })
     if (!ok) return
@@ -323,21 +328,21 @@ export default function ConciergeBriefsPage() {
         })
         if (!res.ok) {
           const data = await res.json().catch(() => ({}))
-          showToast('error', data.error || 'Could not delete the lead')
+          showToast('error', t(data.error || 'Could not delete the lead'))
           return
         }
       }
       const res = await fetch(`/api/clients/${lead.id}`, { method: 'DELETE' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || data.success === false) {
-        showToast('error', data.error || 'Could not delete the lead')
+        showToast('error', t(data.error || 'Could not delete the lead'))
         return
       }
       setClientLeads(prev => prev.filter(l => l.id !== lead.id))
-      showToast('success', 'Lead deleted')
+      showToast('success', t('Lead deleted'))
     } catch (e) {
       console.error('Error deleting lead:', e)
-      showToast('error', 'Could not delete the lead')
+      showToast('error', t('Could not delete the lead'))
     } finally {
       setUpdating(null)
     }
@@ -385,14 +390,14 @@ export default function ConciergeBriefsPage() {
   })()
 
   const tripDates = (b: Brief) =>
-    b.dates_specific || b.dates_window || (b.trip_length_days ? `${b.trip_length_days} days` : null)
+    b.dates_specific || b.dates_window || (b.trip_length_days ? tn(b.trip_length_days, { one: '{count} day', other: '{count} days' }) : null)
 
   const constraints = (b: Brief) =>
     [
-      b.constraint_dietary && `Dietary: ${b.constraint_dietary}`,
-      b.constraint_mobility && `Mobility: ${b.constraint_mobility}`,
-      b.constraint_religious && `Religious: ${b.constraint_religious}`,
-      b.constraint_medical && `Medical: ${b.constraint_medical}`,
+      b.constraint_dietary && `${t('Dietary')}: ${b.constraint_dietary}`,
+      b.constraint_mobility && `${t('Mobility')}: ${b.constraint_mobility}`,
+      b.constraint_religious && `${t('Religious')}: ${b.constraint_religious}`,
+      b.constraint_medical && `${t('Medical')}: ${b.constraint_medical}`,
     ].filter(Boolean) as string[]
 
   if (loading) {
@@ -423,24 +428,24 @@ export default function ConciergeBriefsPage() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm font-semibold text-gray-900">
-                {b.visitor_name || 'Concierge Lead'}
+                {b.visitor_name || t('Concierge Lead')}
               </h3>
               <StageBadge status={b.client?.status} />
               <SourceTag k="concierge" />
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${status.badge}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                {status.label}
+                {t(status.label, undefined, 'lead')}
               </span>
               {!b.is_actionable && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-600">
-                  <AlertTriangle className="h-3 w-3" /> No contact
+                  <AlertTriangle className="h-3 w-3" /> {t('No contact')}
                 </span>
               )}
               {b.brief_revision > 1 && (
-                <span className="text-xs text-gray-400">rev {b.brief_revision}</span>
+                <span className="text-xs text-gray-400">{t('rev {n}', { n: b.brief_revision })}</span>
               )}
               {(() => {
-                const sla = conciergeSla(b.committed_response_by, b.review_status)
+                const sla = conciergeSla(b.committed_response_by, b.review_status, undefined, { t, tn })
                 return sla.level === 'overdue' || sla.level === 'soon' || sla.level === 'ok' ? (
                   <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${SLA_BADGE[sla.level]}`}>{sla.label}</span>
                 ) : null
@@ -455,7 +460,7 @@ export default function ConciergeBriefsPage() {
               {b.visitor_phone && (
                 <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{b.visitor_phone}</span>
               )}
-              <span className="flex items-center gap-1 text-gray-400"><Clock className="h-3 w-3" />{timeAgo(b.received_at)}</span>
+              <span className="flex items-center gap-1 text-gray-400"><Clock className="h-3 w-3" />{timeAgo(b.received_at, { t, locale, language })}</span>
             </div>
 
             {/* Trip facts */}
@@ -498,14 +503,14 @@ export default function ConciergeBriefsPage() {
               onClick={() => setDetailId(b.id)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
             >
-              <Eye className="h-3.5 w-3.5" /> Details
+              <Eye className="h-3.5 w-3.5" /> {t('Details')}
             </button>
             {b.client_id && (
               <Link
                 href={`/clients/${b.client_id}`}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-primary-500 hover:bg-primary-500/10 rounded-lg transition-colors"
               >
-                <ExternalLink className="h-3.5 w-3.5" /> Client
+                <ExternalLink className="h-3.5 w-3.5" /> {t('Client')}
               </Link>
             )}
             <div className="flex flex-row flex-wrap sm:flex-col items-stretch gap-1.5">
@@ -520,7 +525,7 @@ export default function ConciergeBriefsPage() {
                       : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
                   }`}
                 >
-                  {a.label}
+                  {t(a.label)}
                 </button>
               ))}
               {canDelete && (
@@ -529,7 +534,7 @@ export default function ConciergeBriefsPage() {
                   disabled={updating === b.id}
                   className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                  <Trash2 className="h-3.5 w-3.5" /> {t('Delete')}
                 </button>
               )}
             </div>
@@ -547,33 +552,33 @@ export default function ConciergeBriefsPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-semibold text-gray-900">{l.full_name || l.email || phone || 'Lead'}</h3>
+              <h3 className="text-sm font-semibold text-gray-900">{l.full_name || l.email || phone || t('Lead', undefined, 'client')}</h3>
               <StageBadge status={l.status} />
               <SourceTag k={l.client_source} />
             </div>
             <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 flex-wrap">
               {l.email && <span className="flex items-center gap-1 break-all"><Mail className="h-3 w-3" />{l.email}</span>}
               {phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{phone}</span>}
-              <span className="flex items-center gap-1 text-gray-400"><Clock className="h-3 w-3" />{timeAgo(l.last_message_at || l.created_at)}</span>
+              <span className="flex items-center gap-1 text-gray-400"><Clock className="h-3 w-3" />{timeAgo(l.last_message_at || l.created_at, { t, locale, language })}</span>
             </div>
             {l.enquiry && (
               <div className="mt-2 rounded-md bg-gray-50 border border-gray-100 px-3 py-2 text-xs text-gray-600 space-y-1">
                 <p>
-                  <span className="font-medium text-gray-700">Sent from:</span>{' '}
+                  <span className="font-medium text-gray-700">{t('Sent from:')}</span>{' '}
                   {l.enquiry.landing_url ? (
-                    <a href={l.enquiry.landing_url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline break-all">{pagePath(l.enquiry.landing_url)}</a>
+                    <a href={l.enquiry.landing_url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline break-all">{pagePath(l.enquiry.landing_url, t)}</a>
                   ) : '—'}
-                  {l.enquiry.utm?.source ? <span className="text-gray-400"> · via {l.enquiry.utm.source}</span> : null}
+                  {l.enquiry.utm?.source ? <span className="text-gray-400"> · {t('via {source}', { source: l.enquiry.utm.source })}</span> : null}
                 </p>
                 <p className="flex flex-wrap gap-x-3">
-                  {enquiryDates(l.enquiry.dates) && <span>Dates: {enquiryDates(l.enquiry.dates)}</span>}
+                  {enquiryDates(l.enquiry.dates) && <span>{t('Dates')}: {enquiryDates(l.enquiry.dates)}</span>}
                   {l.enquiry.travellers != null && (
                     <span>
-                      Travellers: {l.enquiry.travellers}
-                      {l.enquiry.adults != null ? ` (${l.enquiry.adults} adult${l.enquiry.adults === 1 ? '' : 's'}${l.enquiry.children ? `, ${l.enquiry.children} child${l.enquiry.children === 1 ? '' : 'ren'}` : ''})` : ''}
+                      {t('Travellers')}: {l.enquiry.travellers}
+                      {l.enquiry.adults != null ? ` (${tn(l.enquiry.adults, { one: '{count} adult', other: '{count} adults' })}${l.enquiry.children ? `, ${tn(l.enquiry.children, { one: '{count} child', other: '{count} children' })}` : ''})` : ''}
                     </span>
                   )}
-                  {(l.enquiry_count ?? 0) > 1 && <span className="text-amber-700">{l.enquiry_count} enquiries from this person</span>}
+                  {(l.enquiry_count ?? 0) > 1 && <span className="text-amber-700">{t('{count} enquiries from this person', { count: l.enquiry_count ?? 0 })}</span>}
                 </p>
                 {l.enquiry.message && <p className="text-gray-700 whitespace-pre-line line-clamp-4">{l.enquiry.message}</p>}
               </div>
@@ -588,14 +593,14 @@ export default function ConciergeBriefsPage() {
                 href={`/inbox?id=${l.conversation_id}`}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
               >
-                <Inbox className="h-3.5 w-3.5" /> Conversation
+                <Inbox className="h-3.5 w-3.5" /> {t('Conversation')}
               </Link>
             )}
             <Link
               href={`/clients/${l.id}`}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-primary-500 hover:bg-primary-500/10 rounded-lg transition-colors"
             >
-              <ExternalLink className="h-3.5 w-3.5" /> Client
+              <ExternalLink className="h-3.5 w-3.5" /> {t('Client')}
             </Link>
             {canDelete && !customer && (
               <button
@@ -603,7 +608,7 @@ export default function ConciergeBriefsPage() {
                 disabled={updating === l.id}
                 className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Delete
+                <Trash2 className="h-3.5 w-3.5" /> {t('Delete')}
               </button>
             )}
           </div>
@@ -620,9 +625,9 @@ export default function ConciergeBriefsPage() {
           <Star className="h-5 w-5 text-primary-500" />
         </div>
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Leads</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">{t('Leads')}</h1>
           <p className="text-sm text-gray-500">
-            Everyone who asked about a trip — AI Concierge, email, WhatsApp and your website. A first booking makes them a customer.
+            {t('Everyone who asked about a trip — AI Concierge, email, WhatsApp and your website. A first booking makes them a customer.')}
           </p>
         </div>
       </div>
@@ -636,7 +641,7 @@ export default function ConciergeBriefsPage() {
             return (
               <button key={s.key} onClick={() => setSource(s.key)} className={chip(active)}>
                 {Icon && <Icon className="h-3.5 w-3.5" />}
-                {s.label}
+                {t(s.label)}
                 <span className={chipCount(active)}>{countFor(s.key, stage)}</span>
               </button>
             )
@@ -647,7 +652,7 @@ export default function ConciergeBriefsPage() {
             const active = stage === st.key
             return (
               <button key={st.key} onClick={() => setStage(st.key)} className={chip(active)}>
-                {st.label}
+                {st.key === 'lead' ? t('Leads', undefined, 'client') : t(st.label)}
                 <span className={chipCount(active)}>{countFor(source, st.key)}</span>
               </button>
             )
@@ -658,20 +663,20 @@ export default function ConciergeBriefsPage() {
       {/* Concierge triage tabs */}
       {source === 'concierge' && (
         <div className="flex flex-wrap gap-2 border-b border-gray-200">
-          {TABS.map(t => {
-            const count = t.key === 'all' ? conciergeBriefs.length : counts[t.key] || 0
-            const active = tab === t.key
+          {TABS.map(tb => {
+            const count = tb.key === 'all' ? conciergeBriefs.length : counts[tb.key] || 0
+            const active = tab === tb.key
             return (
               <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
+                key={tb.key}
+                onClick={() => setTab(tb.key)}
                 className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
                   active
                     ? 'border-primary-500 text-primary-500'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
-                {t.label}
+                {t(tb.label, undefined, 'lead')}
                 <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${active ? 'bg-primary-500/10 text-primary-500' : 'bg-gray-100 text-gray-500'}`}>
                   {count}
                 </span>
@@ -685,11 +690,11 @@ export default function ConciergeBriefsPage() {
       {rows.length === 0 ? (
         <div className="bg-white border border-gray-200 rounded-lg p-10 text-center">
           <Inbox className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-500">{stage === 'active' ? 'No customers here yet' : 'No leads in this view'}</p>
+          <p className="text-gray-500">{stage === 'active' ? t('No customers here yet') : t('No leads in this view')}</p>
           <p className="text-xs text-gray-400 mt-1">
             {stage === 'active'
-              ? 'A lead becomes a customer when their first booking is made.'
-              : 'New trip requests from the AI Concierge, email, WhatsApp and your website appear here.'}
+              ? t('A lead becomes a customer when their first booking is made.')
+              : t('New trip requests from the AI Concierge, email, WhatsApp and your website appear here.')}
           </p>
         </div>
       ) : (
