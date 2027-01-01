@@ -20,6 +20,28 @@ const ROOT = join(__dirname, '../..')
  * on English typed straight into it fails this test.
  */
 const TRANSLATED = [
+  'app/rates/activities/activity-rates-content.tsx',
+  'app/rates/activities/page.tsx',
+  'app/rates/airport-services/page.tsx',
+  'app/rates/attractions/attractions-content.tsx',
+  'app/rates/attractions/page.tsx',
+  'app/rates/flights/flights-content.tsx',
+  'app/rates/flights/page.tsx',
+  'app/rates/guides/guide-rates-content.tsx',
+  'app/rates/guides/page.tsx',
+  'app/rates/hotel-services/page.tsx',
+  'app/rates/meals/meal-rates-content.tsx',
+  'app/rates/meals/page.tsx',
+  'app/rates/sleeping-train/page.tsx',
+  'app/rates/sleeping-train/sleeping-train-rates-content.tsx',
+  'app/rates/tipping/page.tsx',
+  'app/rates/trains/page.tsx',
+  'app/rates/trains/train-rates-content.tsx',
+  'app/rates/transportation/page.tsx',
+  'app/rates/transportation/transportation-content.tsx',
+  'app/components/ActivityTiersEditor.tsx',
+  'components/maps/SitePins.tsx',
+  'components/maps/SitePhotos.tsx',
   'app/components/BulkRateImportExport.tsx',
   'app/components/RatePeriodsEditor.tsx',
   'app/components/PreferredStar.tsx',
@@ -376,7 +398,7 @@ describe('translated screens', () => {
     const found: string[] = []
     const check = (text: string) => {
       const s = text.replace(/&\w+;/g, '').replace(/\s+/g, ' ').trim()
-      if (/[A-Za-z]{2}/.test(s) && !SAME_EVERYWHERE.has(s)) found.push(s)
+      if (/[A-Za-z]{2}|e\.g\./.test(s) && !SAME_EVERYWHERE.has(s)) found.push(s)
     }
     walk(parse(relative(ROOT, join(ROOT, file))), node => {
       if (ts.isJsxText(node)) check(node.text)
@@ -421,5 +443,31 @@ describe('choosing and writing a language', () => {
     expect(formatDate('2026-12-30', 'es', { day: '2-digit', month: '2-digit', year: 'numeric' })).toBe('30/12/2026')
     expect(formatAmount(12500.5, 'EUR', 'es').replace(/\s/g, ' ')).toBe(`12.500,50 ${String.fromCharCode(0x20ac)}`)
     expect(formatDate(null, 'es')).toBe('')
+  })
+})
+
+describe('screens that translate', () => {
+  // A page drawn on the server cannot ask for the reader's language: it would answer with an error.
+  it('are browser components', () => {
+    const files = ['app', 'components'].flatMap(dir => readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
+      .filter(f => f.endsWith('.tsx')).map(f => join(ROOT, dir, f)))
+    const bad = files.map(f => [f, readFileSync(f, 'utf8')] as const)
+      .filter(([, text]) => /\buseI18n\(\)/.test(text) && !/^(\s|\/\/.*\n|\/\*[\s\S]*?\*\/)*['"]use client['"]/.test(text))
+    expect(bad.map(([f]) => relative(ROOT, f))).toEqual([])
+  })
+})
+
+describe('ready-made choices', () => {
+  // (p_tenant, 'kind', 'key', 'Label', 'Description' | NULL …) in the vocabulary seeds.
+  const seeds = readdirSync(join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('.sql')).flatMap(file =>
+    [...readFileSync(join(ROOT, 'supabase/migrations', file), 'utf8')
+      .matchAll(/\(\s*p_tenant\s*,\s*'(\w+)'\s*,\s*'(?:[^']|'')+'\s*,\s*'((?:[^']|'')+)'/g)]
+      .map(m => ({ kind: m[1], label: m[2].replaceAll("''", "'") })))
+  const labels = [...new Set(seeds.filter(s => s.kind !== 'airline').map(s => s.label))]
+
+  it('finds the labels a new company starts with', () => expect(labels.length).toBeGreaterThan(150))
+  it.each(translated)('are all in the %s lists', language => {
+    const known = new Set(listFor(language).flatMap(list => Object.keys(list)))
+    expect(labels.filter(label => !known.has(label))).toEqual([])
   })
 })

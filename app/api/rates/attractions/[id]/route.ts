@@ -6,6 +6,7 @@
 // Uses entrance_fees table
 // ============================================
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { officialUrlWriteField } from '@/lib/rates/official-url'
@@ -31,7 +32,7 @@ export async function GET(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -50,7 +51,7 @@ export async function GET(
     }
     
     if (!data) {
-      return NextResponse.json({ success: false, error: 'Attraction not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Attraction not found') }, { status: 404 })
     }
     
     // Transform for frontend
@@ -109,7 +110,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -212,7 +213,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -227,7 +228,7 @@ export async function DELETE(
       .single()
     
     if (!existing) {
-      return NextResponse.json({ success: false, error: 'Attraction not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Attraction not found') }, { status: 404 })
     }
     
     // Check if attraction is used in any itinerary services. A line keeps no
@@ -244,7 +245,7 @@ export async function DELETE(
     if (usedIn && usedIn.length > 0) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Cannot delete: This attraction is used in existing itineraries. Consider deactivating it instead.' 
+        error: msg('Cannot delete: This attraction is used in existing itineraries. Consider deactivating it instead.') 
       }, { status: 400 })
     }
     

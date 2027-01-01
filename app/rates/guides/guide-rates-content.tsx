@@ -2,6 +2,7 @@
 // @bulk-import
 import ChipPicker from '@/components/rates/ChipPicker'
 import { cityOptionsFor } from '@/components/CitySelect'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RatePageHeader, { RateHeaderLink } from '@/components/rates/RatePageHeader'
 import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
@@ -16,6 +17,7 @@ import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurre
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { VocabSelect, VocabLabel, useVocabulary } from '@/components/vocabulary'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 
 // The GRADE axis (B-item 1) and the day type both come from the agency's
@@ -75,6 +77,7 @@ const languagesOfRate = (r: Pick<GuideRate, 'guide_language' | 'other_languages'
   [r.guide_language, ...(r.other_languages ?? [])].filter(Boolean)
 
 export default function GuideRatesContent() {
+  const { t, tn } = useI18n()
   // City vocabulary from the destination catalog (Egypt fallback pre-migration).
   const { cities: cityOptions } = useDestinationCities()
   const searchParams = useSearchParams()
@@ -308,7 +311,7 @@ export default function GuideRatesContent() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (formData.languages.length === 0) {
-      showNotification('error', 'Choose a language', 'Pick at least one language this price is for.')
+      showNotification('error', t('Choose a language'), t('Pick at least one language this price is for.'))
       return
     }
     guard(async () => {  try {
@@ -327,20 +330,20 @@ export default function GuideRatesContent() {
         const data = await response.json()
 
         if (!response.ok || !data.success) {
-          showNotification('error', 'Error', data.error || 'Failed to save rate')
+          showNotification('error', t('Error'), t(data.error || 'Failed to save rate'))
           return
         }
 
         if (data.data) {
-          showNotification('success', 'Success', editingRate ? 'Guide rate updated successfully!' : 'Guide rate created successfully!')
+          showNotification('success', t('Success'), editingRate ? t('Guide rate updated successfully!') : t('Guide rate created successfully!'))
           setShowModal(false)
           fetchRates()
         } else {
-          showNotification('error', 'Error', 'No data returned')
+          showNotification('error', t('Error'), t('No data returned'))
         }
       } catch (error) {
         console.error('Error saving rate:', error)
-        showNotification('error', 'Error', 'Failed to save rate. Please try again.')
+        showNotification('error', t('Error'), t('Failed to save rate. Please try again.'))
       }
   })
   }
@@ -363,14 +366,14 @@ export default function GuideRatesContent() {
       const data = await response.json()
 
       if (data.success) {
-        showNotification('success', 'Deleted', `"${deleteModal.name}" rate has been deleted successfully.`)
+        showNotification('success', t('Deleted'), t('"{name}" rate has been deleted successfully.', { name: deleteModal.name }))
         fetchRates()
       } else {
-        showNotification('error', 'Cannot Delete', data.error || 'Failed to delete rate')
+        showNotification('error', t('Cannot Delete'), t(data.error || 'Failed to delete rate'))
       }
     } catch (error) {
       console.error('Error deleting rate:', error)
-      showNotification('error', 'Error', 'Failed to delete rate. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete rate. Please try again.'))
     } finally {
       setIsDeleting(false)
       setDeleteModal(null)
@@ -401,13 +404,13 @@ export default function GuideRatesContent() {
       })
 
       if (failedCount === 0) {
-        showNotification('success', 'Deleted', `${succeededIds.length} rate(s) deleted successfully.`)
+        showNotification('success', t('Deleted'), tn(succeededIds.length, { one: '{count} rate(s) deleted successfully.', other: '{count} rate(s) deleted successfully.' }))
       } else {
-        showNotification('warning', 'Partially Deleted', `Deleted ${succeededIds.length} of ${ids.length} — ${failedCount} failed.`)
+        showNotification('warning', t('Partially Deleted'), t('Deleted {done} of {total} — {failed} failed.', { done: succeededIds.length, total: ids.length, failed: failedCount }))
       }
     } catch (error) {
       console.error('Error bulk deleting rates:', error)
-      showNotification('error', 'Error', 'Failed to delete selected rates. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete selected rates. Please try again.'))
     } finally {
       setBulkDeleting(false)
       setBulkDeleteModal(false)
@@ -491,7 +494,7 @@ export default function GuideRatesContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading guide rates...</p>
+          <p className="text-sm text-gray-600">{t('Loading guide rates...')}</p>
         </div>
       </div>
     )
@@ -524,7 +527,7 @@ export default function GuideRatesContent() {
                   'bg-blue-600 hover:bg-primary-700'
                 }`}
               >
-                Got it
+                {t('Got it')}
               </button>
             </div>
           </div>
@@ -539,15 +542,15 @@ export default function GuideRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Guide Rate?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Guide Rate?')}</h3>
               <p className="text-sm text-gray-600 mb-1">
-                Are you sure you want to delete the rate for
+                {t('Are you sure you want to delete the rate for')}
               </p>
               <p className="text-sm font-semibold text-gray-900 mb-4">
-                "{deleteModal.name}"
+                {t('"{name}"', { name: deleteModal.name })}
               </p>
               <p className="text-xs text-gray-500 mb-6">
-                This action cannot be undone. The rate will be permanently removed.
+                {t('This action cannot be undone. The rate will be permanently removed.')}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -555,7 +558,7 @@ export default function GuideRatesContent() {
                   disabled={isDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
@@ -565,12 +568,12 @@ export default function GuideRatesContent() {
                   {isDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -588,9 +591,9 @@ export default function GuideRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Selected Rates?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Selected Rates?')}</h3>
               <p className="text-sm text-gray-600 mb-6">
-                Delete {selectedIds.size} selected rate(s)? This action cannot be undone.
+                {tn(selectedIds.size, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -598,7 +601,7 @@ export default function GuideRatesContent() {
                   disabled={bulkDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleBulkDelete}
@@ -608,12 +611,12 @@ export default function GuideRatesContent() {
                   {bulkDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -625,22 +628,22 @@ export default function GuideRatesContent() {
 
       <RatePageHeader
         icon={Users}
-        title="Tour guides"
-        subtitle={`${rates.length} ${rates.length === 1 ? 'rate' : 'rates'} · ${uniqueCities} ${uniqueCities === 1 ? 'city' : 'cities'}`}
+        title={t('Tour guides')}
+        subtitle={`${tn(rates.length, { one: '{count} rate', other: '{count} rates' })} · ${tn(uniqueCities, { one: '{count} city', other: '{count} cities' })}`}
         table="guide_rates"
         onImported={fetchRates}
-        extra={<RateHeaderLink href="/resources" icon={Users}>Guides</RateHeaderLink>}
-        addLabel="Add guide rate"
+        extra={<RateHeaderLink href="/resources" icon={Users}>{t('Guides')}</RateHeaderLink>}
+        addLabel={t('Add guide rate')}
         onAdd={handleAddNew}
       />
 
       <div className="p-4 lg:p-6 space-y-4">
         <RateStats stats={[
-          { label: 'Rates', value: rates.length },
-          { label: 'Active', value: activeRates, tone: 'green' },
-          { label: 'Linked to a guide', value: linkedRates },
-          { label: 'Avg. daily rate', value: fmtAverage(avgRate) },
-          { label: 'Cities', value: uniqueCities },
+          { label: t('Rates'), value: rates.length },
+          { label: t('Active', undefined, 'several'), value: activeRates, tone: 'green' },
+          { label: t('Linked to a guide'), value: linkedRates },
+          { label: t('Avg. daily rate'), value: fmtAverage(avgRate) },
+          { label: t('Cities'), value: uniqueCities },
         ]} />
 
       {/* Filters */}
@@ -651,7 +654,7 @@ export default function GuideRatesContent() {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search rates..."
+                placeholder={t('Search rates...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
@@ -665,14 +668,14 @@ export default function GuideRatesContent() {
             onChange={(e) => setSelectedGuide(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
           >
-            <option value="">All Guides</option>
+            <option value="">{t('All Guides')}</option>
             {guides.map(guide => (
               <option key={guide.id} value={guide.id}>{guide.name}</option>
             ))}
           </select>
 
           {/* Language Filter */}
-          <VocabSelect kind="guide_language" value={selectedLanguage} onChange={setSelectedLanguage} placeholder={"All Languages"}
+          <VocabSelect kind="guide_language" value={selectedLanguage} onChange={setSelectedLanguage} placeholder={t("All Languages")}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* City Filter */}
@@ -681,14 +684,14 @@ export default function GuideRatesContent() {
             onChange={(e) => setSelectedCity(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
           >
-            <option value="">All Cities</option>
+            <option value="">{t('All Cities')}</option>
             {cityOptionsFor(cityOptions, selectedCity || '').map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
           </select>
 
           {/* Guide Type Filter */}
-          <VocabSelect kind="guide_grade" value={selectedGuideType} onChange={setSelectedGuideType} placeholder={"All Types"}
+          <VocabSelect kind="guide_grade" value={selectedGuideType} onChange={setSelectedGuideType} placeholder={t("All Types")}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* Active Only Toggle */}
@@ -700,7 +703,7 @@ export default function GuideRatesContent() {
                 : 'bg-green-100 text-green-700'
             }`}
           >
-            {showInactive ? 'Show All' : 'Active Only'}
+            {showInactive ? t('Show All') : t('Active Only')}
           </button>
 
           {/* View Mode */}
@@ -729,8 +732,7 @@ export default function GuideRatesContent() {
         {/* Results Count */}
         <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between">
           <p className="text-xs text-gray-600">
-            Showing <span className="font-semibold">{paginatedRates.length}</span> of{' '}
-            <span className="font-semibold">{filteredRates.length}</span> rates
+            <SentenceWith text={t('Showing {shown} of {total} rates')} parts={{ shown: <span className="font-semibold">{paginatedRates.length}</span>, total: <span className="font-semibold">{filteredRates.length}</span> }} />
           </p>
           <select
             value={itemsPerPage}
@@ -738,7 +740,7 @@ export default function GuideRatesContent() {
             className="text-xs border border-gray-300 rounded px-2 py-1"
           >
             {ITEMS_PER_PAGE_OPTIONS.map(n => (
-              <option key={n} value={n}>{n} per page</option>
+              <option key={n} value={n}>{t('{count} per page', { count: n })}</option>
             ))}
           </select>
         </div>
@@ -748,12 +750,12 @@ export default function GuideRatesContent() {
       {selectedIds.size > 0 && (
         <div className="bg-white rounded-lg shadow-sm border border-primary-300 p-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold text-gray-900">{selectedIds.size} selected</span>
+            <span className="text-sm font-semibold text-gray-900">{t('{count} selected', { count: selectedIds.size })}</span>
             <button
               onClick={() => setSelectedIds(new Set())}
               className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline"
             >
-              Clear selection
+              {t('Clear selection')}
             </button>
           </div>
           <button
@@ -762,7 +764,7 @@ export default function GuideRatesContent() {
             className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
           >
             <Trash2 className="w-4 h-4" />
-            Delete Selected
+            {t('Delete Selected')}
           </button>
         </div>
       )}
@@ -772,18 +774,18 @@ export default function GuideRatesContent() {
         {paginatedRates.length === 0 ? (
           <div className="p-12 text-center">
             <Globe className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No Rates Found</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('No Rates Found')}</h3>
             <p className="text-sm text-gray-600 mb-4">
               {searchTerm || selectedCity || selectedLanguage || selectedGuide || selectedGuideType
-                ? 'Try adjusting your filters'
-                : 'Get started by adding your first guide rate'}
+                ? t('Try adjusting your filters')
+                : t('Get started by adding your first guide rate')}
             </p>
             <button
               onClick={handleAddNew}
               className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
             >
               <Plus className="w-4 h-4" />
-              Add First Rate
+              {t('Add First Rate')}
             </button>
           </div>
         ) : viewMode === 'table' ? (
@@ -797,17 +799,17 @@ export default function GuideRatesContent() {
                       checked={allFilteredSelected}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                      aria-label="Select all rates"
+                      aria-label={t('Select all rates')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Language</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Guide</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Type</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Duration</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Language')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Guide')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Type')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Duration')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Rate', undefined, 'price')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -820,13 +822,13 @@ export default function GuideRatesContent() {
                         onChange={() => toggleSelect(rate.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                        aria-label={`Select ${languageLabel(rate.guide_language)} rate`}
+                        aria-label={t('Select {name} rate', { name: t(languageLabel(rate.guide_language)) })}
                       />
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <Globe className="w-4 h-4 text-primary-500" />
-                        <span className="text-sm font-semibold text-gray-900">{languagesOfRate(rate).map(languageLabel).join(', ')}</span>
+                        <span className="text-sm font-semibold text-gray-900">{languagesOfRate(rate).map(l => t(languageLabel(l))).join(', ')}</span>
                       </div>
                       <span className="text-xs text-gray-500">{rate.service_code}</span>
                     </td>
@@ -836,7 +838,7 @@ export default function GuideRatesContent() {
                           {getGuideName(rate.supplier_id)}
                         </span>
                       ) : (
-                        <span className="text-xs text-gray-400">Not linked</span>
+                        <span className="text-xs text-gray-400">{t('Not linked')}</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -848,7 +850,7 @@ export default function GuideRatesContent() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-sm text-gray-600">{citiesOfRate(rate).join(', ') || 'Any city'}</span>
+                      <span className="text-sm text-gray-600">{citiesOfRate(rate).join(', ') || t('Any city')}</span>
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-sm text-gray-600">
@@ -862,7 +864,7 @@ export default function GuideRatesContent() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -870,21 +872,21 @@ export default function GuideRatesContent() {
                         <button
                           onClick={() => handleEdit(rate)}
                           className="p-1.5 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(rate)}
                           className="p-1.5 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => confirmDelete(rate.id, languagesOfRate(rate).map(languageLabel).join(', '))}
+                          onClick={() => confirmDelete(rate.id, languagesOfRate(rate).map(l => t(languageLabel(l))).join(', '))}
                           className="p-1.5 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -907,15 +909,15 @@ export default function GuideRatesContent() {
                       onChange={() => toggleSelect(rate.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                      aria-label={`Select ${languageLabel(rate.guide_language)} rate`}
+                      aria-label={t('Select {name} rate', { name: t(languageLabel(rate.guide_language)) })}
                     />
                     <Globe className="w-5 h-5 text-primary-500" />
-                    <span className="font-semibold text-gray-900">{languagesOfRate(rate).map(languageLabel).join(', ')}</span>
+                    <span className="font-semibold text-gray-900">{languagesOfRate(rate).map(l => t(languageLabel(l))).join(', ')}</span>
                   </div>
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                 </div>
 
@@ -927,35 +929,35 @@ export default function GuideRatesContent() {
                 )}
 
                 <div className="space-y-1 text-sm text-gray-600 mb-3">
-                  <p><span className="text-gray-400">Type:</span> <VocabLabel kind="guide_grade" value={rate.guide_type} /></p>
-                  <p><span className="text-gray-400">City:</span> {citiesOfRate(rate).join(', ') || 'Any city'}</p>
-                  <p><span className="text-gray-400">Duration:</span> <VocabLabel kind="guide_duration" value={rate.tour_duration} /></p>
+                  <p><span className="text-gray-400">{t('Type:')}</span> <VocabLabel kind="guide_grade" value={rate.guide_type} /></p>
+                  <p><span className="text-gray-400">{t('City:')}</span> {citiesOfRate(rate).join(', ') || t('Any city')}</p>
+                  <p><span className="text-gray-400">{t('Duration:')}</span> <VocabLabel kind="guide_duration" value={rate.tour_duration} /></p>
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div>
-                    <p className="text-xs text-gray-500">Rate</p>
+                    <p className="text-xs text-gray-500">{t('Rate', undefined, 'price')}</p>
                     <p className="text-lg font-bold text-green-600">{fmtRate(Number(rate.base_rate_eur), rate, 2)}</p>
                   </div>
                   <div className="flex gap-1">
                     <button
                       onClick={() => handleEdit(rate)}
                       className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                      title="Edit"
+                      title={t('Edit')}
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleClone(rate)}
                       className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                      title="Clone"
+                      title={t('Clone')}
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => confirmDelete(rate.id, languagesOfRate(rate).map(languageLabel).join(', '))}
+                      onClick={() => confirmDelete(rate.id, languagesOfRate(rate).map(l => t(languageLabel(l))).join(', '))}
                       className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                      title="Delete"
+                      title={t('Delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -975,11 +977,11 @@ export default function GuideRatesContent() {
                     onChange={() => toggleSelect(rate.id)}
                     onClick={(e) => e.stopPropagation()}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                    aria-label={`Select ${languageLabel(rate.guide_language)} rate`}
+                    aria-label={t('Select {name} rate', { name: t(languageLabel(rate.guide_language)) })}
                   />
                   <Globe className="w-4 h-4 text-primary-500" />
-                  <span className="font-medium text-gray-900">{languagesOfRate(rate).map(languageLabel).join(', ')}</span>
-                  <span className="text-sm text-gray-500">{citiesOfRate(rate).join(', ') || 'Any city'}</span>
+                  <span className="font-medium text-gray-900">{languagesOfRate(rate).map(l => t(languageLabel(l))).join(', ')}</span>
+                  <span className="text-sm text-gray-500">{citiesOfRate(rate).join(', ') || t('Any city')}</span>
                   {rate.supplier_id && (
                     <span className="text-sm text-primary-600">{getGuideName(rate.supplier_id)}</span>
                   )}
@@ -989,16 +991,16 @@ export default function GuideRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                   <div className="flex gap-1">
-                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title="Edit">
+                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title={t('Edit')}>
                       <Edit className="w-4 h-4" />
                     </button>
-                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-blue-600" title="Clone">
+                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-blue-600" title={t('Clone')}>
                       <Copy className="w-4 h-4" />
                     </button>
-                    <button onClick={() => confirmDelete(rate.id, languagesOfRate(rate).map(languageLabel).join(', '))} className="p-1 text-gray-400 hover:text-red-600" title="Delete">
+                    <button onClick={() => confirmDelete(rate.id, languagesOfRate(rate).map(l => t(languageLabel(l))).join(', '))} className="p-1 text-gray-400 hover:text-red-600" title={t('Delete')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -1010,10 +1012,10 @@ export default function GuideRatesContent() {
 
         {/* Enhanced Pagination */}
         {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between bg-gray-50">
+          <div className="px-4 py-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-y-2 bg-gray-50">
             <p className="text-sm text-gray-600">
-              Page <span className="font-semibold">{currentPage}</span> of <span className="font-semibold">{totalPages}</span>
-              <span className="text-gray-400 ml-2">({filteredRates.length} total)</span>
+              <SentenceWith text={t('Page {page} of {total}')} parts={{ page: <span className="font-semibold">{currentPage}</span>, total: <span className="font-semibold">{totalPages}</span> }} />
+              <span className="text-gray-400 ml-2">{t('({count} total)', { count: filteredRates.length })}</span>
             </p>
             <div className="flex items-center gap-1">
               {/* First Page */}
@@ -1022,7 +1024,7 @@ export default function GuideRatesContent() {
                 disabled={currentPage === 1}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                First
+                {t('First')}
               </button>
               
               {/* Previous */}
@@ -1078,7 +1080,7 @@ export default function GuideRatesContent() {
                 disabled={currentPage === totalPages}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                Last
+                {t('Last')}
               </button>
             </div>
           </div>
@@ -1091,7 +1093,7 @@ export default function GuideRatesContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingRate ? 'Edit Guide Rate' : 'Add Guide Rate'}
+                {editingRate ? t('Edit Guide Rate') : t('Add Guide Rate')}
               </h2>
               <button onClick={() => setShowModal(false)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded">
                 <X className="w-4 h-4" />
@@ -1103,7 +1105,7 @@ export default function GuideRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">1</span>
-                  Guide (Optional)
+                  {t('Guide (Optional)')}
                 </h3>
                 <select
                   name="supplier_id"
@@ -1111,25 +1113,25 @@ export default function GuideRatesContent() {
                   onChange={(e) => handleGuideChange(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                 >
-                  <option value="">-- Select a Guide --</option>
+                  <option value="">{t('-- Select a Guide --')}</option>
                   {guides.map(guide => (
                     <option key={guide.id} value={guide.id}>
-                      {guide.name} {guide.works_all_cities ? '(all cities)' : (guide.cities?.length ?? 0) > 0 ? `(${guide.cities!.join(', ')})` : guide.city ? `(${guide.city})` : ''}
+                      {guide.name} {guide.works_all_cities ? t('(all cities)') : (guide.cities?.length ?? 0) > 0 ? `(${guide.cities!.join(', ')})` : guide.city ? `(${guide.city})` : ''}
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-gray-500 mt-1">Picking a guide fills in the cities and languages they work in — change them below.</p>
+                <p className="text-xs text-gray-500 mt-1">{t('Picking a guide fills in the cities and languages they work in — change them below.')}</p>
               </div>
 
               {/* Basic Info */}
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">2</span>
-                  Basic Information
+                  {t('Basic Information')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                     <input
                       type="text"
                       name="service_code"
@@ -1139,12 +1141,12 @@ export default function GuideRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Guide Type *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Guide Type *')}</label>
                     <VocabSelect kind="guide_grade" value={formData.guide_type} onChange={v => setFormData(prev => ({ ...prev, guide_type: v }))} placeholder={null} name="guide_type" required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Guide Mode *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Guide Mode *')}</label>
                     {/* Spot (a local guide per sightseeing day) or Throughout
                         (one guide the whole trip) — the agency's words, from
                         Settings → Vocabulary. A quote is priced only from rates
@@ -1158,21 +1160,26 @@ export default function GuideRatesContent() {
               {/* One price for every city and language it covers (463). */}
               <div className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
                 <ChipPicker
-                  label="Languages *"
-                  options={[...new Set([...languageItems.map(l => l.key), ...formData.languages])].map(k => ({ value: k, label: languageLabel(k) }))}
+                  label={t('Languages *')}
+                  options={[...new Set([...languageItems.map(l => l.key), ...formData.languages])].map(k => ({ value: k, label: t(languageLabel(k)) }))}
                   value={formData.languages}
                   onChange={v => setFormData(prev => ({ ...prev, languages: v }))}
                 />
                 <ChipPicker
-                  label="Cities"
+                  label={t('Cities')}
                   options={[...new Set([...cityOptions, ...formData.cities])].map(c => ({ value: c, label: c }))}
                   value={formData.cities}
                   onChange={v => setFormData(prev => ({ ...prev, cities: v }))}
                 />
                 <p className="text-xs text-gray-600">
                   {formData.cities.length === 0
-                    ? 'No city picked: this is the any-city price — used on any day whose city has no guide price of its own (e.g. one throughout price for the whole trip).'
-                    : `One price for ${formData.cities.length === 1 ? formData.cities[0] : `${formData.cities.length} cities`}${formData.languages.length > 1 ? ` in ${formData.languages.length} languages` : ''}.`}
+                    ? t('No city picked: this is the any-city price — used on any day whose city has no guide price of its own (e.g. one throughout price for the whole trip).')
+                    : formData.languages.length > 1
+                      ? t('One price for {cities} in {languages}.', {
+                          cities: formData.cities.length === 1 ? formData.cities[0] : tn(formData.cities.length, { one: '{count} city', other: '{count} cities' }),
+                          languages: tn(formData.languages.length, { one: '{count} language', other: '{count} languages' }),
+                        })
+                      : t('One price for {cities}.', { cities: formData.cities.length === 1 ? formData.cities[0] : tn(formData.cities.length, { one: '{count} city', other: '{count} cities' }) })}
                 </p>
               </div>
 
@@ -1180,16 +1187,16 @@ export default function GuideRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold">3</span>
-                  Duration & Rates
+                  {t('Duration & Rates')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Tour Duration</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Tour Duration')}</label>
                     <VocabSelect kind="guide_duration" value={formData.tour_duration} onChange={v => setFormData(prev => ({ ...prev, tour_duration: v }))} placeholder={null} name="tour_duration"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label htmlFor="base_rate_eur" className="block text-xs font-medium text-gray-600 mb-1">Rate ({rateSymbol}) *</label>
+                    <label htmlFor="base_rate_eur" className="block text-xs font-medium text-gray-600 mb-1">{t('Rate ({currency}) *', { currency: rateSymbol })}</label>
                     <div className="relative">
                       <input
                         type="number"
@@ -1212,11 +1219,11 @@ export default function GuideRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">4</span>
-                  Validity Period
+                  {t('Validity Period')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid From')}</label>
                     <input
                       type="date"
                       name="rate_valid_from"
@@ -1226,7 +1233,7 @@ export default function GuideRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid To')}</label>
                     <input
                       type="date"
                       name="rate_valid_to"
@@ -1240,7 +1247,7 @@ export default function GuideRatesContent() {
 
               {/* Notes & Status */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea
                   name="notes"
                   value={formData.notes}
@@ -1258,7 +1265,7 @@ export default function GuideRatesContent() {
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
                   />
-                  <span className="text-sm font-medium text-gray-900">Active (available for bookings)</span>
+                  <span className="text-sm font-medium text-gray-900">{t('Active (available for bookings)')}</span>
                 </label>
               </div>
             </form>
@@ -1269,14 +1276,14 @@ export default function GuideRatesContent() {
                 onClick={() => setShowModal(false)}
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button disabled={submitting}
                 onClick={handleSubmit}
                 className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2"
               >
                 <Check className="w-4 h-4" />
-                {editingRate ? 'Update Rate' : 'Create Rate'}
+                {editingRate ? t('Update Rate') : t('Create Rate')}
               </button>
             </div>
           </div>

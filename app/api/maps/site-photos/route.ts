@@ -7,6 +7,7 @@
 // DELETE ?name=&city=                  → remove it                            (managers)
 // A company may only add a photo for a site in its own entrance fees.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -51,16 +52,16 @@ export async function POST(request: NextRequest) {
   const name = String(form?.get('name') ?? '').trim()
   const city = String(form?.get('city') ?? '').trim()
   const file = form?.get('file')
-  if (!name || !city) return fail('name and city are required', 400)
-  if (!(file instanceof Blob)) return fail('Choose a photo.', 400)
+  if (!name || !city) return fail(msg('name and city are required'), 400)
+  if (!(file instanceof Blob)) return fail(msg('Choose a photo.'), 400)
   const ext = SITE_PHOTO_TYPES[file.type]
-  if (!ext) return fail('Choose a PNG, JPEG, WebP or AVIF photo.', 400)
-  if (file.size > SITE_PHOTO_MAX_BYTES) return fail('Photos must be under 10 MB.', 400)
+  if (!ext) return fail(msg('Choose a PNG, JPEG, WebP or AVIF photo.'), 400)
+  if (file.size > SITE_PHOTO_MAX_BYTES) return fail(msg('Photos must be under 10 MB.'), 400)
 
   const key = siteKey(name, city)
   const own = await ownSite(tenantId, key)
-  if (own === 'error') return fail('Could not read your entrance fees.', 500)
-  if (!own) return fail('That site is not in your entrance fees.', 404)
+  if (own === 'error') return fail(msg('Could not read your entrance fees.'), 500)
+  if (!own) return fail(msg('That site is not in your entrance fees.'), 404)
 
   const admin = createAdminClient()
   const path = `${tenantId}/${crypto.randomUUID()}.${ext}`
@@ -94,7 +95,7 @@ export async function DELETE(request: NextRequest) {
   if (denied) return denied
   const name = request.nextUrl.searchParams.get('name')?.trim() ?? ''
   const city = request.nextUrl.searchParams.get('city')?.trim() ?? ''
-  if (!name || !city) return fail('name and city are required', 400)
+  if (!name || !city) return fail(msg('name and city are required'), 400)
 
   const admin = createAdminClient()
   const key = siteKey(name, city)

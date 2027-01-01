@@ -10,6 +10,7 @@
 // A company may place a site nobody has placed and change one it placed
 // itself (canEditSite); the super admin may change any.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
   if (denied) return denied
   const superAdmin = isConfirmedSuperAdmin(auth.user)
   const all = request.nextUrl.searchParams.get('scope') === 'all'
-  if (all && !superAdmin) return NextResponse.json({ success: false, error: 'Only Autoura can see every company\'s sites.' }, { status: 403 })
+  if (all && !superAdmin) return NextResponse.json({ success: false, error: msg('Only Autoura can see every company\'s sites.') }, { status: 403 })
 
   const admin = createAdminClient()
   const { data: lines, error } = await fetchAllPages((from, to) => {
@@ -57,8 +58,8 @@ export async function PUT(request: NextRequest) {
   const body = await request.json().catch(() => null) as Record<string, unknown> | null
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
   const city = typeof body?.city === 'string' ? body.city.trim() : ''
-  if (!name || !city) return NextResponse.json({ success: false, error: 'name and city are required' }, { status: 400 })
-  if (!body || !('lat' in body) || !('lng' in body)) return NextResponse.json({ success: false, error: 'lat and lng are required (null to clear)' }, { status: 400 })
+  if (!name || !city) return NextResponse.json({ success: false, error: msg('name and city are required') }, { status: 400 })
+  if (!body || !('lat' in body) || !('lng' in body)) return NextResponse.json({ success: false, error: msg('lat and lng are required (null to clear)') }, { status: 400 })
   const pos = positionFields(body)
   if (!pos.ok) return NextResponse.json({ success: false, error: pos.error }, { status: 400 })
 
@@ -69,15 +70,15 @@ export async function PUT(request: NextRequest) {
   if (!superAdmin) {
     const { data: own, error: ownError } = await fetchAllPages((from, to) =>
       admin.from('entrance_fees').select('attraction_name, city').eq('tenant_id', auth.tenant_id!).order('id').range(from, to))
-    if (ownError) return NextResponse.json({ success: false, error: 'Could not read your entrance fees.' }, { status: 500 })
+    if (ownError) return NextResponse.json({ success: false, error: msg('Could not read your entrance fees.') }, { status: 500 })
     if (!own.some(l => siteKey(l.attraction_name, l.city) === key)) {
-      return NextResponse.json({ success: false, error: 'That site is not in your entrance fees.' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('That site is not in your entrance fees.') }, { status: 404 })
     }
   }
 
   const { data: existing } = await admin.from('map_sites').select(ROW_COLS).eq('match_key', key).maybeSingle()
   if (!canEditSite(existing as MapSiteRow | null, auth.tenant_id!, superAdmin)) {
-    return NextResponse.json({ success: false, error: 'This site was placed for everyone. If the pin is wrong, tell Autoura through Support.' }, { status: 403 })
+    return NextResponse.json({ success: false, error: msg('This site was placed for everyone. If the pin is wrong, tell Autoura through Support.') }, { status: 403 })
   }
 
   const value = pos.value!

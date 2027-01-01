@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { guideRateLists } from '@/lib/guides/guide-rate-lists'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
     const rateCheck = validateRatePayload(body)
     if (!rateCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Invalid rate values', violations: rateCheck.errors },
+        { success: false, error: msg('Invalid rate values'), violations: rateCheck.errors },
         { status: 400 }
       )
     }
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
     // first city/language in city/guide_language, the rest in the lists.
     const lists = guideRateLists(body)
     if (!lists.guide_language) {
-      return NextResponse.json({ success: false, error: 'Choose a language' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Choose a language') }, { status: 400 })
     }
 
     const row: TablesInsert<'guide_rates'> = {

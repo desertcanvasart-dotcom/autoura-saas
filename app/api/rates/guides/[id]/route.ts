@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { guideRateLists, touchesCities, touchesLanguages } from '@/lib/guides/guide-rate-lists'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
@@ -22,7 +23,7 @@ export async function GET(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -67,7 +68,7 @@ export async function PUT(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -82,7 +83,7 @@ Object.assign(updateData, rateCurrencyWriteField(body))
     // The cities and languages this one price covers (463), when the body sends them.
     const lists = guideRateLists(body)
     if (touchesLanguages(body)) {
-      if (!lists.guide_language) return NextResponse.json({ success: false, error: 'Choose a language' }, { status: 400 })
+      if (!lists.guide_language) return NextResponse.json({ success: false, error: msg('Choose a language') }, { status: 400 })
       updateData.guide_language = lists.guide_language
       updateData.other_languages = lists.other_languages
     }
@@ -142,7 +143,7 @@ export async function DELETE(
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }

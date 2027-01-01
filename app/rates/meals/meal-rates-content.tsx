@@ -1,6 +1,7 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RatePageHeader, { RateHeaderLink } from '@/components/rates/RatePageHeader'
 import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
@@ -18,6 +19,7 @@ import { mealTypesOf } from '@/lib/meals/meal-rate-meals'
 import RateCurrencyField, { rateCurrencyPatch } from '@/app/components/RateCurrencyField'
 import { useRateCurrency, useRateRowFormat } from '@/hooks/useRateCurrencySymbol'
 import { averageRateInOneCurrency } from '@/lib/currency-totals'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 
 
@@ -62,6 +64,7 @@ interface MealRate {
 const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100]
 
 export default function MealRatesContent() {
+  const { t, tn } = useI18n()
   // City vocabulary from the destination catalog (Egypt fallback pre-migration).
   const { cities: cityOptions } = useDestinationCities()
   const searchParams = useSearchParams()
@@ -169,8 +172,8 @@ export default function MealRatesContent() {
   // The preferred star: the engine's default among several restaurants for
   // the same tier + meal (one per scope, migration 354).
   const onPreferredToggled = (r: PreferredToggleResult) => {
-    if (r.ok) showNotification('success', r.preferred ? 'Preferred' : 'Preference cleared', r.preferred ? `${r.name || 'Restaurant'} is now the preferred choice for ${r.scope}` : `${r.name || 'Restaurant'} is no longer preferred`)
-    else showNotification('error', 'Could not update', r.error || '')
+    if (r.ok) showNotification('success', r.preferred ? t('Preferred') : t('Preference cleared'), r.preferred ? t('{name} is now the preferred choice for {scope}', { name: r.name || t('Restaurant'), scope: r.scope ?? '' }) : t('{name} is no longer preferred', { name: r.name || t('Restaurant') }))
+    else showNotification('error', t('Could not update'), r.error || '')
     fetchRates()
   }
 
@@ -357,7 +360,7 @@ export default function MealRatesContent() {
         const data = await response.json()
 
         if (!response.ok || !data.success) {
-          showNotification('error', 'Error', data.error || 'Failed to save rate')
+          showNotification('error', t('Error'), t(data.error || 'Failed to save rate'))
           return
         }
 
@@ -371,18 +374,18 @@ export default function MealRatesContent() {
               body: JSON.stringify({ table: 'meal_rates', id: savedId, preferred: formData.is_preferred === true }),
             })
             const pr = await pref.json()
-            if (!pr.success) showNotification('error', 'Preferred', pr.error || 'Saved, but could not update Preferred')
+            if (!pr.success) showNotification('error', t('Preferred'), t(pr.error || 'Saved, but could not update Preferred'))
           } catch {
-            showNotification('error', 'Preferred', 'Saved, but could not update Preferred')
+            showNotification('error', t('Preferred'), t('Saved, but could not update Preferred'))
           }
         }
 
-        showNotification('success', 'Success', editingRate ? 'Meal rate updated successfully!' : 'Meal rate created successfully!')
+        showNotification('success', t('Success'), editingRate ? t('Meal rate updated successfully!') : t('Meal rate created successfully!'))
         setShowModal(false)
         fetchRates()
       } catch (error) {
         console.error('Error saving rate:', error)
-        showNotification('error', 'Error', 'Failed to save rate. Please try again.')
+        showNotification('error', t('Error'), t('Failed to save rate. Please try again.'))
       }
   })
   }
@@ -405,14 +408,14 @@ export default function MealRatesContent() {
       const data = await response.json()
 
       if (data.success) {
-        showNotification('success', 'Deleted', `"${deleteModal.name}" has been deleted successfully.`)
+        showNotification('success', t('Deleted'), t('"{name}" has been deleted successfully.', { name: deleteModal.name }))
         fetchRates()
       } else {
-        showNotification('error', 'Cannot Delete', data.error || 'Failed to delete rate')
+        showNotification('error', t('Cannot Delete'), t(data.error || 'Failed to delete rate'))
       }
     } catch (error) {
       console.error('Error deleting rate:', error)
-      showNotification('error', 'Error', 'Failed to delete rate. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete rate. Please try again.'))
     } finally {
       setIsDeleting(false)
       setDeleteModal(null)
@@ -443,13 +446,13 @@ export default function MealRatesContent() {
       })
 
       if (failedCount === 0) {
-        showNotification('success', 'Deleted', `${succeededIds.length} rate(s) deleted successfully.`)
+        showNotification('success', t('Deleted'), tn(succeededIds.length, { one: '{count} rate(s) deleted successfully.', other: '{count} rate(s) deleted successfully.' }))
       } else {
-        showNotification('warning', 'Partially Deleted', `Deleted ${succeededIds.length} of ${ids.length} — ${failedCount} failed.`)
+        showNotification('warning', t('Partially Deleted'), t('Deleted {done} of {total} — {failed} failed.', { done: succeededIds.length, total: ids.length, failed: failedCount }))
       }
     } catch (error) {
       console.error('Error bulk deleting rates:', error)
-      showNotification('error', 'Error', 'Failed to delete selected rates. Please try again.')
+      showNotification('error', t('Error'), t('Failed to delete selected rates. Please try again.'))
     } finally {
       setBulkDeleting(false)
       setBulkDeleteModal(false)
@@ -530,7 +533,7 @@ export default function MealRatesContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading meal rates...</p>
+          <p className="text-sm text-gray-600">{t('Loading meal rates...')}</p>
         </div>
       </div>
     )
@@ -563,7 +566,7 @@ export default function MealRatesContent() {
                   'bg-blue-600 hover:bg-primary-700'
                 }`}
               >
-                Got it
+                {t('Got it')}
               </button>
             </div>
           </div>
@@ -578,15 +581,15 @@ export default function MealRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Meal Rate?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Meal Rate?')}</h3>
               <p className="text-sm text-gray-600 mb-1">
-                Are you sure you want to delete
+                {t('Are you sure you want to delete')}
               </p>
               <p className="text-sm font-semibold text-gray-900 mb-4">
-                "{deleteModal.name}"
+                {t('"{name}"', { name: deleteModal.name })}
               </p>
               <p className="text-xs text-gray-500 mb-6">
-                This action cannot be undone. The rate will be permanently removed.
+                {t('This action cannot be undone. The rate will be permanently removed.')}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -594,7 +597,7 @@ export default function MealRatesContent() {
                   disabled={isDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleDelete}
@@ -604,12 +607,12 @@ export default function MealRatesContent() {
                   {isDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -627,9 +630,9 @@ export default function MealRatesContent() {
               <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
                 <Trash2 className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Selected Rates?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('Delete Selected Rates?')}</h3>
               <p className="text-sm text-gray-600 mb-6">
-                Delete {selectedIds.size} selected rate(s)? This action cannot be undone.
+                {tn(selectedIds.size, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })}
               </p>
               <div className="flex items-center gap-3 w-full">
                 <button
@@ -637,7 +640,7 @@ export default function MealRatesContent() {
                   disabled={bulkDeleting}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   onClick={handleBulkDelete}
@@ -647,12 +650,12 @@ export default function MealRatesContent() {
                   {bulkDeleting ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Deleting...
+                      {t('Deleting...')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="w-4 h-4" />
-                      Delete
+                      {t('Delete')}
                     </>
                   )}
                 </button>
@@ -664,22 +667,22 @@ export default function MealRatesContent() {
 
       <RatePageHeader
         icon={Utensils}
-        title="Meals"
-        subtitle={`${rates.length} ${rates.length === 1 ? 'rate' : 'rates'} · ${uniqueCities} ${uniqueCities === 1 ? 'city' : 'cities'}`}
+        title={t('Meals')}
+        subtitle={`${tn(rates.length, { one: '{count} rate', other: '{count} rates' })} · ${tn(uniqueCities, { one: '{count} city', other: '{count} cities' })}`}
         table="meal_rates"
         onImported={fetchRates}
-        extra={<RateHeaderLink href="/suppliers?type=restaurant" icon={Utensils}>Restaurants</RateHeaderLink>}
-        addLabel="Add meal rate"
+        extra={<RateHeaderLink href="/suppliers?type=restaurant" icon={Utensils}>{t('Restaurants')}</RateHeaderLink>}
+        addLabel={t('Add meal rate')}
         onAdd={handleAddNew}
       />
 
       <div className="p-4 lg:p-6 space-y-4">
         <RateStats stats={[
-          { label: 'Rates', value: rates.length },
-          { label: 'Active', value: activeRates, tone: 'green' },
-          { label: 'Linked', value: linkedRates },
-          { label: 'Avg. rate', value: fmtAverage(avgRate) },
-          { label: 'Cities', value: uniqueCities },
+          { label: t('Rates'), value: rates.length },
+          { label: t('Active', undefined, 'several'), value: activeRates, tone: 'green' },
+          { label: t('Linked'), value: linkedRates },
+          { label: t('Avg. rate'), value: fmtAverage(avgRate) },
+          { label: t('Cities'), value: uniqueCities },
         ]} />
 
       {/* Filters */}
@@ -690,7 +693,7 @@ export default function MealRatesContent() {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search rates..."
+                placeholder={t('Search rates...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
@@ -699,7 +702,7 @@ export default function MealRatesContent() {
           </div>
 
           {/* Meal Type Filter */}
-          <VocabSelect kind="meal_type" value={selectedMealType} onChange={setSelectedMealType} placeholder="All Meal Types"
+          <VocabSelect kind="meal_type" value={selectedMealType} onChange={setSelectedMealType} placeholder={t('All Meal Types')}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* City Filter */}
@@ -708,14 +711,14 @@ export default function MealRatesContent() {
             onChange={(e) => setSelectedCity(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600"
           >
-            <option value="">All Cities</option>
+            <option value="">{t('All Cities')}</option>
             {cityOptionsFor(cityOptions, selectedCity || '').map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
           </select>
 
           {/* Tier Filter */}
-          <VocabSelect kind="tier" value={selectedTier} onChange={setSelectedTier} placeholder="All Tiers"
+          <VocabSelect kind="tier" value={selectedTier} onChange={setSelectedTier} placeholder={t('All Tiers')}
             className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600" />
 
           {/* Active Only Toggle */}
@@ -727,7 +730,7 @@ export default function MealRatesContent() {
                 : 'bg-green-100 text-green-700'
             }`}
           >
-            {showInactive ? 'Show All' : 'Active Only'}
+            {showInactive ? t('Show All') : t('Active Only')}
           </button>
 
           {/* View Mode */}
@@ -756,8 +759,7 @@ export default function MealRatesContent() {
         {/* Results Count */}
         <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between">
           <p className="text-xs text-gray-600">
-            Showing <span className="font-semibold">{paginatedRates.length}</span> of{' '}
-            <span className="font-semibold">{filteredRates.length}</span> rates
+            <SentenceWith text={t('Showing {shown} of {total} rates')} parts={{ shown: <span className="font-semibold">{paginatedRates.length}</span>, total: <span className="font-semibold">{filteredRates.length}</span> }} />
           </p>
           <select
             value={itemsPerPage}
@@ -765,7 +767,7 @@ export default function MealRatesContent() {
             className="text-xs border border-gray-300 rounded px-2 py-1"
           >
             {ITEMS_PER_PAGE_OPTIONS.map(n => (
-              <option key={n} value={n}>{n} per page</option>
+              <option key={n} value={n}>{t('{count} per page', { count: n })}</option>
             ))}
           </select>
         </div>
@@ -775,12 +777,12 @@ export default function MealRatesContent() {
       {selectedIds.size > 0 && (
         <div className="bg-white rounded-lg shadow-sm border border-primary-300 p-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold text-gray-900">{selectedIds.size} selected</span>
+            <span className="text-sm font-semibold text-gray-900">{t('{count} selected', { count: selectedIds.size })}</span>
             <button
               onClick={() => setSelectedIds(new Set())}
               className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline"
             >
-              Clear selection
+              {t('Clear selection')}
             </button>
           </div>
           <button
@@ -789,7 +791,7 @@ export default function MealRatesContent() {
             className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
           >
             <Trash2 className="w-4 h-4" />
-            Delete Selected
+            {t('Delete Selected')}
           </button>
         </div>
       )}
@@ -799,18 +801,18 @@ export default function MealRatesContent() {
         {paginatedRates.length === 0 ? (
           <div className="p-12 text-center">
             <Utensils className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No Rates Found</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('No Rates Found')}</h3>
             <p className="text-sm text-gray-600 mb-4">
               {searchTerm || selectedCity || selectedMealType || selectedTier
-                ? 'Try adjusting your filters'
-                : 'Get started by adding your first meal rate'}
+                ? t('Try adjusting your filters')
+                : t('Get started by adding your first meal rate')}
             </p>
             <button
               onClick={handleAddNew}
               className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
             >
               <Plus className="w-4 h-4" />
-              Add First Rate
+              {t('Add First Rate')}
             </button>
           </div>
         ) : viewMode === 'table' ? (
@@ -824,16 +826,16 @@ export default function MealRatesContent() {
                       checked={allFilteredSelected}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                      aria-label="Select all rates"
+                      aria-label={t('Select all rates')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Restaurant</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Meal Type</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Tier</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Restaurant')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Meal Type')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Tier')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Rate', undefined, 'price')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -846,7 +848,7 @@ export default function MealRatesContent() {
                         onChange={() => toggleSelect(rate.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                        aria-label={`Select ${rate.restaurant_name} rate`}
+                        aria-label={t('Select {name} rate', { name: rate.restaurant_name })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -879,13 +881,13 @@ export default function MealRatesContent() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="text-sm font-bold text-green-600">{fmtRate(Number(rate.base_rate_eur), rate, 2)}</span>
-                      {rate.per_person_rate && <span className="text-xs text-gray-400">/pp</span>}
+                      {rate.per_person_rate && <span className="text-xs text-gray-400">{t('/pp')}</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -894,21 +896,21 @@ export default function MealRatesContent() {
                         <button
                           onClick={() => handleEdit(rate)}
                           className="p-1.5 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(rate)}
                           className="p-1.5 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => confirmDelete(rate.id, rate.restaurant_name)}
                           className="p-1.5 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -931,7 +933,7 @@ export default function MealRatesContent() {
                       onChange={() => toggleSelect(rate.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                      aria-label={`Select ${rate.restaurant_name} rate`}
+                      aria-label={t('Select {name} rate', { name: rate.restaurant_name })}
                     />
                     <Utensils className="w-5 h-5 text-amber-500" />
                     <span className="font-semibold text-gray-900">{rate.restaurant_name}</span>
@@ -939,7 +941,7 @@ export default function MealRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                 </div>
 
@@ -953,13 +955,13 @@ export default function MealRatesContent() {
                 </div>
 
                 <div className="space-y-1 text-sm text-gray-600 mb-3">
-                  <p><span className="text-gray-400">City:</span> {rate.city || '—'}</p>
-                  <p><span className="text-gray-400">Cuisine:</span> <VocabLabel kind="cuisine_type" value={rate.cuisine_type} fallback="—" /></p>
+                  <p><span className="text-gray-400">{t('City:')}</span> {rate.city || '—'}</p>
+                  <p><span className="text-gray-400">{t('Cuisine:')}</span> <VocabLabel kind="cuisine_type" value={rate.cuisine_type} fallback="—" /></p>
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div>
-                    <p className="text-xs text-gray-500">Rate {rate.per_person_rate && '(per person)'}</p>
+                    <p className="text-xs text-gray-500">{t('Rate', undefined, 'price')} {rate.per_person_rate && t('(per person)')}</p>
                     <p className="text-lg font-bold text-green-600">{fmtRate(Number(rate.base_rate_eur), rate, 2)}</p>
                   </div>
                   <div className="flex gap-1">
@@ -967,21 +969,21 @@ export default function MealRatesContent() {
                     <button
                       onClick={() => handleEdit(rate)}
                       className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded"
-                      title="Edit"
+                      title={t('Edit')}
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleClone(rate)}
                       className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                      title="Clone"
+                      title={t('Clone')}
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => confirmDelete(rate.id, rate.restaurant_name)}
                       className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                      title="Delete"
+                      title={t('Delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1001,7 +1003,7 @@ export default function MealRatesContent() {
                     onChange={() => toggleSelect(rate.id)}
                     onClick={(e) => e.stopPropagation()}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
-                    aria-label={`Select ${rate.restaurant_name} rate`}
+                    aria-label={t('Select {name} rate', { name: rate.restaurant_name })}
                   />
                   <Utensils className="w-4 h-4 text-amber-500" />
                   <span className="font-medium text-gray-900">{rate.restaurant_name}</span>
@@ -1018,17 +1020,17 @@ export default function MealRatesContent() {
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     rate.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
                   }`}>
-                    {rate.is_active ? 'Active' : 'Inactive'}
+                    {rate.is_active ? t('Active') : t('Inactive')}
                   </span>
                   <div className="flex gap-1">
                     <PreferredStar table="meal_rates" id={rate.id} preferred={rate.is_preferred} onToggled={onPreferredToggled} className="p-1" />
-                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title="Edit">
+                    <button onClick={() => handleEdit(rate)} className="p-1 text-gray-400 hover:text-primary-600" title={t('Edit')}>
                       <Edit className="w-4 h-4" />
                     </button>
-                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-blue-600" title="Clone">
+                    <button onClick={() => handleClone(rate)} className="p-1 text-gray-400 hover:text-blue-600" title={t('Clone')}>
                       <Copy className="w-4 h-4" />
                     </button>
-                    <button onClick={() => confirmDelete(rate.id, rate.restaurant_name)} className="p-1 text-gray-400 hover:text-red-600" title="Delete">
+                    <button onClick={() => confirmDelete(rate.id, rate.restaurant_name)} className="p-1 text-gray-400 hover:text-red-600" title={t('Delete')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -1040,10 +1042,10 @@ export default function MealRatesContent() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between bg-gray-50">
+          <div className="px-4 py-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-y-2 bg-gray-50">
             <p className="text-sm text-gray-600">
-              Page <span className="font-semibold">{currentPage}</span> of <span className="font-semibold">{totalPages}</span>
-              <span className="text-gray-400 ml-2">({filteredRates.length} total)</span>
+              <SentenceWith text={t('Page {page} of {total}')} parts={{ page: <span className="font-semibold">{currentPage}</span>, total: <span className="font-semibold">{totalPages}</span> }} />
+              <span className="text-gray-400 ml-2">{t('({count} total)', { count: filteredRates.length })}</span>
             </p>
             <div className="flex items-center gap-1">
               {/* First Page */}
@@ -1052,7 +1054,7 @@ export default function MealRatesContent() {
                 disabled={currentPage === 1}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                First
+                {t('First')}
               </button>
               
               {/* Previous */}
@@ -1108,7 +1110,7 @@ export default function MealRatesContent() {
                 disabled={currentPage === totalPages}
                 className="px-2 py-1 text-xs rounded border border-gray-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-100"
               >
-                Last
+                {t('Last')}
               </button>
             </div>
           </div>
@@ -1121,7 +1123,7 @@ export default function MealRatesContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingRate ? 'Edit Meal Rate' : 'Add Meal Rate'}
+                {editingRate ? t('Edit Meal Rate') : t('Add Meal Rate')}
               </h2>
               <button onClick={() => setShowModal(false)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded">
                 <X className="w-4 h-4" />
@@ -1133,18 +1135,18 @@ export default function MealRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-xs font-bold">1</span>
-                  Restaurant & Meal Details
+                  {t('Restaurant & Meal Details')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   {/* Supplier Selection */}
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Supplier (Restaurant)</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Supplier (Restaurant)')}</label>
                     <select
                       value={formData.supplier_id}
                       onChange={(e) => handleSupplierChange(e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     >
-                      <option value="">Select Supplier (Optional)</option>
+                      <option value="">{t('Select Supplier (Optional)')}</option>
                       {suppliers.map(supplier => (
                         <option key={supplier.id} value={supplier.id}>
                           {supplier.name} {supplier.city && `(${supplier.city})`}
@@ -1152,24 +1154,24 @@ export default function MealRatesContent() {
                       ))}
                     </select>
                     <p className="text-xs text-gray-500 mt-1">
-                      Link to a restaurant supplier for tracking. <a href="/suppliers?type=restaurant" className="text-primary-600 hover:underline">Manage restaurants →</a>
+                      {t('Link to a restaurant supplier for tracking.')} <a href="/suppliers?type=restaurant" className="text-primary-600 hover:underline">{t('Manage restaurants →')}</a>
                     </p>
                   </div>
 
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Restaurant Name *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Restaurant Name *')}</label>
                     <input
                       type="text"
                       name="restaurant_name"
                       value={formData.restaurant_name}
                       onChange={handleChange}
                       required
-                      placeholder="e.g., Naguib Mahfouz Café"
+                      placeholder={t('e.g., Naguib Mahfouz Café')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                     <input
                       type="text"
                       name="service_code"
@@ -1182,43 +1184,43 @@ export default function MealRatesContent() {
                       the same price for lunch and dinner is ONE row. */}
                   <div className="col-span-full rounded-lg border border-gray-200 bg-gray-50 p-3">
                     <ChipPicker
-                      label="Meals this price is for"
-                      options={[...new Set([...mealTypeItems.map(m => m.key), ...formData.meal_types])].map(k => ({ value: k, label: mealTypeLabel(k) }))}
+                      label={t('Meals this price is for')}
+                      options={[...new Set([...mealTypeItems.map(m => m.key), ...formData.meal_types])].map(k => ({ value: k, label: t(mealTypeLabel(k)) }))}
                       value={formData.meal_types}
                       onChange={v => setFormData(prev => ({ ...prev, meal_types: inMealOrder(v) }))}
                     />
                     <p className="text-xs text-gray-600 mt-2">
                       {formData.meal_types.length > 1
-                        ? `One price for ${formData.meal_types.map(mealTypeLabel).join(' and ')} — no need to enter it again for each meal.`
-                        : 'Pick every meal this menu is served at for the same price, e.g. Lunch and Dinner.'}
+                        ? t('One price for {meals} — no need to enter it again for each meal.', { meals: formData.meal_types.map(m => t(mealTypeLabel(m))).join(` ${t('and')} `) })
+                        : t('Pick every meal this menu is served at for the same price, e.g. Lunch and Dinner.')}
                     </p>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Cuisine Type</label>
-                    <VocabSelect kind="cuisine_type" value={formData.cuisine_type} onChange={v => setFormData(prev => ({ ...prev, cuisine_type: v }))} placeholder={"Select Cuisine"} name="cuisine_type"
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Cuisine Type')}</label>
+                    <VocabSelect kind="cuisine_type" value={formData.cuisine_type} onChange={v => setFormData(prev => ({ ...prev, cuisine_type: v }))} placeholder={t("Select Cuisine")} name="cuisine_type"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Restaurant Type</label>
-                    <VocabSelect kind="restaurant_type" value={formData.restaurant_type} onChange={v => setFormData(prev => ({ ...prev, restaurant_type: v }))} placeholder={"Select Type"} name="restaurant_type"
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Restaurant Type')}</label>
+                    <VocabSelect kind="restaurant_type" value={formData.restaurant_type} onChange={v => setFormData(prev => ({ ...prev, restaurant_type: v }))} placeholder={t("Select Type")} name="restaurant_type"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('City')}</label>
                     <select
                       name="city"
                       value={formData.city}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     >
-                      <option value="">Select City</option>
+                      <option value="">{t('Select City')}</option>
                       {cityOptionsFor(cityOptions, formData.city || '').map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Service Tier</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Tier')}</label>
                     <VocabSelect kind="tier" name="tier" value={formData.tier} onChange={v => setFormData(prev => ({ ...prev, tier: v }))} placeholder={null} />
                   </div>
                 </div>
@@ -1228,7 +1230,7 @@ export default function MealRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold">2</span>
-                  Dietary Options
+                  {t('Dietary Options')}
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {/* Stored as keys; the chips wear the agency's words. */}
@@ -1243,7 +1245,7 @@ export default function MealRatesContent() {
                           : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
                       }`}
                     >
-                      {item.label}
+                      {t(item.label)}
                     </button>
                   ))}
                 </div>
@@ -1253,11 +1255,11 @@ export default function MealRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">3</span>
-                  Pricing
+                  {t('Pricing')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Base Rate ({rateSymbol}) *</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Base Rate ({currency}) *', { currency: rateSymbol })}</label>
                     <input
                       type="number"
                       name="base_rate_eur"
@@ -1266,10 +1268,10 @@ export default function MealRatesContent() {
                       required
                       min="0"
                       step="0.01"
-                      placeholder="Enter rate"
+                      placeholder={t('Enter rate')}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
-                    <p className="text-xs text-gray-500 mt-1">Entered and shown in the rate&rsquo;s own currency</p>
+                    <p className="text-xs text-gray-500 mt-1">{t('Entered and shown in the rate’s own currency')}</p>
                     <RateCurrencyField compact className="mt-2" value={rateCurrency} onChange={setRateCurrency} />
                   </div>
                   <div>
@@ -1280,11 +1282,11 @@ export default function MealRatesContent() {
                         onChange={(e) => setFormData({ ...formData, per_person_rate: e.target.checked })}
                         className="w-4 h-4 text-primary-600 border-gray-300 rounded"
                       />
-                      <span className="text-sm font-medium text-gray-900">Per person rate</span>
+                      <span className="text-sm font-medium text-gray-900">{t('Per person rate')}</span>
                     </label>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Minimum Pax</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Minimum Pax')}</label>
                     <input
                       type="number"
                       name="minimum_pax"
@@ -1301,11 +1303,11 @@ export default function MealRatesContent() {
               <div className="mb-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold">4</span>
-                  Validity Period
+                  {t('Validity Period')}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid From</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid From')}</label>
                     <input
                       type="date"
                       name="rate_valid_from"
@@ -1315,7 +1317,7 @@ export default function MealRatesContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Valid To</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('Valid To')}</label>
                     <input
                       type="date"
                       name="rate_valid_to"
@@ -1329,7 +1331,7 @@ export default function MealRatesContent() {
 
               {/* Notes & Status */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea
                   name="notes"
                   value={formData.notes}
@@ -1347,7 +1349,7 @@ export default function MealRatesContent() {
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded"
                   />
-                  <span className="text-sm font-medium text-gray-900">Active (available for bookings)</span>
+                  <span className="text-sm font-medium text-gray-900">{t('Active (available for bookings)')}</span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input
@@ -1358,10 +1360,10 @@ export default function MealRatesContent() {
                   />
                   <span className="text-sm">
                     <span className="inline-flex items-center gap-1 font-medium text-gray-900">
-                      <Star className="w-4 h-4 text-amber-500" /> Preferred restaurant for this meal type &amp; tier
+                      <Star className="w-4 h-4 text-amber-500" /> {t('Preferred restaurant for this meal type & tier')}
                     </span>
                     <span className="block text-xs text-gray-500">
-                      The engine picks this restaurant when several fit the same meal type and tier. Setting it clears the star on the others.
+                      {t('The engine picks this restaurant when several fit the same meal type and tier. Setting it clears the star on the others.')}
                     </span>
                   </span>
                 </label>
@@ -1374,14 +1376,14 @@ export default function MealRatesContent() {
                 onClick={() => setShowModal(false)}
                 className="px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button disabled={submitting}
                 onClick={handleSubmit}
                 className="px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 flex items-center gap-2"
               >
                 <Check className="w-4 h-4" />
-                {editingRate ? 'Update Rate' : 'Create Rate'}
+                {editingRate ? t('Update Rate') : t('Create Rate')}
               </button>
             </div>
           </div>

@@ -1,4 +1,5 @@
 // app/api/rates/hotel-services/route.ts
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient, requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -22,7 +23,7 @@ export async function GET() {
     } catch (authError) {
       console.error('Auth error creating client:', authError)
       return NextResponse.json(
-        { success: false, error: 'Authentication required' },
+        { success: false, error: msg('Authentication required') },
         { status: 401 }
       )
     }
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     const { supabase, tenant_id } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
     const rateCheck = validateRatePayload(body)
     if (!rateCheck.ok) {
       return NextResponse.json(
-        { success: false, error: 'Invalid rate values', violations: rateCheck.errors },
+        { success: false, error: msg('Invalid rate values'), violations: rateCheck.errors },
         { status: 400 }
       )
     }

@@ -1,6 +1,7 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RatePageHeader from '@/components/rates/RatePageHeader'
 import RateStats from '@/components/rates/RateStats'
 import { todayLocal } from '@/lib/today'
@@ -20,6 +21,7 @@ import { averageRateInOneCurrency } from '@/lib/currency-totals'
 import { useMapSites, SiteMapCell, SitePinDialog } from '@/components/maps/SitePins'
 import { useSitePhotos, SitePhotoCell } from '@/components/maps/SitePhotos'
 import { siteKey, type MapSite } from '@/lib/maps/sites'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // CONSTANTS
@@ -99,15 +101,16 @@ function Pagination({
   onPageChange: (page: number) => void
   onItemsPerPageChange: (items: number) => void
 }) {
+  const { t } = useI18n()
   const goToPage = (page: number) => {
     onPageChange(Math.max(1, Math.min(page, totalPages)))
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
+    <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3 border-t border-gray-200 bg-gray-50">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">Show</span>
+          <span className="text-sm text-gray-500">{t('Show', undefined, 'pager')}</span>
           <select
             value={itemsPerPage}
             onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -117,10 +120,10 @@ function Pagination({
               <option key={option} value={option}>{option}</option>
             ))}
           </select>
-          <span className="text-sm text-gray-500">per page</span>
+          <span className="text-sm text-gray-500">{t('per page')}</span>
         </div>
         <span className="text-sm text-gray-500">
-          Showing {startIndex + 1}-{endIndex} of {totalItems} attractions
+          {t('Showing {from}-{to} of {total} attractions', { from: startIndex + 1, to: endIndex, total: totalItems })}
         </span>
       </div>
 
@@ -129,7 +132,7 @@ function Pagination({
           onClick={() => goToPage(1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="First page"
+          title={t('First page')}
         >
           <ChevronsLeft className="h-4 w-4" />
         </button>
@@ -137,7 +140,7 @@ function Pagination({
           onClick={() => goToPage(currentPage - 1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Previous page"
+          title={t('Previous page')}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -176,7 +179,7 @@ function Pagination({
           onClick={() => goToPage(currentPage + 1)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Next page"
+          title={t('Next page')}
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -184,7 +187,7 @@ function Pagination({
           onClick={() => goToPage(totalPages)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Last page"
+          title={t('Last page')}
         >
           <ChevronsRight className="h-4 w-4" />
         </button>
@@ -198,6 +201,7 @@ function Pagination({
 // ============================================
 
 export default function AttractionsContent() {
+  const { t, tn } = useI18n()
   // City vocabulary from the destination catalog (Egypt fallback pre-migration).
   const { cities: cityOptions } = useDestinationCities()
   const searchParams = useSearchParams()
@@ -278,7 +282,7 @@ export default function AttractionsContent() {
       setLoading(false)
     } catch (error) {
       console.error('Error fetching attractions:', error)
-      showToast('error', 'Failed to load attractions')
+      showToast('error', t('Failed to load attractions'))
       setLoading(false)
     }
   }
@@ -360,10 +364,10 @@ export default function AttractionsContent() {
       })
       const data = await response.json()
       if (data.success) {
-        showToast('success', `${attraction.attraction_name} is ${!attraction.is_sellable_extra ? 'now a sellable extra' : 'no longer a sellable extra'}`)
+        showToast('success', !attraction.is_sellable_extra ? t('{name} is now a sellable extra', { name: attraction.attraction_name }) : t('{name} is no longer a sellable extra', { name: attraction.attraction_name }))
         fetchAttractions()
-      } else showToast('error', data.error || 'Could not update')
-    } catch { showToast('error', 'Could not update') }
+      } else showToast('error', t(data.error || 'Could not update'))
+    } catch { showToast('error', t('Could not update')) }
   }
 
   const toggleAddonStatus = async (attraction: Attraction) => {
@@ -381,14 +385,14 @@ export default function AttractionsContent() {
       const data = await response.json()
       
       if (data.success) {
-        showToast('success', `${attraction.attraction_name} is now ${!attraction.is_addon ? 'an add-on' : 'standard'}`)
+        showToast('success', !attraction.is_addon ? t('{name} is now an add-on', { name: attraction.attraction_name }) : t('{name} is now standard', { name: attraction.attraction_name }))
         fetchAttractions()
       } else {
-        showToast('error', data.error || 'Failed to update')
+        showToast('error', t(data.error || 'Failed to update'))
       }
     } catch (error) {
       console.error('Error toggling add-on:', error)
-      showToast('error', 'Failed to update add-on status')
+      showToast('error', t('Failed to update add-on status'))
     } finally {
       setTogglingAddon(null)
     }
@@ -486,23 +490,23 @@ export default function AttractionsContent() {
         const data = await response.json()
       
         if (data.success) {
-          showToast('success', editingAttraction ? 'Attraction updated!' : 'Attraction created!')
+          showToast('success', editingAttraction ? t('Attraction updated!') : t('Attraction created!'))
           setShowModal(false)
           fetchAttractions()
         } else {
-          showToast('error', data.error || 'Failed to save')
+          showToast('error', t(data.error || 'Failed to save'))
         }
       } catch (error) {
         console.error('Error saving attraction:', error)
-        showToast('error', 'Failed to save attraction')
+        showToast('error', t('Failed to save attraction'))
       }
   })
   }
 
   // Delete attraction
   const handleDelete = async (id: string, name: string) => {
-    const confirmed = await dialog.confirmDelete('Attraction',
-      `Are you sure you want to delete "${name}"? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Attraction', undefined, 'delete'),
+      t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: name })
     )
     
     if (!confirmed) return
@@ -515,14 +519,14 @@ export default function AttractionsContent() {
       const data = await response.json()
       
       if (data.success) {
-        showToast('success', 'Attraction deleted!')
+        showToast('success', t('Attraction deleted!'))
         fetchAttractions()
       } else {
-        await dialog.alert('Error', data.error || 'Failed to delete attraction', 'warning')
+        await dialog.alert(t('Error'), t(data.error || 'Failed to delete attraction'), 'warning')
       }
     } catch (error) {
       console.error('Error deleting attraction:', error)
-      await dialog.alert('Error', 'Failed to delete attraction. Please try again.', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete attraction. Please try again.'), 'warning')
     }
   }
 
@@ -550,8 +554,8 @@ export default function AttractionsContent() {
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return
 
-    const confirmed = await dialog.confirmDelete('Attractions',
-      `Delete ${selectedIds.size} selected rate(s)? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Attractions', undefined, 'delete'),
+      tn(selectedIds.size, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })
     )
 
     if (!confirmed) return
@@ -575,13 +579,13 @@ export default function AttractionsContent() {
       })
 
       if (deletedIds.length === ids.length) {
-        showToast('success', `${deletedIds.length} attraction(s) deleted!`)
+        showToast('success', tn(deletedIds.length, { one: '{count} attraction(s) deleted!', other: '{count} attraction(s) deleted!' }))
       } else {
-        showToast('error', `Deleted ${deletedIds.length} of ${ids.length} — ${ids.length - deletedIds.length} failed`)
+        showToast('error', t('Deleted {done} of {total} — {failed} failed', { done: deletedIds.length, total: ids.length, failed: ids.length - deletedIds.length }))
       }
     } catch (error) {
       console.error('Error bulk deleting attractions:', error)
-      showToast('error', 'Failed to delete attractions')
+      showToast('error', t('Failed to delete attractions'))
     } finally {
       setBulkDeleting(false)
     }
@@ -612,7 +616,7 @@ export default function AttractionsContent() {
       supplier_id: rate.supplier_id || ''
     })
     setShowModal(true)
-    showToast('success', 'Attraction duplicated - modify and save as new')
+    showToast('success', t('Attraction duplicated - modify and save as new'))
   }
 
   // Export to CSV
@@ -662,7 +666,7 @@ export default function AttractionsContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading attractions...</p>
+          <p className="text-sm text-gray-600">{t('Loading attractions...')}</p>
         </div>
       </div>
     )
@@ -684,22 +688,22 @@ export default function AttractionsContent() {
 
       <RatePageHeader
         icon={Ticket}
-        title="Attractions"
-        subtitle={`${attractions.length} ${attractions.length === 1 ? 'attraction' : 'attractions'} · ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}`}
+        title={t('Attractions')}
+        subtitle={`${tn(attractions.length, { one: '{count} attraction', other: '{count} attractions' })} · ${tn(cities.length, { one: '{count} city', other: '{count} cities' })}`}
         table="entrance_fees"
         onImported={fetchAttractions}
-        addLabel="Add attraction"
+        addLabel={t('Add attraction', undefined, 'price')}
         onAdd={handleAddNew}
       />
 
       <div className="container mx-auto px-4 lg:px-6 py-6">
         <RateStats stats={[
-          { label: 'Attractions', value: attractions.length },
-          { label: 'Active', value: activeAttractions, tone: 'green' },
-          { label: 'Standard', value: standardAttractions },
-          { label: 'Add-ons', value: addonAttractions, tone: 'amber' },
-          { label: 'Cities', value: cities.length },
-          { label: 'Avg. rate', value: fmtAverage(avgRate, 2) },
+          { label: t('Attractions'), value: attractions.length },
+          { label: t('Active', undefined, 'several'), value: activeAttractions, tone: 'green' },
+          { label: t('Standard'), value: standardAttractions },
+          { label: t('Add-ons'), value: addonAttractions, tone: 'amber' },
+          { label: t('Cities'), value: cities.length },
+          { label: t('Avg. rate'), value: fmtAverage(avgRate, 2) },
         ]} />
 
         {/* Search and Filters - UPDATED */}
@@ -708,7 +712,7 @@ export default function AttractionsContent() {
             <div className="flex-1 relative min-w-[14rem]">
               <input
                 type="text"
-                placeholder="Search by name, city, code, or category..."
+                placeholder={t('Search by name, city, code, or category...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
@@ -720,14 +724,14 @@ export default function AttractionsContent() {
                 onChange={(e) => setSelectedCity(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
               >
-                <option value="all">All Cities</option>
+                <option value="all">{t('All Cities')}</option>
                 {cities.map(city => (
                   <option key={city} value={city}>{city}</option>
                 ))}
               </select>
             </div>
             <div className="md:w-40">
-              <VocabSelect kind="attraction_category" value={selectedCategory} onChange={setSelectedCategory} placeholder={"All Categories"} emptyValue="all"
+              <VocabSelect kind="attraction_category" value={selectedCategory} onChange={setSelectedCategory} placeholder={t("All Categories")} emptyValue="all"
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
             </div>
             <button
@@ -738,7 +742,7 @@ export default function AttractionsContent() {
                   : 'bg-white border border-green-300 text-green-700'
               }`}
             >
-              {showInactive ? 'Active Only' : 'Show Inactive'}
+              {showInactive ? t('Active Only') : t('Show Inactive')}
             </button>
             {/* NEW: Add-on filter button */}
             <button
@@ -750,7 +754,7 @@ export default function AttractionsContent() {
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {showAddonsOnly ? 'All Types' : 'Add-ons Only'}
+              {showAddonsOnly ? t('All Types') : t('Add-ons Only')}
             </button>
             <button
               onClick={() => setMissingOnly(!missingOnly)}
@@ -760,19 +764,19 @@ export default function AttractionsContent() {
                   : 'bg-white border border-gray-300 text-gray-700'
               }`}
             >
-              {missingOnly ? 'All sites' : 'Not on map'}
+              {missingOnly ? t('All sites') : t('Not on map')}
             </button>
           </div>
           
           <div className="mt-3 pt-3 border-t border-gray-200">
             <p className="text-xs text-gray-600">
-              Showing <span className="font-bold text-gray-900">{filteredAttractions.length}</span> of {attractions.length} attractions
-              {showAddonsOnly && <span className="ml-1 text-amber-600">(add-ons only)</span>}
+              <SentenceWith text={t('Showing {shown} of {total} attractions', { total: attractions.length })} parts={{ shown: <span className="font-bold text-gray-900">{filteredAttractions.length}</span> }} />
+              {showAddonsOnly && <span className="ml-1 text-amber-600">{t('(add-ons only)')}</span>}
               {sitesLoaded && siteByKey.size > 0 && (() => {
                 const missing = [...siteByKey.values()].filter(s => s.lat === null).length
                 return missing > 0
-                  ? <span className="ml-2 text-amber-700">· {missing} of {siteByKey.size} sites not on the map</span>
-                  : <span className="ml-2 text-green-700">· every site is on the map</span>
+                  ? <span className="ml-2 text-amber-700">{t('· {missing} of {total} sites not on the map', { missing, total: siteByKey.size })}</span>
+                  : <span className="ml-2 text-green-700">{t('· every site is on the map')}</span>
               })()}
             </p>
           </div>
@@ -781,13 +785,13 @@ export default function AttractionsContent() {
         {/* Bulk action bar */}
         {selectedIds.size > 0 && (
           <div className="flex items-center gap-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg shadow-md mb-4">
-            <span className="text-sm font-medium text-gray-700">{selectedIds.size} selected</span>
+            <span className="text-sm font-medium text-gray-700">{t('{count} selected', { count: selectedIds.size })}</span>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
               className="text-sm text-gray-500 hover:text-gray-700 underline"
             >
-              Clear selection
+              {t('Clear selection')}
             </button>
             <button
               type="button"
@@ -796,7 +800,7 @@ export default function AttractionsContent() {
               className="ml-auto flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-4 h-4" />
-              {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+              {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
             </button>
           </div>
         )}
@@ -813,24 +817,24 @@ export default function AttractionsContent() {
                       checked={filteredAttractions.length > 0 && filteredAttractions.every(a => selectedIds.has(a.id))}
                       onChange={handleSelectAll}
                       className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"
-                      aria-label="Select all attractions"
+                      aria-label={t('Select all attractions')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Attraction</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Supplier</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Category</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">City</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">Map</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600" title="Shown to the client on the days that visit this site">Photo</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">Rate</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Attraction', undefined, 'price')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Supplier')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Category')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('City')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600">{t('Map')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600" title={t('Shown to the client on the days that visit this site')}>{t('Photo')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-gray-600">{t('Rate', undefined, 'price')}</th>
                   <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">
                     <span className="flex items-center justify-center gap-1">
                       <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                      Add-on
+                      {t('Add-on')}
                     </span>
                   </th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">Actions</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-gray-600">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -847,7 +851,7 @@ export default function AttractionsContent() {
                         onChange={() => handleSelectAttraction(attraction.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"
-                        aria-label={`Select ${attraction.attraction_name}`}
+                        aria-label={t('Select {name}', { name: attraction.attraction_name })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -860,7 +864,7 @@ export default function AttractionsContent() {
                       {attraction.supplier_id ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">
                           <Building2 className="w-3 h-3" />
-                          {getSupplierName(attraction.supplier_id) || attraction.supplier?.name || 'Unknown'}
+                          {getSupplierName(attraction.supplier_id) || attraction.supplier?.name || t('Unknown')}
                         </span>
                       ) : (
                         <span className="text-xs text-gray-400">—</span>
@@ -888,7 +892,7 @@ export default function AttractionsContent() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="text-sm font-bold text-green-600">
-                      {attraction.fee_type === 'free' ? 'FREE' : `${fmtRate(attraction.eur_rate || 0, attraction, 2)}`}
+                      {attraction.fee_type === 'free' ? t('FREE') : `${fmtRate(attraction.eur_rate || 0, attraction, 2)}`}
                       </span>
                     </td>
                     {/* NEW: Add-on toggle column */}
@@ -900,7 +904,7 @@ export default function AttractionsContent() {
                           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 ${
                             attraction.is_addon ? 'bg-amber-500' : 'bg-gray-200'
                           } ${togglingAddon === attraction.id ? 'opacity-50 cursor-wait' : 'cursor-pointer'}`}
-                          title={attraction.is_addon ? 'Currently excluded from the automatic price — click to include it' : 'Click to exclude from the automatic price (include only when the customer asks)'}
+                          title={attraction.is_addon ? t('Currently excluded from the automatic price — click to include it') : t('Click to exclude from the automatic price (include only when the customer asks)')}
                         >
                           <span
                             className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
@@ -911,10 +915,10 @@ export default function AttractionsContent() {
                         <button
                           type="button"
                           onClick={() => toggleSellable(attraction)}
-                          title={attraction.is_sellable_extra ? 'Customers can add this after booking — click to stop offering it' : 'Let customers add this site after booking (a sellable extra)'}
+                          title={attraction.is_sellable_extra ? t('Customers can add this after booking — click to stop offering it') : t('Let customers add this site after booking (a sellable extra)')}
                           className={`px-2 py-1 text-xs rounded border ${attraction.is_sellable_extra ? 'bg-primary-100 text-primary-700 border-primary-200' : 'bg-white text-gray-500 border-gray-300 hover:bg-gray-50'}`}
                         >
-                          {attraction.is_sellable_extra ? 'Sellable' : 'Sell as extra'}
+                          {attraction.is_sellable_extra ? t('Sellable') : t('Sell as extra')}
                         </button>
                       </div>
                     </td>
@@ -924,7 +928,7 @@ export default function AttractionsContent() {
                           ? 'bg-green-100 text-green-800' 
                           : 'bg-red-100 text-red-800'
                       }`}>
-                        {attraction.is_active ? 'Active' : 'Inactive'}
+                        {attraction.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -932,21 +936,21 @@ export default function AttractionsContent() {
                         <button
                           onClick={() => handleEdit(attraction)}
                           className="p-1 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(attraction)}
                           className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(attraction.id, attraction.attraction_name)}
                           className="p-1 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -959,12 +963,12 @@ export default function AttractionsContent() {
                     <td colSpan={11} className="px-4 py-12 text-center text-gray-500">
                       <div className="flex flex-col items-center gap-2">
                         <Ticket className="w-8 h-8 text-gray-400" />
-                        <p className="text-sm font-medium">No attractions found</p>
+                        <p className="text-sm font-medium">{t('No attractions found')}</p>
                         <button
                           onClick={handleAddNew}
                           className="mt-2 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
                         >
-                          Add Your First Attraction
+                          {t('Add Your First Attraction')}
                         </button>
                       </div>
                     </td>
@@ -996,7 +1000,7 @@ export default function AttractionsContent() {
           <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between">
               <h2 className="text-lg font-bold text-gray-900">
-                {editingAttraction ? 'Edit Attraction' : 'Add New Attraction'}
+                {editingAttraction ? t('Edit Attraction') : t('Add New Attraction')}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -1009,11 +1013,11 @@ export default function AttractionsContent() {
             <form onSubmit={handleSubmit} className="p-4">
               {/* Basic Information */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Basic Information</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Basic Information')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Attraction Name *
+                      {t('Attraction Name *')}
                     </label>
                     <input
                       type="text"
@@ -1022,13 +1026,13 @@ export default function AttractionsContent() {
                       onChange={handleChange}
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., Pyramids of Giza"
+                      placeholder={t('e.g., Pyramids of Giza')}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Service Code
+                      {t('Service Code')}
                     </label>
                     <input
                       type="text"
@@ -1036,7 +1040,7 @@ export default function AttractionsContent() {
                       value={formData.service_code}
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm bg-gray-50"
-                      placeholder="Auto-generated"
+                      placeholder={t('Auto-generated')}
                     />
                   </div>
 
@@ -1045,7 +1049,7 @@ export default function AttractionsContent() {
                     <label className="block text-xs font-medium text-gray-600 mb-1">
                       <span className="flex items-center gap-1">
                         <Building2 className="w-3.5 h-3.5" />
-                        Supplier
+                        {t('Supplier')}
                       </span>
                     </label>
                     <select
@@ -1054,19 +1058,19 @@ export default function AttractionsContent() {
                       onChange={handleChange}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     >
-                      <option value="">No supplier linked</option>
+                      <option value="">{t('No supplier linked')}</option>
                       {suppliers.filter(supplier => supplier.status === 'active' || supplier.id === formData.supplier_id).map(supplier => (
                         <option key={supplier.id} value={supplier.id}>
                           {supplier.name} {supplier.city && `(${supplier.city})`}
                         </option>
                       ))}
                     </select>
-                    <p className="text-xs text-gray-500 mt-1">Link this attraction to a supplier for tracking</p>
+                    <p className="text-xs text-gray-500 mt-1">{t('Link this attraction to a supplier for tracking')}</p>
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      City *
+                      {t('City *')}
                     </label>
                     <select
                       name="city"
@@ -1075,7 +1079,7 @@ export default function AttractionsContent() {
                       required
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
                     >
-                      <option value="">Select city...</option>
+                      <option value="">{t('Select city...')}</option>
                       {cityOptionsFor(cityOptions, formData.city || '').map(city => (
                         <option key={city} value={city}>{city}</option>
                       ))}
@@ -1084,15 +1088,15 @@ export default function AttractionsContent() {
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Category
+                      {t('Category')}
                     </label>
-                    <VocabSelect kind="attraction_category" value={formData.category} onChange={v => setFormData(prev => ({ ...prev, category: v }))} placeholder={"Select category..."} name="category"
+                    <VocabSelect kind="attraction_category" value={formData.category} onChange={v => setFormData(prev => ({ ...prev, category: v }))} placeholder={t("Select category...")} name="category"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Fee Type
+                      {t('Fee Type')}
                     </label>
                     <VocabSelect kind="attraction_fee_type" value={formData.fee_type} onChange={v => setFormData(prev => ({ ...prev, fee_type: v }))} placeholder={null} name="fee_type"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
@@ -1100,7 +1104,7 @@ export default function AttractionsContent() {
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Season
+                      {t('Season')}
                     </label>
                     <VocabSelect kind="rate_season" value={formData.season} onChange={v => setFormData(prev => ({ ...prev, season: v }))} placeholder={null} name="season"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm" />
@@ -1110,11 +1114,11 @@ export default function AttractionsContent() {
 
               {/* Pricing Information */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Pricing</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Pricing')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Rate ({rateSymbol}) *
+                      {t('Rate ({currency}) *', { currency: rateSymbol })}
                     </label>
                     <input
                       type="number"
@@ -1135,11 +1139,11 @@ export default function AttractionsContent() {
 
               {/* Discounts */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Discounts</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Discounts')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Child Discount (%)
+                      {t('Child Discount (%)')}
                     </label>
                     <input
                       type="number"
@@ -1149,13 +1153,13 @@ export default function AttractionsContent() {
                       min="0"
                       max="100"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., 50"
+                      placeholder={t('e.g., 50')}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Student Discount (%)
+                      {t('Student Discount (%)')}
                     </label>
                     <input
                       type="number"
@@ -1165,7 +1169,7 @@ export default function AttractionsContent() {
                       min="0"
                       max="100"
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                      placeholder="e.g., 25"
+                      placeholder={t('e.g., 25')}
                     />
                   </div>
                 </div>
@@ -1173,11 +1177,11 @@ export default function AttractionsContent() {
 
               {/* Validity Period */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">Rate Validity Period</h3>
+                <h3 className="text-base font-semibold text-gray-900 mb-3">{t('Rate Validity Period')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Valid From *
+                      {t('Valid From *')}
                     </label>
                     <input
                       type="date"
@@ -1191,7 +1195,7 @@ export default function AttractionsContent() {
 
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Valid To *
+                      {t('Valid To *')}
                     </label>
                     <input
                       type="date"
@@ -1209,7 +1213,7 @@ export default function AttractionsContent() {
               <div className="mb-4 p-4 bg-amber-50 rounded-lg border border-amber-200">
                 <h3 className="text-base font-semibold text-amber-800 mb-3 flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
-                  Add-on Settings
+                  {t('Add-on Settings')}
                 </h3>
                 <div className="space-y-3">
                   <label className="flex items-start gap-3 cursor-pointer">
@@ -1221,9 +1225,9 @@ export default function AttractionsContent() {
                       className="w-5 h-5 mt-0.5 text-amber-600 border-gray-300 rounded focus:ring-amber-500"
                     />
                     <div>
-                      <span className="text-sm font-medium text-gray-900">This is an optional add-on</span>
+                      <span className="text-sm font-medium text-gray-900">{t('This is an optional add-on')}</span>
                       <p className="text-xs text-gray-600 mt-0.5">
-                        Add-ons are not automatically included in itinerary pricing. They're only added when explicitly requested by the customer (e.g., pyramid interior entry, Sound & Light shows, camel rides).
+                        {t("Add-ons are not automatically included in itinerary pricing. They're only added when explicitly requested by the customer (e.g., pyramid interior entry, Sound & Light shows, camel rides).")}
                       </p>
                     </div>
                   </label>
@@ -1231,7 +1235,7 @@ export default function AttractionsContent() {
                   {formData.is_addon && (
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Add-on Note (internal)
+                        {t('Add-on Note (internal)')}
                       </label>
                       <input
                         type="text"
@@ -1239,7 +1243,7 @@ export default function AttractionsContent() {
                         value={formData.addon_note}
                         onChange={handleChange}
                         className="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent shadow-sm bg-white"
-                        placeholder="e.g., Only include if customer requests pyramid interior"
+                        placeholder={t('e.g., Only include if customer requests pyramid interior')}
                       />
                     </div>
                   )}
@@ -1249,7 +1253,7 @@ export default function AttractionsContent() {
               {/* Official price page */}
               <div className="mb-4">
                 <label htmlFor="official_url" className="block text-xs font-medium text-gray-600 mb-1">
-                  Official price page (optional)
+                  {t('Official price page (optional)')}
                 </label>
                 <input
                   id="official_url"
@@ -1259,15 +1263,15 @@ export default function AttractionsContent() {
                   onChange={handleChange}
                   maxLength={2000}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                  placeholder="https://"
+                  placeholder={t('https://')}
                 />
-                <p className="text-xs text-gray-500 mt-1">The authority&apos;s own page that states this fee. It does not change any price.</p>
+                <p className="text-xs text-gray-500 mt-1">{t("The authority's own page that states this fee. It does not change any price.")}</p>
               </div>
 
               {/* Notes */}
               <div className="mb-4">
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Notes
+                  {t('Notes')}
                 </label>
                 <textarea
                   name="notes"
@@ -1275,7 +1279,7 @@ export default function AttractionsContent() {
                   onChange={handleChange}
                   rows={3}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-600 focus:border-transparent shadow-sm"
-                  placeholder="Additional information about this attraction..."
+                  placeholder={t('Additional information about this attraction...')}
                 />
               </div>
 
@@ -1289,7 +1293,7 @@ export default function AttractionsContent() {
                     onChange={handleCheckboxChange}
                     className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                   />
-                  <span className="text-sm font-medium text-gray-700">Active (available for itineraries)</span>
+                  <span className="text-sm font-medium text-gray-700">{t('Active (available for itineraries)')}</span>
                 </label>
               </div>
 
@@ -1300,14 +1304,14 @@ export default function AttractionsContent() {
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium transition-colors"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit" disabled={submitting}
                   className="flex-1 px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium transition-colors flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  {editingAttraction ? 'Update Attraction' : 'Create Attraction'}
+                  {editingAttraction ? t('Update Attraction') : t('Create Attraction')}
                 </button>
               </div>
             </form>

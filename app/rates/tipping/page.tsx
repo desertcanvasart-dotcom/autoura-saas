@@ -1,6 +1,7 @@
 'use client'
 // @bulk-import
 import { cityOptionsFor } from '@/components/CitySelect'
+import { SentenceWith } from '@/components/tours/SentenceWith'
 import RatePageHeader from '@/components/rates/RatePageHeader'
 import RateStats from '@/components/rates/RateStats'
 import { useSubmitGuard } from '@/app/hooks/useSubmitGuard'
@@ -17,6 +18,7 @@ import { useDestinationCities } from '@/hooks/useDestinationCities'
 import { whyTipRowIsNotPriced, howTipIsCounted } from '@/lib/pricing/tipping'
 import { isGuideTip } from '@/app/pricing-grid/lib/guide-rule'
 import { uniqueServiceCode, codePart } from '@/lib/rates/unique-code'
+import { useI18n } from '@/components/i18n/LanguageProvider'
 
 // ============================================
 // CONSTANTS
@@ -75,15 +77,16 @@ function Pagination({
   onPageChange: (page: number) => void
   onItemsPerPageChange: (items: number) => void
 }) {
+  const { t } = useI18n()
   const goToPage = (page: number) => {
     onPageChange(Math.max(1, Math.min(page, totalPages)))
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-gray-50">
+    <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3 border-t border-gray-200 bg-gray-50">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">Show</span>
+          <span className="text-sm text-gray-500">{t('Show', undefined, 'pager')}</span>
           <select
             value={itemsPerPage}
             onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -93,10 +96,10 @@ function Pagination({
               <option key={option} value={option}>{option}</option>
             ))}
           </select>
-          <span className="text-sm text-gray-500">per page</span>
+          <span className="text-sm text-gray-500">{t('per page')}</span>
         </div>
         <span className="text-sm text-gray-500">
-          Showing {startIndex + 1}-{endIndex} of {totalItems} rates
+          {t('Showing {from}-{to} of {total} rates', { from: startIndex + 1, to: endIndex, total: totalItems })}
         </span>
       </div>
 
@@ -105,7 +108,7 @@ function Pagination({
           onClick={() => goToPage(1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="First page"
+          title={t('First page')}
         >
           <ChevronsLeft className="h-4 w-4" />
         </button>
@@ -113,7 +116,7 @@ function Pagination({
           onClick={() => goToPage(currentPage - 1)}
           disabled={currentPage === 1}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Previous page"
+          title={t('Previous page')}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -152,7 +155,7 @@ function Pagination({
           onClick={() => goToPage(currentPage + 1)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Next page"
+          title={t('Next page')}
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -160,7 +163,7 @@ function Pagination({
           onClick={() => goToPage(totalPages)}
           disabled={currentPage === totalPages}
           className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-          title="Last page"
+          title={t('Last page')}
         >
           <ChevronsRight className="h-4 w-4" />
         </button>
@@ -174,6 +177,7 @@ function Pagination({
 // ============================================
 
 export default function TippingPage() {
+  const { t, tn } = useI18n()
   const dialog = useConfirmDialog()
   const { loading: currencyLoading } = useCurrency()
   
@@ -229,7 +233,7 @@ export default function TippingPage() {
       const data = await response.json()
       if (data.success) setRates(data.data)
     } catch (error) {
-      showToast('error', 'Failed to load tipping rates')
+      showToast('error', t('Failed to load tipping rates'))
     } finally {
       setLoading(false)
     }
@@ -313,24 +317,24 @@ export default function TippingPage() {
         const data = await response.json()
       
         if (data.success) {
-          showToast('success', editingRate ? 'Rate updated!' : 'Rate created!')
+          showToast('success', editingRate ? t('Rate updated!') : t('Rate created!'))
           setShowModal(false)
           fetchRates()
         } else {
-          showToast('error', data.error || 'Failed to save')
+          showToast('error', t(data.error || 'Failed to save'))
         }
       } catch (error) {
-        showToast('error', 'Failed to save rate')
+        showToast('error', t('Failed to save rate'))
       }
   })
   }
 
   const handleDelete = async (rate: TippingRate) => {
     const roleName = roleLabel(rate.role_type)
-    const contextName = rate.context ? ` (${contextLabel(rate.context)})` : ''
+    const contextName = rate.context ? ` (${t(contextLabel(rate.context))})` : ''
 
-    const confirmed = await dialog.confirmDelete('Tipping Rate',
-      `Are you sure you want to delete the tipping rate for "${roleName}"${contextName}? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Tipping Rate', undefined, 'delete'),
+      t('Are you sure you want to delete the tipping rate for {role}? This action cannot be undone.', { role: `"${t(roleName)}"${contextName}` })
     )
 
     if (!confirmed) return
@@ -340,13 +344,13 @@ export default function TippingPage() {
       const data = await response.json()
 
       if (data.success) {
-        showToast('success', 'Tipping rate deleted!')
+        showToast('success', t('Tipping rate deleted!'))
         fetchRates()
       } else {
-        await dialog.alert('Error', data.error || 'Failed to delete tipping rate', 'warning')
+        await dialog.alert(t('Error'), t(data.error || 'Failed to delete tipping rate'), 'warning')
       }
     } catch {
-      await dialog.alert('Error', 'Failed to delete tipping rate. Please try again.', 'warning')
+      await dialog.alert(t('Error'), t('Failed to delete tipping rate. Please try again.'), 'warning')
     }
   }
 
@@ -366,7 +370,7 @@ export default function TippingPage() {
       is_active: rate.is_active
     })
     setShowModal(true)
-    showToast('success', 'Rate cloned! Modify and save as new.')
+    showToast('success', t('Rate cloned! Modify and save as new.'))
   }
 
   const filteredRates = rates.filter(rate => {
@@ -400,8 +404,8 @@ export default function TippingPage() {
     const ids = Array.from(selectedIds)
     if (ids.length === 0) return
 
-    const confirmed = await dialog.confirmDelete('Tipping Rates',
-      `Delete ${ids.length} selected rate(s)? This action cannot be undone.`
+    const confirmed = await dialog.confirmDelete(t('Tipping Rates', undefined, 'delete'),
+      tn(ids.length, { one: 'Delete {count} selected rate(s)? This action cannot be undone.', other: 'Delete {count} selected rate(s)? This action cannot be undone.' })
     )
 
     if (!confirmed) return
@@ -424,9 +428,9 @@ export default function TippingPage() {
       })
 
       if (failed === 0) {
-        showToast('success', `Deleted ${deletedIds.length} rate${deletedIds.length === 1 ? '' : 's'}!`)
+        showToast('success', tn(deletedIds.length, { one: 'Deleted {count} rate!', other: 'Deleted {count} rates!' }))
       } else {
-        showToast('error', `Deleted ${deletedIds.length} of ${ids.length} — ${failed} failed`)
+        showToast('error', t('Deleted {done} of {total} — {failed} failed', { done: deletedIds.length, total: ids.length, failed: ids.length - deletedIds.length }))
       }
       fetchRates()
     } finally {
@@ -455,7 +459,7 @@ export default function TippingPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading tipping rates...</p>
+          <p className="text-sm text-gray-600">{t('Loading tipping rates...')}</p>
         </div>
       </div>
     )
@@ -477,21 +481,21 @@ export default function TippingPage() {
 
       <RatePageHeader
         icon={DollarSign}
-        title="Tipping"
-        subtitle={`${stats.total} ${stats.total === 1 ? 'rate' : 'rates'}`}
+        title={t('Tipping')}
+        subtitle={tn(stats.total, { one: '{count} rate', other: '{count} rates' })}
         table="tipping_rates"
         onImported={fetchRates}
-        addLabel="Add rate"
+        addLabel={t('Add rate')}
         onAdd={handleAddNew}
       />
 
       <div className="container mx-auto px-4 lg:px-6 py-6">
         <RateStats stats={[
-          { label: 'Rates', value: stats.total },
-          { label: 'Active', value: stats.active, tone: 'green' },
-          { label: 'Guide tips', value: stats.guides, tone: 'blue' },
-          { label: 'Driver tips', value: stats.drivers, tone: 'amber' },
-          { label: 'Avg. tip', value: fmtAverage(stats.avgTip), tone: 'green' },
+          { label: t('Rates'), value: stats.total },
+          { label: t('Active', undefined, 'several'), value: stats.active, tone: 'green' },
+          { label: t('Guide tips'), value: stats.guides, tone: 'blue' },
+          { label: t('Driver tips'), value: stats.drivers, tone: 'amber' },
+          { label: t('Avg. tip'), value: fmtAverage(stats.avgTip), tone: 'green' },
         ]} />
 
         {/* Filters */}
@@ -500,13 +504,13 @@ export default function TippingPage() {
             <div className="flex-1 relative min-w-[14rem]">
               <input 
                 type="text" 
-                placeholder="Search roles, contexts, or descriptions..." 
+                placeholder={t('Search roles, contexts, or descriptions...')} 
                 value={searchTerm} 
                 onChange={(e) => setSearchTerm(e.target.value)} 
                 className="w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-transparent" 
               />
             </div>
-            <VocabSelect kind="tipping_role" value={selectedRole} onChange={setSelectedRole} placeholder={"All Roles"} emptyValue="all"
+            <VocabSelect kind="tipping_role" value={selectedRole} onChange={setSelectedRole} placeholder={t("All Roles")} emptyValue="all"
               className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" />
             <button 
               onClick={() => setShowInactive(!showInactive)} 
@@ -514,11 +518,11 @@ export default function TippingPage() {
                 showInactive ? 'bg-gray-100 text-gray-700' : 'bg-green-50 text-green-700 border border-green-200'
               }`}
             >
-              {showInactive ? 'Show All' : 'Active Only'}
+              {showInactive ? t('Show All') : t('Active Only')}
             </button>
           </div>
           <div className="mt-2 text-xs text-gray-500">
-            Showing {filteredRates.length} of {rates.length} tipping rates
+            {t('Showing {shown} of {total} tipping rates', { shown: filteredRates.length, total: rates.length })}
           </div>
         </div>
 
@@ -526,13 +530,13 @@ export default function TippingPage() {
         {selectedIds.size > 0 && (
           <div className="bg-white rounded-lg shadow-md border p-3 mb-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-gray-900">{selectedIds.size} selected</span>
+              <span className="text-sm font-medium text-gray-900">{t('{count} selected', { count: selectedIds.size })}</span>
               <button
                 type="button"
                 onClick={() => setSelectedIds(new Set())}
                 className="text-sm text-green-600 hover:text-green-700 hover:underline"
               >
-                Clear selection
+                {t('Clear selection')}
               </button>
             </div>
             <button
@@ -542,7 +546,7 @@ export default function TippingPage() {
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-4 h-4" />
-              {bulkDeleting ? 'Deleting...' : 'Delete Selected'}
+              {bulkDeleting ? t('Deleting...') : t('Delete Selected')}
             </button>
           </div>
         )}
@@ -559,17 +563,17 @@ export default function TippingPage() {
                       checked={allFilteredSelected}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500 cursor-pointer"
-                      aria-label="Select all tipping rates"
+                      aria-label={t('Select all tipping rates')}
                     />
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-green-800">Role</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">Context</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">City</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">Unit</th>
-                  <th className="px-4 py-2 text-right text-xs font-semibold text-green-800">Rate</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-green-800">Description</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">Status</th>
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">Actions</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-green-800">{t('Role')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">{t('Context')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">{t('City')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">{t('Unit')}</th>
+                  <th className="px-4 py-2 text-right text-xs font-semibold text-green-800">{t('Rate', undefined, 'price')}</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-green-800">{t('Description')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">{t('Status')}</th>
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-green-800">{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -582,7 +586,7 @@ export default function TippingPage() {
                         onChange={() => toggleSelect(rate.id)}
                         onClick={(e) => e.stopPropagation()}
                         className="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500 cursor-pointer"
-                        aria-label={`Select rate ${rate.service_code}`}
+                        aria-label={t('Select rate {name}', { name: rate.service_code })}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -598,14 +602,14 @@ export default function TippingPage() {
                         <VocabLabel kind="tipping_role" value={rate.role_type} />
                       </span>
                       {rate.guide_language && (
-                        <div className="mt-1 text-xs text-gray-600"><VocabLabel kind="guide_language" value={rate.guide_language} /> guides only</div>
+                        <div className="mt-1 text-xs text-gray-600"><SentenceWith text={t('{language} guides only')} parts={{ language: <VocabLabel kind="guide_language" value={rate.guide_language} /> }} /></div>
                       )}
                     </td>
                     <td className="px-4 py-3 text-center text-xs text-gray-600">
                       {rate.context ? <VocabLabel kind="tipping_context" value={rate.context} /> : '-'}
                     </td>
                     <td className="px-4 py-3 text-center text-xs text-gray-600">
-                      {rate.city || <span className="text-gray-400">Any city</span>}
+                      {rate.city || <span className="text-gray-400">{t('Any city')}</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className="px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs font-medium">
@@ -614,8 +618,8 @@ export default function TippingPage() {
                       {/* A row pricing can never charge says so here, rather
                           than sitting in the list looking like it counts. */}
                       {rate.is_active !== false && whyTipRowIsNotPriced(rate) && (
-                        <div className="mt-1 text-xs leading-tight text-amber-700" title={whyTipRowIsNotPriced(rate) ?? undefined}>
-                          Not priced — hover for why
+                        <div className="mt-1 text-xs leading-tight text-amber-700" title={whyTipRowIsNotPriced(rate, t) ?? undefined}>
+                          {t('Not priced — hover for why')}
                         </div>
                       )}
                     </td>
@@ -629,7 +633,7 @@ export default function TippingPage() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                         rate.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
-                        {rate.is_active ? 'Active' : 'Inactive'}
+                        {rate.is_active ? t('Active') : t('Inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -637,21 +641,21 @@ export default function TippingPage() {
                         <button
                           onClick={() => handleEdit(rate)}
                           className="p-1 text-gray-500 hover:text-green-600 hover:bg-green-50 rounded"
-                          title="Edit"
+                          title={t('Edit')}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleClone(rate)}
                           className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          title="Clone"
+                          title={t('Clone')}
                         >
                           <Copy className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(rate)}
                           className="p-1 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded"
-                          title="Delete"
+                          title={t('Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -663,9 +667,9 @@ export default function TippingPage() {
                   <tr>
                     <td colSpan={8} className="px-4 py-12 text-center text-gray-500">
                       <DollarSign className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                      <p className="font-medium">No tipping rates found</p>
+                      <p className="font-medium">{t('No tipping rates found')}</p>
                       <button onClick={handleAddNew} className="mt-2 text-sm text-green-600 hover:underline">
-                        Add your first tipping rate
+                        {t('Add your first tipping rate')}
                       </button>
                     </td>
                   </tr>
@@ -695,7 +699,7 @@ export default function TippingPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-4 py-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900">{editingRate ? 'Edit' : 'Add'} Tipping Rate</h2>
+              <h2 className="text-lg font-bold text-gray-900">{editingRate ? t('Edit') : t('Add')} {t('Tipping Rate')}</h2>
               <button onClick={() => setShowModal(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded">
                 <X className="w-5 h-5" />
               </button>
@@ -703,13 +707,13 @@ export default function TippingPage() {
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Role Type *</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Role Type *')}</label>
                   <VocabSelect kind="tipping_role" value={formData.role_type} onChange={v => setFormData(prev => ({ ...prev, role_type: v }))} placeholder={null} name="role_type"
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Context</label>
-                  <VocabSelect kind="tipping_context" value={formData.context} onChange={v => setFormData(prev => ({ ...prev, context: v }))} placeholder={"No specific context"} name="context"
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Context')}</label>
+                  <VocabSelect kind="tipping_context" value={formData.context} onChange={v => setFormData(prev => ({ ...prev, context: v }))} placeholder={t("No specific context")} name="context"
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" />
                 </div>
               </div>
@@ -718,14 +722,14 @@ export default function TippingPage() {
                     tipped in Aswan. Blank means the country-wide rate, which
                     every row meant before this field existed — the engine
                     prefers a city match and falls back to it. */}
-                <label className="block text-xs font-medium text-gray-600 mb-1">City</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('City')}</label>
                 <select
                   name="city"
                   value={formData.city}
                   onChange={handleChange}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600"
                 >
-                  <option value="">Any city (country-wide)</option>
+                  <option value="">{t('Any city (country-wide)')}</option>
                   {cityOptionsFor(cityOptions, formData.city || '').map(city => (
                     <option key={city} value={city}>{city}</option>
                   ))}
@@ -733,8 +737,8 @@ export default function TippingPage() {
               </div>
               {isGuideTip({ rateId: '', tipRole: formData.role_type }) && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Only for guides who speak</label>
-                  <VocabSelect kind="guide_language" value={formData.guide_language} onChange={v => setFormData(prev => ({ ...prev, guide_language: v }))} placeholder={"Any language"} name="guide_language"
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Only for guides who speak')}</label>
+                  <VocabSelect kind="guide_language" value={formData.guide_language} onChange={v => setFormData(prev => ({ ...prev, guide_language: v }))} placeholder={t("Any language")} name="guide_language"
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" />
                 </div>
               )}
@@ -742,16 +746,16 @@ export default function TippingPage() {
                   (lib/pricing/tipping.ts), so the form cannot promise what
                   the engine does not do. */}
               <p className={`text-xs rounded-lg px-3 py-2 ${whyTipRowIsNotPriced({ ...formData, rate_eur: Number(formData.rate_eur) || 1 }) ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-800'}`}>
-                {whyTipRowIsNotPriced({ ...formData, rate_eur: Number(formData.rate_eur) || 1 }) ?? `${howTipIsCounted(formData)}${isGuideTip({ rateId: '', tipRole: formData.role_type }) && formData.guide_language ? ` Only when the guide works in ${languageLabel(formData.guide_language)}.` : ''}`}
+                {whyTipRowIsNotPriced({ ...formData, rate_eur: Number(formData.rate_eur) || 1 }, t) ?? `${howTipIsCounted(formData, t)}${isGuideTip({ rateId: '', tipRole: formData.role_type }) && formData.guide_language ? ` ${t('Only when the guide works in {language}.', { language: t(languageLabel(formData.guide_language)) })}` : ''}`}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Rate Unit *</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Rate Unit *')}</label>
                   <VocabSelect kind="tipping_unit" value={formData.rate_unit} onChange={v => setFormData(prev => ({ ...prev, rate_unit: v }))} placeholder={null} name="rate_unit"
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Amount ({rateSymbol}) *</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('Amount ({currency}) *', { currency: rateSymbol })}</label>
                   <input 
                     type="number" 
                     name="rate_eur" 
@@ -766,36 +770,36 @@ export default function TippingPage() {
                 <RateCurrencyField compact value={rateCurrency} onChange={setRateCurrency} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Description</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Description')}</label>
                 <input 
                   type="text" 
                   name="description" 
                   value={formData.description} 
                   onChange={handleChange} 
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" 
-                  placeholder="e.g., Full day tour guide tip" 
+                  placeholder={t('e.g., Full day tour guide tip')} 
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Service Code</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Service Code')}</label>
                 <input 
                   type="text" 
                   name="service_code" 
                   value={formData.service_code} 
                   onChange={handleChange} 
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 font-mono" 
-                  placeholder="Auto-generated if empty"
+                  placeholder={t('Auto-generated if empty')}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('Notes')}</label>
                 <textarea 
                   name="notes" 
                   value={formData.notes} 
                   onChange={handleChange} 
                   rows={2}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600" 
-                  placeholder="Additional notes..."
+                  placeholder={t('Additional notes...')}
                 />
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -806,7 +810,7 @@ export default function TippingPage() {
                   onChange={handleCheckbox} 
                   className="w-4 h-4 text-green-600 rounded focus:ring-green-500" 
                 />
-                <span className="text-sm text-gray-700">Active</span>
+                <span className="text-sm text-gray-700">{t('Active')}</span>
               </label>
               <div className="flex gap-2 pt-3 border-t">
                 <button 
@@ -814,14 +818,14 @@ export default function TippingPage() {
                   onClick={() => setShowModal(false)} 
                   className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 font-medium"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button 
                   type="submit" disabled={submitting} 
                   className="flex-1 px-3 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  {editingRate ? 'Update' : 'Create'}
+                  {editingRate ? t('Update') : t('Create')}
                 </button>
               </div>
             </form>

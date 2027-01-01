@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { loadVocabulary } from '@/lib/vocabulary-server'
 import { airlineCode } from '@/lib/vocabulary'
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -181,13 +182,13 @@ export async function POST(request: NextRequest) {
 
     // Validate required fields
     if (!newRate.route_from) {
-      return NextResponse.json({ success: false, error: 'route_from is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('route_from is required') }, { status: 400 })
     }
     if (!newRate.route_to) {
-      return NextResponse.json({ success: false, error: 'route_to is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('route_to is required') }, { status: 400 })
     }
     if (!newRate.airline) {
-      return NextResponse.json({ success: false, error: 'airline is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('airline is required') }, { status: 400 })
     }
     if (newRate.route_from === newRate.route_to) {
       return NextResponse.json({ success: false, error: 'route_from and route_to must be different' }, { status: 400 })
@@ -206,7 +207,7 @@ export async function POST(request: NextRequest) {
       if (error.code === '23505') {
         return NextResponse.json({ 
           success: false, 
-          error: 'A flight rate with this service code already exists' 
+          error: msg('A flight rate with this service code already exists') 
         }, { status: 409 })
       }
       
@@ -238,7 +239,7 @@ export async function PUT(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -247,7 +248,7 @@ export async function PUT(request: NextRequest) {
     const { id, ...updates } = body
 
     if (!id) {
-      return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('id is required') }, { status: 400 })
     }
 
     // Regenerate route_name if route fields changed
@@ -333,7 +334,7 @@ export async function DELETE(request: NextRequest) {
     const { supabase } = authResult
     if (!supabase) {
       return NextResponse.json(
-        { success: false, error: 'Authentication failed' },
+        { success: false, error: msg('Authentication failed') },
         { status: 401 }
       )
     }
@@ -342,7 +343,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id')
 
     if (!id) {
-      return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('id is required') }, { status: 400 })
     }
 
     const { error } = await supabase

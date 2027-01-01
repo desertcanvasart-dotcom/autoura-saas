@@ -9,6 +9,8 @@
 // Pure and import-free: the settings API validates with it and the settings
 // page groups with it (a client component must not reach server-only code).
 
+import { msg } from '@/lib/i18n/core'
+
 export interface CityZone {
   id: string
   city: string
@@ -39,7 +41,7 @@ const LABEL_MAX = 60
  * real zone may take the key.
  */
 export const ANY_ZONE = 'any'
-export const ANY_ZONE_LABEL = 'Any area'
+export const ANY_ZONE_LABEL = msg('Any area')
 
 /** "6th of October & Sheikh Zayed" → "6th_of_october_sheikh_zayed". */
 export function zoneKeyFromLabel(label: string): string {

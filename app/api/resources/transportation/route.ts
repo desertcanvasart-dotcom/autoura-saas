@@ -11,6 +11,7 @@
 //        accepted and resolved. Migration 337: the tall shape is the only
 //        shape — there are no per-class columns any more.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { rateCurrencyWriteField } from '@/lib/rates/rate-currency'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
@@ -56,12 +57,12 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query
     if (error) {
       console.error('Error fetching transportation rates:', error)
-      return NextResponse.json({ error: 'Failed to fetch transportation rates' }, { status: 500 })
+      return NextResponse.json({ error: msg('Failed to fetch transportation rates') }, { status: 500 })
     }
     return NextResponse.json((data || []).map((rate: any) => ({ ...rate, base_rate_non: rate.base_rate_non_eur })))
   } catch (error) {
     console.error('Error in transportation rates GET:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
 
@@ -92,7 +93,7 @@ function routeCode(body: Record<string, any>): string {
 export async function saveRoute(tenantId: string, body: Record<string, any>, existingIds: string[]): Promise<{ status: number; json: Record<string, unknown> }> {
   const admin = createAdminClient() as any
   if (!body.city || !body.service_type) {
-    return { status: 400, json: { success: false, error: 'City and service type are required' } }
+    return { status: 400, json: { success: false, error: msg('City and service type are required') } }
   }
   // A legacy single-vehicle payload is one vehicle.
   const vehiclesIn: VehiclePayload[] = Array.isArray(body.vehicles)
@@ -123,7 +124,7 @@ export async function saveRoute(tenantId: string, body: Record<string, any>, exi
       ...(list?.ok ? { people_prices: list.prices } : v.people_prices !== undefined ? { people_prices: null } : {}),
     })
   }
-  if (offered.length === 0) return { status: 400, json: { success: false, error: 'At least one vehicle needs a rate' } }
+  if (offered.length === 0) return { status: 400, json: { success: false, error: msg('At least one vehicle needs a rate') } }
 
   // The route's current rows, by vehicle key.
   let existing: any[] = []
@@ -253,6 +254,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(json, { status: status === 200 && existingIds.length === 0 ? 201 : status })
   } catch (error) {
     console.error('Error in transportation rates POST:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: msg('Internal server error') }, { status: 500 })
   }
 }
