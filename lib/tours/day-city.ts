@@ -22,6 +22,8 @@
 // one. Pure: no database, no framework — the engine, the days import and the
 // day editor all read this one rule.
 
+import { ENGLISH, type Words } from '@/lib/i18n/core'
+
 /** The separators this app's own sheets use for a list. */
 const LIST_SEPARATOR = /[;|]/
 
@@ -36,11 +38,10 @@ export function namesSeveralPlaces(city: unknown): boolean {
 }
 
 /** What to tell whoever is looking at the day. One wording, three surfaces. */
-export function severalPlacesReason(city: unknown): string {
+export function severalPlacesReason(city: unknown, { t }: Pick<Words, 't'> = ENGLISH): string {
   const places = placesNamed(city)
-  return (
-    `City names ${places.length} places (${places.join(', ')}). A day is priced in ONE city — ` +
-    `where the night is, or where the sightseeing is on a day with no night. ` +
-    `The journey in is read from the day before, so it does not need listing here`
+  return t(
+    'City names {count} places ({places}). A day is priced in ONE city — where the night is, or where the sightseeing is on a day with no night. The journey in is read from the day before, so it does not need listing here',
+    { count: places.length, places: places.join(', ') },
   )
 }

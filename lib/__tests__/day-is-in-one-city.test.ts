@@ -153,7 +153,7 @@ describe('the day editor', () => {
   })
 
   it('says why, in red, under the field it is about', () => {
-    expect(SOURCE).toMatch(/namesSeveralPlaces\(dayCity\) \? \(\s*<p className="[^"]*text-red-600[^"]*" role="alert">\s*\{severalPlacesReason\(dayCity\)\}/)
+    expect(SOURCE).toMatch(/namesSeveralPlaces\(dayCity\) \? \(\s*<p className="[^"]*text-red-600[^"]*" role="alert">\s*\{severalPlacesReason\(dayCity, words\)\}/)
   })
 
   it('flags an imported day in the list, where it is first seen — not only once Edit is pressed', () => {

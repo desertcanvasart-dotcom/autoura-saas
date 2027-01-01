@@ -25,6 +25,7 @@
 import type { DayMealStatus, MealSlot } from '@/lib/tours/day-meals'
 import type { BlockMeal } from './blocks'
 import type { GridBlock } from './grid-apply'
+import { ENGLISH, type Words } from '@/lib/i18n/core'
 
 export interface FeeOption {
   id: string
@@ -67,7 +68,7 @@ export function blockLength(transport: string | null): TourDayFill['length'] {
   return hours <= 5 ? 'half_day' : hours <= 8 ? 'day_tour' : 'long_day_tour'
 }
 
-export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opts: { dayTour?: boolean } = {}): TourDayFill {
+export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opts: { dayTour?: boolean } = {}, { t }: Pick<Words, 't'> = ENGLISH): TourDayFill {
   const notes: string[] = []
   const moves = block.night === 'move' && !!block.to_city
   const flight = /\b(flight|fly|flies|plane)\b/i.test(block.transport ?? '')
@@ -83,7 +84,7 @@ export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opt
       if (fee) {
         if (!picked.some(p => p.id === fee.id)) picked.push({ id: fee.id, name: fee.attraction_name })
       } else {
-        notes.push(`No entrance fee called "${name}" — pick it below, or add it in Rates.`)
+        notes.push(t('No entrance fee called "{name}" — pick it below, or add it in Rates.', { name }))
       }
     }
   }
@@ -94,7 +95,9 @@ export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opt
     : block.night === 'none' || block.night === 'included' ? 'none'
     : 'hotel'
   if (block.night === 'included') {
-    notes.push(`The night is part of the block's own package${block.night_place ? ` (${block.night_place})` : ''}: no hotel is booked for it.`)
+    notes.push(block.night_place
+      ? t("The night is part of the block's own package ({place}): no hotel is booked for it.", { place: block.night_place })
+      : t("The night is part of the block's own package: no hotel is booked for it."))
   }
 
   const assistance = block.assistance.join(' ')
@@ -103,10 +106,12 @@ export function blockToTourDay(block: GridBlock, fees: readonly FeeOption[], opt
   if (/leaving|disembark/i.test(assistance)) cruiseAssist.disembark = true
 
   if (block.guide === 'assistant' || block.guide === 'spot') {
-    notes.push(`This day has ${block.guide === 'assistant' ? 'an English-speaking assistant' : 'a spot guide'} instead of an Egyptologist: set it on the tour's variation.`)
+    notes.push(block.guide === 'assistant'
+      ? t("This day has an English-speaking assistant instead of an Egyptologist: set it on the tour's variation.")
+      : t("This day has a spot guide instead of an Egyptologist: set it on the tour's variation."))
   }
   if (/airport|check-?in|check-?out/i.test(assistance) && !flight) {
-    notes.push(`Assistance: ${block.assistance.join(', ')} — the tour adds airport and hotel services from its arrival and departure days.`)
+    notes.push(t('Assistance: {list} — the tour adds airport and hotel services from its arrival and departure days.', { list: block.assistance.join(', ') }))
   }
 
   return {

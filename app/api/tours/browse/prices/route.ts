@@ -17,6 +17,7 @@
 // Tenant safety: the templates are read through the caller's own RLS client,
 // so an id from another agency simply is not found — and is not priced.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAuthenticatedClient } from '@/lib/supabase-server'
 import { startingFromFor, NO_PRICE, type PricedTemplate, type StartingFrom } from '@/lib/tours/starting-from'
@@ -35,9 +36,9 @@ export async function GET(request: NextRequest) {
 
     const raw = (new URL(request.url).searchParams.get('ids') || '').split(',').map(s => s.trim()).filter(Boolean)
     const ids = [...new Set(raw)]
-    if (ids.length === 0) return NextResponse.json({ success: false, error: 'Say which tours to price: ?ids=<id>,<id>' }, { status: 400 })
+    if (ids.length === 0) return NextResponse.json({ success: false, error: msg('Say which tours to price: ?ids=<id>,<id>') }, { status: 400 })
     if (ids.length > MAX_IDS) return NextResponse.json({ success: false, error: `At most ${MAX_IDS} tours per request` }, { status: 400 })
-    if (!ids.every(id => UUID.test(id))) return NextResponse.json({ success: false, error: 'ids must be tour ids' }, { status: 400 })
+    if (!ids.every(id => UUID.test(id))) return NextResponse.json({ success: false, error: msg('ids must be tour ids') }, { status: 400 })
 
     // RLS scopes this to the caller's tenant: another agency's id finds nothing.
     const { data: templates, error } = await supabase
@@ -79,6 +80,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: { prices, currency } })
   } catch (error) {
     console.error('Error in tours browse prices API:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Internal server error') }, { status: 500 })
   }
 }

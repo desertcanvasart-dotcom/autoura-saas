@@ -1,3 +1,4 @@
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -31,12 +32,12 @@ export async function POST(request: NextRequest) {
     const denied = roleDenied(authResult.role, 'manage')
     if (denied) return denied
     const { supabase, tenant_id } = authResult
-    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: 'Auth failed' }, { status: 401 })
+    if (!supabase || !tenant_id) return NextResponse.json({ success: false, error: msg('Auth failed') }, { status: 401 })
 
     const body = await request.json()
     const { csvData, dryRun = false } = body
     if (!csvData || typeof csvData !== 'string') {
-      return NextResponse.json({ success: false, error: 'csvData is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('csvData is required') }, { status: 400 })
     }
 
     const { records: parsed, refused: parseRefused, exampleRows, ignoredHeaders, parseError, headerError } = parseTemplatesCsv(csvData, (csv) => {
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: false,
         error: exampleRows === 1
-          ? 'That row still has the sample Code (EXAMPLE-REPLACE-THIS-CODE). Put your own tour code in the Code column, then import again.'
+          ? msg('That row still has the sample Code (EXAMPLE-REPLACE-THIS-CODE). Put your own tour code in the Code column, then import again.')
           : `All ${exampleRows} rows still have a sample Code (EXAMPLE-…). Put your own tour code in the Code column of each, then import again.`,
         exampleRows,
         refused: [],
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
         success: false,
         error: refused.length
           ? `No rows could be imported. ${refused[0].reason}`
-          : 'No valid template rows found',
+          : msg('No valid template rows found'),
         exampleRows,
         refused,
       }, { status: 400 })

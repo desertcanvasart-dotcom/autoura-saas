@@ -113,7 +113,8 @@ describe('a cruise night chooses a SHIP', () => {
 
   it('says ship, not hotel, everywhere the operator reads it', () => {
     expect(SOURCE).toContain("'Ship for this night'")
-    expect(SOURCE).toContain('<Ship className="w-3 h-3 inline -mt-0.5 mr-0.5" />Named ship')
+    expect(SOURCE).toContain('<Ship className="w-3 h-3 inline -mt-0.5 mr-0.5" />{tn(')
+    expect(SOURCE).toContain("one: 'Named ship for {count} tier'")
   })
 })
 
@@ -131,8 +132,8 @@ describe('the edit can actually be found', () => {
   })
 
   it('names them, rather than leaving an icon to be guessed at', () => {
-    expect(DAY_LIST).toMatch(/onClick=\{\(\) => editDay\(index\)\}[\s\S]{0,400}?>\s*[\s\S]{0,200}?Edit\s*<\/button>/)
-    expect(DAY_LIST).toMatch(/onClick=\{\(\) => removeDay\(index\)\}[\s\S]{0,400}?>\s*[\s\S]{0,200}?Remove\s*<\/button>/)
+    expect(DAY_LIST).toMatch(/onClick=\{\(\) => editDay\(index\)\}[\s\S]{0,400}?>\s*[\s\S]{0,200}?\{t\('Edit'\)\}\s*<\/button>/)
+    expect(DAY_LIST).toMatch(/onClick=\{\(\) => removeDay\(index\)\}[\s\S]{0,400}?>\s*[\s\S]{0,200}?\{t\('Remove'\)\}\s*<\/button>/)
   })
 
   it('tells the operator the days can be changed', () => {

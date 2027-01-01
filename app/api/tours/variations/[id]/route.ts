@@ -1,6 +1,7 @@
 // One tour variation, scoped by tenant: read (the options screen reads its
 // name from here), edit and delete. The services live at ./services.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase-server'
 import { roleDenied } from '@/lib/api-role-gate'
@@ -16,7 +17,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     }
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id } = await params
 
@@ -27,11 +28,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       .eq('tenant_id', tenant_id)
       .maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Variation not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Variation not found') }, { status: 404 })
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('GET variation:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load the variation' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load the variation') }, { status: 500 })
   }
 }
 
@@ -61,11 +62,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .select('id, template_id, variation_code, variation_name, tier, group_type, min_pax, max_pax, is_active')
       .maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Variation not found' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Variation not found') }, { status: 404 })
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('PATCH variation:', error)
-    return NextResponse.json({ success: false, error: 'Failed to save the variation' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to save the variation') }, { status: 500 })
   }
 }
 
@@ -87,7 +88,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const { data: variation } = await supabase
       .from('tour_variations').select('id, variation_name')
       .eq('id', id).eq('tenant_id', tenant_id).maybeSingle()
-    if (!variation) return NextResponse.json({ success: false, error: 'Variation not found' }, { status: 404 })
+    if (!variation) return NextResponse.json({ success: false, error: msg('Variation not found') }, { status: 404 })
 
     const confirmed = new URL(request.url).searchParams.get('confirm_in_use') === '1'
     if (!confirmed) {
@@ -97,7 +98,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       ])
       const inUse = { quotes: quotes.count ?? 0, departures: departures.count ?? 0 }
       if (inUse.quotes > 0 || inUse.departures > 0) {
-        return NextResponse.json({ success: false, in_use: inUse, error: 'This variation is used by quotes or departures' }, { status: 409 })
+        return NextResponse.json({ success: false, in_use: inUse, error: msg('This variation is used by quotes or departures') }, { status: 409 })
       }
     }
 
@@ -106,6 +107,6 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE variation:', error)
-    return NextResponse.json({ success: false, error: 'Failed to delete the variation' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to delete the variation') }, { status: 500 })
   }
 }

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Map as MapIcon, Target, ClipboardList, Tag, Wallet, Star, CalendarDays, Users, Search } from 'lucide-react'
 import { loadPricesInBatches, type PriceState, type StartingFrom } from '@/lib/tours/price-loader'
-import { getCurrencySymbol } from '@/lib/currency'
+import { SentenceWith } from '@/components/tours/SentenceWith'
+import { useTourWords } from '@/components/tours/useTourWords'
+import { msg } from '@/lib/i18n/core'
 import { useTierConfigs } from '@/components/vocabulary'
 
 // Updated interface to match the new API response structure
@@ -35,6 +37,7 @@ interface TourTemplate {
 
 export default function ToursBrowsePage() {
   const { entries: tierEntries, byKey: tierConfigs, labelFor: tierLabel } = useTierConfigs()
+  const { t, tn, whole, english } = useTourWords()
   const [tours, setTours] = useState<TourTemplate[]>([])
   // THE LIST FIRST, THE PRICES AFTER. The page used to wait for the pricing
   // engine before showing anything — 5–8 seconds on production data. The list
@@ -43,7 +46,6 @@ export default function ToursBrowsePage() {
   // The figures come back in the tenant's own run currency (not a hard-coded
   // euro); the cards and the tiles show that agency's symbol.
   const [currency, setCurrency] = useState('EUR')
-  const sym = getCurrencySymbol(currency)
   const pricing = useRef<AbortController | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -71,7 +73,7 @@ export default function ToursBrowsePage() {
       for (let page = 1; page <= 20; page++) {
         const response = await fetch(`/api/tours/browse?limit=200&page=${page}`, { signal: controller.signal })
         const data = await response.json()
-        if (!data.success) { setError(data.error || 'Failed to load tours'); return }
+        if (!data.success) { setError(data.error || msg('Failed to load tours')); return }
         all.push(...(data.data?.templates || []))
         if (page >= (data.data?.pagination?.total_pages ?? 1)) break
       }
@@ -87,7 +89,7 @@ export default function ToursBrowsePage() {
       await loadPricesInBatches(toPrice, fetchPriceBatch, update => setPrices(prev => ({ ...prev, ...update })), { signal: controller.signal })
     } catch (err) {
       if (controller.signal.aborted) return
-      setError('Error loading tours')
+      setError(msg('Error loading tours'))
       console.error(err)
     } finally {
       if (!controller.signal.aborted) setLoading(false)
@@ -150,7 +152,7 @@ export default function ToursBrowsePage() {
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
             <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-gray-500 text-sm">Loading tours...</p>
+            <p className="text-gray-500 text-sm">{t('Loading tours...')}</p>
           </div>
         </div>
       </div>
@@ -161,13 +163,13 @@ export default function ToursBrowsePage() {
     return (
       <div className="p-6">
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 max-w-md">
-          <p className="text-sm font-medium text-red-800 mb-1">Error Loading Tours</p>
-          <p className="text-sm text-red-600">{error}</p>
+          <p className="text-sm font-medium text-red-800 mb-1">{t('Error Loading Tours')}</p>
+          <p className="text-sm text-red-600">{t(error)}</p>
           <button 
             onClick={() => { setError(null); fetchTours(); }}
             className="mt-3 text-sm text-red-700 underline hover:no-underline"
           >
-            Try again
+            {t('Try again')}
           </button>
         </div>
       </div>
@@ -183,15 +185,15 @@ export default function ToursBrowsePage() {
             <MapIcon className="w-5 h-5 text-gray-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Tour Inventory</h1>
-            <p className="text-sm text-gray-500">Browse available tours and pricing</p>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Tour Inventory')}</h1>
+            <p className="text-sm text-gray-500">{t('Browse available tours and pricing')}</p>
           </div>
         </div>
         <Link 
           href="/tours/manage"
           className="px-4 py-2 text-sm bg-primary-500 text-white rounded-lg hover:bg-[#4a5c35] transition-colors font-medium"
         >
-          Manage Tours
+          {t('Manage Tours')}
         </Link>
       </div>
 
@@ -202,7 +204,7 @@ export default function ToursBrowsePage() {
             <Target className="w-5 h-5 text-gray-500" />
             <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Tour Packages</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Tour Packages')}</p>
           <p className="text-2xl font-semibold text-gray-900">{tours.length}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -212,12 +214,12 @@ export default function ToursBrowsePage() {
           </div>
           {/* This tile used to count a flag (uses_day_builder). Every tour with
               days is priced now, so the number worth a tile is how many HAVE a price. */}
-          <p className="text-xs text-gray-500 mb-1">With a price</p>
+          <p className="text-xs text-gray-500 mb-1">{t('With a price')}</p>
           <p className="text-2xl font-semibold text-gray-900">
             {priced.length}
-            <span className="text-sm font-normal text-gray-400"> of {tours.length}</span>
+            <span className="text-sm font-normal text-gray-400"> {t('of {total}', { total: tours.length })}</span>
           </p>
-          {stillPricing > 0 && <p className="text-xs text-gray-400 mt-0.5">pricing {stillPricing} more…</p>}
+          {stillPricing > 0 && <p className="text-xs text-gray-400 mt-0.5">{t('pricing {count} more…', { count: stillPricing })}</p>}
         </div>
         {/* Optional-metadata tiles appear once the data exists — headline
             "Categories 0" / "Starting From —" above a populated list reads
@@ -230,7 +232,7 @@ export default function ToursBrowsePage() {
               <Tag className="w-5 h-5 text-gray-500" />
               <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">Categories</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Categories')}</p>
             <p className="text-2xl font-semibold text-gray-900">{uniqueCategories.length}</p>
           </div>
         )}
@@ -240,9 +242,9 @@ export default function ToursBrowsePage() {
               <Wallet className="w-5 h-5 text-gray-500" />
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
             </div>
-            <p className="text-xs text-gray-500 mb-1">Starting From</p>
+            <p className="text-xs text-gray-500 mb-1">{t('Starting From')}</p>
             <p className="text-2xl font-semibold text-gray-900">
-              {sym}{Math.min(...pricedComplete.map(p => p.starting_from as number)).toLocaleString()}
+              {whole(Math.min(...pricedComplete.map(p => p.starting_from as number)), currency, true)}
             </p>
           </div>
         )}
@@ -255,7 +257,7 @@ export default function ToursBrowsePage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, description, or city..."
+            placeholder={t('Search by name, description, or city...')}
             className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
           />
         </div>
@@ -264,9 +266,9 @@ export default function ToursBrowsePage() {
           onChange={(e) => setFilterTier(e.target.value)}
           className="px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white min-w-[150px]"
         >
-          <option value="all">All Tiers</option>
-          {tierEntries.map(t => (
-            <option key={t.key} value={t.key}>{t.icon} {t.label}</option>
+          <option value="all">{t('All Tiers')}</option>
+          {tierEntries.map(tier => (
+            <option key={tier.key} value={tier.key}>{tier.icon} {t(tier.label)}</option>
           ))}
         </select>
         <select
@@ -274,7 +276,7 @@ export default function ToursBrowsePage() {
           onChange={(e) => setFilterCategory(e.target.value)}
           className="px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white min-w-[180px]"
         >
-          <option value="all">All Categories</option>
+          <option value="all">{t('All Categories', undefined, 'tour')}</option>
           {uniqueCategories.map(cat => (
             <option key={cat} value={cat}>{cat}</option>
           ))}
@@ -284,7 +286,7 @@ export default function ToursBrowsePage() {
       {/* Results Info */}
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-gray-500">
-          Showing <span className="font-medium text-gray-900">{filteredTours.length}</span> of {tours.length} tours
+          <SentenceWith text={t('Showing {shown} of {total} tours', { total: tours.length })} parts={{ shown: <span className="font-medium text-gray-900">{filteredTours.length}</span> }} />
         </p>
         <button
           onClick={() => {
@@ -294,7 +296,7 @@ export default function ToursBrowsePage() {
           }}
           className="text-sm text-primary-500 hover:text-[#4a5c35] font-medium"
         >
-          Clear Filters
+          {t('Clear Filters')}
         </button>
       </div>
 
@@ -314,7 +316,7 @@ export default function ToursBrowsePage() {
                 )}
               </div>
               <p className="text-xs text-gray-500">
-                {tour.cities_covered?.join(', ') || 'Egypt'}
+                {tour.cities_covered?.join(', ') || t('Egypt')}
               </p>
             </div>
 
@@ -328,12 +330,12 @@ export default function ToursBrowsePage() {
                       key={tier}
                       className={`px-2 py-1 rounded text-xs font-medium ${getTierBadge(tier)}`}
                     >
-                      {getTierIcon(tier)} {tierLabel(tier)}
+                      {getTierIcon(tier)} {t(tierLabel(tier))}
                     </span>
                   ))
                 ) : (
                   <span className="px-2 py-1 bg-gray-50 text-gray-600 border border-gray-200 rounded text-xs">
-                    No variations yet
+                    {t('No variations yet')}
                   </span>
                 )}
               </div>
@@ -342,11 +344,11 @@ export default function ToursBrowsePage() {
               <div className="space-y-2 text-sm text-gray-600 mb-4">
                 <div className="flex items-center gap-2">
                   <CalendarDays className="w-4 h-4 text-gray-400" />
-                  <span>{tour.duration_days} {tour.duration_days === 1 ? 'day' : 'days'}</span>
+                  <span>{tn(tour.duration_days, { one: '{count} day', other: '{count} days' })}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-gray-400" />
-                  <span>{tour.min_pax || 1}-{tour.max_pax || 15} passengers</span>
+                  <span>{t('{min}-{max} passengers', { min: tour.min_pax || 1, max: tour.max_pax || 15 })}</span>
                 </div>
                 {tour.theme_name && (
                   <div className="flex items-center gap-2">
@@ -359,7 +361,7 @@ export default function ToursBrowsePage() {
                 {tour.day_count === 0 && (
                   <div className="flex items-center gap-2">
                     <ClipboardList className="w-4 h-4 text-gray-400" />
-                    <span className="text-amber-700 text-xs font-medium">No day-by-day programme yet — add its days in Tour Manager to price it</span>
+                    <span className="text-amber-700 text-xs font-medium">{t('No day-by-day programme yet — add its days in Tour Manager to price it')}</span>
                   </div>
                 )}
               </div>
@@ -374,7 +376,7 @@ export default function ToursBrowsePage() {
               {/* Price & Action */}
               <div className="flex items-end justify-between pt-3 border-t border-gray-100">
                 <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-wide">Starting from</p>
+                  <p className="text-xs text-gray-400 uppercase tracking-wide">{t('Starting from')}</p>
                   {/* No price is said plainly. It used to read as a euro sign
                       followed by N/A, and before that the card showed a
                       made-up duration x 150 estimate. */}
@@ -384,20 +386,20 @@ export default function ToursBrowsePage() {
                     // working it out, could not ask, and asked — no price.
                     if (price.status === 'pending') return (
                       <p className="text-sm text-gray-400 flex items-center gap-2" aria-live="polite">
-                        <span className="inline-block w-16 h-5 rounded bg-gray-100 animate-pulse" /> pricing…
+                        <span className="inline-block w-16 h-5 rounded bg-gray-100 animate-pulse" /> {t('pricing…')}
                       </p>
                     )
                     if (price.status === 'failed') return (
-                      <p className="text-xs text-amber-700">Price could not be loaded — <button type="button" onClick={fetchTours} className="underline">try again</button></p>
+                      <p className="text-xs text-amber-700">{t('Price could not be loaded —')} <button type="button" onClick={fetchTours} className="underline">{t('try again')}</button></p>
                     )
                     return (
                       <>
                         <p className="text-xl font-semibold text-primary-500">
-                          {price.starting_from ? `${sym}${price.starting_from.toLocaleString()}` : 'Price on request'}
+                          {price.starting_from ? whole(price.starting_from, currency, true) : t('Price on request')}
                         </p>
                         {price.starting_from && (
                           <p className="text-xs text-gray-400">
-                            per person{price.starting_from_tier ? ` • ${price.starting_from_tier}` : ''}
+                            {t('per person')}{price.starting_from_tier ? ` • ${english ? price.starting_from_tier : t(tierLabel(price.starting_from_tier))}` : ''}
                           </p>
                         )}
                         {/* An incomplete price is shown honestly flagged — some
@@ -405,7 +407,7 @@ export default function ToursBrowsePage() {
                             figure is lower than the finished tour will be. */}
                         {price.starting_from != null && !price.complete && (
                           <span className="inline-block mt-1 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
-                            Incomplete · {price.gaps} {price.gaps === 1 ? 'service' : 'services'} without a rate
+                            {tn(price.gaps, { one: 'Incomplete · {count} service without a rate', other: 'Incomplete · {count} services without a rate' })}
                           </span>
                         )}
                       </>
@@ -421,7 +423,7 @@ export default function ToursBrowsePage() {
                   })()}`}
                   className="bg-primary-500 text-white px-4 py-2 rounded-lg hover:bg-[#4a5c35] transition-colors text-xs font-medium"
                 >
-                  View Details
+                  {t('View Details')}
                 </Link>
               </div>
             </div>
@@ -430,7 +432,7 @@ export default function ToursBrowsePage() {
             <div className="bg-gray-50 px-4 py-2 border-t border-gray-100 flex items-center justify-between">
               <p className="text-xs text-gray-400 font-mono uppercase">{tour.template_code}</p>
               <p className="text-xs text-gray-400">
-                {tour.variations_count || 0} variation{tour.variations_count !== 1 ? 's' : ''}
+                {tn(tour.variations_count || 0, { one: '{count} variation', other: '{count} variations' })}
               </p>
             </div>
           </div>
@@ -441,20 +443,20 @@ export default function ToursBrowsePage() {
       {filteredTours.length === 0 && (
         <div className="text-center py-12 bg-white border border-gray-200 rounded-lg">
           <Search className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-          <h3 className="text-sm font-medium text-gray-900 mb-1">No tours found</h3>
-          <p className="text-xs text-gray-500 mb-4">Try adjusting your filters or search terms</p>
+          <h3 className="text-sm font-medium text-gray-900 mb-1">{t('No tours found')}</h3>
+          <p className="text-xs text-gray-500 mb-4">{t('Try adjusting your filters or search terms')}</p>
           <Link 
             href="/tours/manage"
             className="text-sm text-primary-500 hover:text-[#4a5c35] font-medium"
           >
-            Create a new tour →
+            {t('Create a new tour →')}
           </Link>
         </div>
       )}
 
       {/* Footer */}
       <div className="mt-8 text-center">
-        <p className="text-xs text-gray-400">© {new Date().getFullYear()} Autoura Operations System</p>
+        <p className="text-xs text-gray-400">{t('© {year} Autoura Operations System', { year: new Date().getFullYear() })}</p>
       </div>
     </div>
   )

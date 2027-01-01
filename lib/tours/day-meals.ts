@@ -18,6 +18,8 @@
 //   none      not provided — the customer's own arrangement
 // Both 'included' and 'external' are on the bill; only 'none' is not.
 
+import { ENGLISH, msg, type Words } from '@/lib/i18n/core'
+
 export type DayMealStatus = 'included' | 'external' | 'none'
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner'
 export const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner']
@@ -39,14 +41,14 @@ export function readDayMeals(meals: DayMeals | undefined): Record<MealSlot, DayM
   return out
 }
 
-const LABEL: Record<MealSlot, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' }
+export const MEAL_LABEL: Record<MealSlot, string> = { breakfast: msg('Breakfast'), lunch: msg('Lunch'), dinner: msg('Dinner') }
 
 /** How the status reads on a card or in a summary. */
 /** Where a meal comes from, in words. An included meal on a night ABOARD
  *  reads "included on board" (operator, 2026-09-17), not "hotel". */
-export function mealStatusLabel(status: DayMealStatus, night?: string | null): string {
-  if (status === 'included') return night === 'cruise' ? 'included on board' : 'hotel'
-  return status === 'external' ? 'restaurant' : 'not provided'
+export function mealStatusLabel(status: DayMealStatus, night?: string | null, { t }: Pick<Words, 't'> = ENGLISH): string {
+  if (status === 'included') return night === 'cruise' ? t('included on board') : t('hotel')
+  return status === 'external' ? t('restaurant') : t('not provided')
 }
 
 /**
@@ -59,7 +61,7 @@ export function mealStatusLabel(status: DayMealStatus, night?: string | null): s
  * is omitted rather than listed as empty.
  *   e.g. ["Day 1: Dinner (restaurant)", "Day 2: Breakfast (hotel), Lunch (restaurant)"]
  */
-export function summarizeMeals(itinerary: unknown): string[] {
+export function summarizeMeals(itinerary: unknown, words: Pick<Words, 't'> = ENGLISH): string[] {
   if (!Array.isArray(itinerary)) return []
   const out: string[] = []
   itinerary.forEach((raw, i) => {
@@ -67,8 +69,8 @@ export function summarizeMeals(itinerary: unknown): string[] {
     const m = readDayMeals(day.meals)
     const provided = MEAL_SLOTS
       .filter(k => m[k] !== 'none')
-      .map(k => `${LABEL[k]} (${mealStatusLabel(m[k], day.accommodation_type)})`)
-    if (provided.length) out.push(`Day ${day.day ?? i + 1}: ${provided.join(', ')}`)
+      .map(k => `${words.t(MEAL_LABEL[k])} (${mealStatusLabel(m[k], day.accommodation_type, words)})`)
+    if (provided.length) out.push(`${words.t('Day {n}', { n: day.day ?? i + 1 })}: ${provided.join(', ')}`)
   })
   return out
 }

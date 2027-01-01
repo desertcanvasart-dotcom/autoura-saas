@@ -1,5 +1,4 @@
 'use client'
-import { getCurrencySymbol } from '@/lib/currency'
 
 // ============================================
 // TOUR DETAIL PAGE WITH DYNAMIC PRICING
@@ -7,6 +6,10 @@ import { getCurrencySymbol } from '@/lib/currency'
 // ============================================
 
 import { useEffect, useState } from 'react'
+import { useVocabulary } from '@/components/vocabulary'
+import { useTourWords } from '@/components/tours/useTourWords'
+import { getCurrencySymbol } from '@/lib/currency'
+import { msg } from '@/lib/i18n/core'
 import { DayBandBlock, groupByDay } from '@/components/pricing/DayBand'
 import { sortByItineraryFlow } from '@/lib/pricing/breakdown-order'
 import { shiftDateISO, todayLocal } from '@/lib/today'
@@ -123,6 +126,8 @@ interface PricingResult {
 
 export default function TourDetailPage() {
   const params = useParams()
+  const { t, tn, keyWord, whole, season, english } = useTourWords()
+  const { labelFor: tierLabel } = useVocabulary('tier')
   const [tour, setTour] = useState<TourDetail | null>(null)
   const [operator, setOperator] = useState<{ company_name?: string; contact_email?: string; company_phone?: string; company_website?: string } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -137,7 +142,8 @@ export default function TourDetailPage() {
   const [isEurPassport, setIsEurPassport] = useState(true)
   const [pricing, setPricing] = useState<PricingResult | null>(null)
   // The price's own currency: € was printed whatever it was priced in.
-  const sym = getCurrencySymbol((pricing as { currency?: string } | null)?.currency || 'EUR')
+  const currency = (pricing as { currency?: string } | null)?.currency || 'EUR'
+  const sym = getCurrencySymbol(currency)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState<string | null>(null)
   const [showBreakdown, setShowBreakdown] = useState(false)
@@ -164,10 +170,10 @@ export default function TourDetailPage() {
         setTour(data.data)
         setOperator(data.operator || null)
       } else {
-        setError('Tour not found')
+        setError(msg('Tour not found'))
       }
     } catch (err) {
-      setError('Error loading tour details')
+      setError(msg('Error loading tour details'))
       console.error(err)
     } finally {
       setLoading(false)
@@ -199,10 +205,10 @@ export default function TourDetailPage() {
       if (data.success) {
         setPricing(data.data)
       } else {
-        setPricingError(data.error || 'Failed to calculate price')
+        setPricingError(data.error || msg('Failed to calculate price'))
       }
     } catch (err) {
-      setPricingError('Error calculating price')
+      setPricingError(msg('Error calculating price'))
       console.error(err)
     } finally {
       setPricingLoading(false)
@@ -229,8 +235,8 @@ export default function TourDetailPage() {
 
   const getGroupTypeStyle = (type: string) => {
     return type === 'private' 
-      ? { bg: 'bg-slate-50 border-slate-200', text: 'text-slate-700', icon: Lock, label: 'Private' }
-      : { bg: 'bg-primary-50 border-primary-200', text: 'text-primary-700', icon: Users, label: 'Shared' }
+      ? { bg: 'bg-slate-50 border-slate-200', text: 'text-slate-700', icon: Lock, label: t('Private') }
+      : { bg: 'bg-primary-50 border-primary-200', text: 'text-primary-700', icon: Users, label: t('Shared') }
   }
 
   const getSeasonBadge = (season: string) => {
@@ -263,7 +269,7 @@ export default function TourDetailPage() {
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
             <Loader2 className="w-8 h-8 text-primary-500 animate-spin mx-auto mb-3" />
-            <p className="text-gray-500 text-sm">Loading tour details...</p>
+            <p className="text-gray-500 text-sm">{t('Loading tour details...')}</p>
           </div>
         </div>
       </div>
@@ -278,11 +284,11 @@ export default function TourDetailPage() {
           className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Tours</span>
+          <span>{t('Back to Tours')}</span>
         </Link>
         <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md">
-          <p className="text-sm font-medium text-red-800 mb-1">Tour Not Found</p>
-          <p className="text-sm text-red-600">{error}</p>
+          <p className="text-sm font-medium text-red-800 mb-1">{t('Tour Not Found')}</p>
+          <p className="text-sm text-red-600">{error ? t(error) : null}</p>
         </div>
       </div>
     )
@@ -304,13 +310,13 @@ export default function TourDetailPage() {
           </Link>
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">{tour.template_name}</h1>
-            <p className="text-sm text-gray-500">{tour.destination_name} • {tour.duration_days} {tour.duration_days === 1 ? 'day' : 'days'}</p>
+            <p className="text-sm text-gray-500">{tour.destination_name} • {tn(tour.duration_days, { one: '{count} day', other: '{count} days' })}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {tour.tier && (
             <span className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border ${tierStyle.bg} ${tierStyle.text}`}>
-              <tierStyle.icon className="w-3.5 h-3.5" /> {tour.tier.charAt(0).toUpperCase() + tour.tier.slice(1)}
+              <tierStyle.icon className="w-3.5 h-3.5" /> {english ? tour.tier.charAt(0).toUpperCase() + tour.tier.slice(1) : t(tierLabel(tour.tier))}
             </span>
           )}
           {tour.group_type && (
@@ -328,9 +334,11 @@ export default function TourDetailPage() {
             <Calendar className="h-4 w-4 text-primary-500" />
             <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Duration</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Duration')}</p>
           <p className="text-lg font-semibold text-gray-900">
-            {tour.duration_days}D{tour.duration_nights > 0 && `/${tour.duration_nights}N`}
+            {tour.duration_nights > 0
+              ? t('{days}D/{nights}N', { days: tour.duration_days, nights: tour.duration_nights })
+              : t('{days}D', { days: tour.duration_days })}
           </p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -338,11 +346,11 @@ export default function TourDetailPage() {
             <Users className="h-4 w-4 text-primary-500" />
             <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Group Size</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Group Size')}</p>
           <p className="text-lg font-semibold text-gray-900">
             {tour.min_pax != null && tour.max_pax != null
-              ? `${tour.min_pax}-${tour.max_pax} pax`
-              : <span className="text-sm font-normal text-gray-400">not set</span>}
+              ? t('{min}-{max} pax', { min: tour.min_pax, max: tour.max_pax })
+              : <span className="text-sm font-normal text-gray-400">{t('not set')}</span>}
           </p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -350,17 +358,17 @@ export default function TourDetailPage() {
             <Tag className="h-4 w-4 text-primary-500" />
             <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Category</p>
-          <p className="text-lg font-semibold text-gray-900 truncate">{tour.category_name || 'Uncategorized'}</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Category', undefined, 'tour')}</p>
+          <p className="text-lg font-semibold text-gray-900 truncate">{tour.category_name || t('Uncategorized')}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-2">
             <Globe className="h-4 w-4 text-primary-500" />
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">Languages</p>
+          <p className="text-xs text-gray-500 mb-1">{t('Languages')}</p>
           <p className="text-lg font-semibold text-gray-900 truncate">
-            {tour.guide_languages?.length > 0 ? tour.guide_languages.join(', ') : 'English, Arabic'}
+            {tour.guide_languages?.length > 0 ? tour.guide_languages.join(', ') : t('English, Arabic')}
           </p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -368,12 +376,12 @@ export default function TourDetailPage() {
             <span className="text-primary-500">{sym}</span>
             <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
           </div>
-          <p className="text-xs text-gray-500 mb-1">From</p>
+          <p className="text-xs text-gray-500 mb-1">{t('From')}</p>
           <p className="text-lg font-semibold text-primary-500">
             {pricingLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : pricing ? (
-              `${sym}${pricing.price_per_person.toFixed(0)}`
+              whole(pricing.price_per_person, currency)
             ) : (
               '—'
             )}
@@ -386,7 +394,7 @@ export default function TourDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Description */}
           <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">About This Tour</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('About This Tour')}</h2>
             <p className="text-gray-600 text-sm leading-relaxed">
               {tour.long_description || tour.short_description}
             </p>
@@ -395,7 +403,7 @@ export default function TourDetailPage() {
               <div className="mt-6 pt-6 border-t border-gray-100">
                 <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
                   <Star className="h-4 w-4 text-amber-500" />
-                  Highlights
+                  {t('Highlights')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {tour.highlights.map((highlight, idx) => (
@@ -414,7 +422,7 @@ export default function TourDetailPage() {
             <div className="bg-white border border-gray-200 rounded-lg p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-primary-500" />
-                Daily Itinerary
+                {t('Daily Itinerary')}
               </h2>
               <div className="space-y-3">
                 {tour.daily_itinerary.map((day) => (
@@ -454,13 +462,13 @@ export default function TourDetailPage() {
                           <p className="text-sm text-gray-600">{day.day_description}</p>
                           <div className="flex flex-wrap items-center gap-3 mt-3 text-xs">
                             {day.breakfast_included && (
-                              <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-50 text-amber-700 rounded"><Coffee className="w-3.5 h-3.5" /> Breakfast</span>
+                              <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-50 text-amber-700 rounded"><Coffee className="w-3.5 h-3.5" /> {t('Breakfast')}</span>
                             )}
                             {day.lunch_included && (
-                              <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-50 text-amber-700 rounded"><UtensilsCrossed className="w-3.5 h-3.5" /> Lunch</span>
+                              <span className="inline-flex items-center gap-1 px-2 py-1 bg-amber-50 text-amber-700 rounded"><UtensilsCrossed className="w-3.5 h-3.5" /> {t('Lunch')}</span>
                             )}
                             {day.dinner_included && (
-                              <span className="inline-flex items-center gap-1 px-2 py-1 bg-primary-50 text-primary-700 rounded"><Moon className="w-3.5 h-3.5" /> Dinner</span>
+                              <span className="inline-flex items-center gap-1 px-2 py-1 bg-primary-50 text-primary-700 rounded"><Moon className="w-3.5 h-3.5" /> {t('Dinner')}</span>
                             )}
                             {day.overnight_city && (
                               <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-50 text-slate-700 rounded"><Hotel className="w-3.5 h-3.5" /> {day.overnight_city}</span>
@@ -483,7 +491,7 @@ export default function TourDetailPage() {
                   <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
                     <Check className="h-3.5 w-3.5 text-green-600" />
                   </div>
-                  What's Included
+                  {t("What's Included")}
                 </h3>
                 <ul className="space-y-2">
                   {tour.inclusions.map((item, idx) => (
@@ -502,7 +510,7 @@ export default function TourDetailPage() {
                   <div className="w-6 h-6 bg-red-100 rounded-full flex items-center justify-center">
                     <X className="h-3.5 w-3.5 text-red-600" />
                   </div>
-                  Not Included
+                  {t('Not Included')}
                 </h3>
                 <ul className="space-y-2">
                   {tour.exclusions.map((item, idx) => (
@@ -523,7 +531,7 @@ export default function TourDetailPage() {
                 <div className="w-6 h-6 bg-primary-500/10 rounded-full flex items-center justify-center">
                   <Plus className="h-3.5 w-3.5 text-primary-500" />
                 </div>
-                Optional Extras
+                {t('Optional Extras')}
               </h3>
               <ul className="space-y-2">
                 {tour.optional_extras.map((item, idx) => (
@@ -547,31 +555,29 @@ export default function TourDetailPage() {
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-6">
               <h3 className="text-sm font-semibold text-amber-900 mb-2 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4" />
-                No price yet
+                {t('No price yet')}
               </h3>
               <p className="text-sm text-amber-800">
-                This programme has no pricing variation, so there is nothing to price
-                against — a variation is a tier (standard, deluxe…) and whether the
-                tour runs private or shared.
+                {t('This programme has no pricing variation, so there is nothing to price against — a variation is a tier (standard, deluxe…) and whether the tour runs private or shared.')}
               </p>
               <Link
                 href="/tours/manage"
                 className="inline-block mt-3 px-3 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700"
               >
-                Add one in Tour Manager
+                {t('Add one in Tour Manager')}
               </Link>
             </div>
           ) : (
           <div className="bg-white border border-gray-200 rounded-lg p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
               <Calculator className="h-5 w-5 text-primary-500" />
-              Calculate Your Price
+              {t('Calculate Your Price')}
             </h3>
             
             {/* Number of Travelers */}
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Number of Travelers
+                {t('Number of Travelers')}
               </label>
               <select
                 value={selectedPax}
@@ -582,7 +588,7 @@ export default function TourDetailPage() {
                     plain picker range, which claims nothing about the tour. */}
                 {Array.from({ length: tour.max_pax ?? 20 }, (_, i) => i + 1).map(num => (
                   <option key={num} value={num}>
-                    {num} {num === 1 ? 'person' : 'people'}
+                    {tn(num, { one: '{count} person', other: '{count} people' })}
                   </option>
                 ))}
               </select>
@@ -591,7 +597,7 @@ export default function TourDetailPage() {
             {/* Travel Date */}
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Travel Date
+                {t('Travel Date')}
               </label>
               <input
                 type="date"
@@ -605,47 +611,47 @@ export default function TourDetailPage() {
             {/* Passport Type */}
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Passport Type
+                {t('Passport Type')}
               </label>
               <select
                 value={isEurPassport ? 'eur' : 'non-eur'}
                 onChange={(e) => setIsEurPassport(e.target.value === 'eur')}
                 className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white"
               >
-                <option value="eur">European Passport</option>
-                <option value="non-eur">Non-European Passport</option>
+                <option value="eur">{t('European Passport')}</option>
+                <option value="non-eur">{t('Non-European Passport')}</option>
               </select>
-              <p className="text-xs text-gray-500 mt-1">Affects entrance fees at some sites</p>
+              <p className="text-xs text-gray-500 mt-1">{t('Affects entrance fees at some sites')}</p>
             </div>
 
             {/* Pricing Result */}
             {pricingLoading ? (
               <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg mb-4 flex items-center justify-center">
                 <Loader2 className="w-5 h-5 animate-spin text-primary-500 mr-2" />
-                <span className="text-sm text-gray-600">Calculating...</span>
+                <span className="text-sm text-gray-600">{t('Calculating...')}</span>
               </div>
             ) : pricingError ? (
               <div className="bg-red-50 border border-red-200 p-4 rounded-lg mb-4">
                 <div className="flex items-center gap-2 text-red-700 text-sm">
                   <AlertCircle className="w-4 h-4" />
-                  {pricingError}
+                  {t(pricingError)}
                 </div>
               </div>
             ) : pricing ? (
               <>
                 <div className="bg-primary-500/5 border border-primary-500/20 p-4 rounded-lg mb-4">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs text-gray-500">Price per person</p>
+                    <p className="text-xs text-gray-500">{t('Price per person')}</p>
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ${getSeasonBadge(pricing.season)}`}>
-                      {pricing.season.charAt(0).toUpperCase() + pricing.season.slice(1)} Season
+                      {season(pricing.season)}
                     </span>
                   </div>
                   <p className="text-3xl font-bold text-primary-500">
-                    {sym}{pricing.price_per_person.toFixed(0)}
+                    {whole(pricing.price_per_person, currency)}
                   </p>
                   <div className="flex items-center justify-between mt-3 pt-3 border-t border-primary-500/20">
-                    <span className="text-sm text-gray-600">Total for {selectedPax} {selectedPax === 1 ? 'person' : 'people'}</span>
-                    <span className="text-lg font-semibold text-gray-900">{sym}{pricing.selling_price.toFixed(0)}</span>
+                    <span className="text-sm text-gray-600">{tn(selectedPax, { one: 'Total for {count} person', other: 'Total for {count} people' })}</span>
+                    <span className="text-lg font-semibold text-gray-900">{whole(pricing.selling_price, currency)}</span>
                   </div>
                 </div>
 
@@ -656,7 +662,7 @@ export default function TourDetailPage() {
                 >
                   <span className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4" />
-                    View Price Breakdown
+                    {t('View Price Breakdown')}
                   </span>
                   {showBreakdown ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 </button>
@@ -664,7 +670,7 @@ export default function TourDetailPage() {
                 {/* Price Breakdown */}
                 {showBreakdown && pricing.services.length > 0 && (
                   <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-4">
-                    <h4 className="text-xs font-semibold text-gray-700 mb-3 uppercase tracking-wide">Services Included</h4>
+                    <h4 className="text-xs font-semibold text-gray-700 mb-3 uppercase tracking-wide">{t('Services Included')}</h4>
                     {/* Each day its own band, in the order the day runs — the
                         same rule the engine and the calculator use. */}
                     <div className="space-y-3">
@@ -684,9 +690,9 @@ export default function TourDetailPage() {
                                 <span className="truncate max-w-[180px]">{service.service_name}</span>
                               </span>
                               {(service as { unpriced?: boolean }).unpriced ? (
-                                <span className="text-red-600 font-medium">No rate</span>
+                                <span className="text-red-600 font-medium">{t('No rate')}</span>
                               ) : (
-                                <span className="text-gray-900 font-medium">{sym}{service.line_total.toFixed(0)}</span>
+                                <span className="text-gray-900 font-medium">{whole(service.line_total, currency)}</span>
                               )}
                             </div>
                           ))}
@@ -694,8 +700,8 @@ export default function TourDetailPage() {
                       ))}
                     </div>
                     <div className="mt-3 pt-3 border-t border-gray-200 flex justify-between text-sm font-medium">
-                      <span className="text-gray-700">Subtotal</span>
-                      <span className="text-gray-900">{sym}{pricing.subtotal_cost.toFixed(0)}</span>
+                      <span className="text-gray-700">{t('Subtotal')}</span>
+                      <span className="text-gray-900">{whole(pricing.subtotal_cost, currency)}</span>
                     </div>
                   </div>
                 )}
@@ -703,12 +709,12 @@ export default function TourDetailPage() {
                 {/* Optional Services */}
                 {showBreakdown && pricing.optional_services && pricing.optional_services.length > 0 && (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
-                    <h4 className="text-xs font-semibold text-amber-700 mb-3 uppercase tracking-wide">Available Add-ons</h4>
+                    <h4 className="text-xs font-semibold text-amber-700 mb-3 uppercase tracking-wide">{t('Available Add-ons')}</h4>
                     <div className="space-y-2">
                       {pricing.optional_services.map((service, idx) => (
                         <div key={idx} className="flex items-center justify-between text-sm">
                           <span className="text-amber-800">{service.service_name}</span>
-                          <span className="text-amber-900 font-medium">+{sym}{service.line_total.toFixed(0)}</span>
+                          <span className="text-amber-900 font-medium">+{whole(service.line_total, currency)}</span>
                         </div>
                       ))}
                     </div>
@@ -717,12 +723,12 @@ export default function TourDetailPage() {
               </>
             ) : (
               <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg mb-4 text-center">
-                <p className="text-sm text-gray-500">Select options above to calculate price</p>
+                <p className="text-sm text-gray-500">{t('Select options above to calculate price')}</p>
               </div>
             )}
 
             <p className="text-xs text-gray-400 text-center mt-3">
-              Prices calculated dynamically based on current rates
+              {t('Prices calculated dynamically based on current rates')}
             </p>
           </div>
 
@@ -730,49 +736,49 @@ export default function TourDetailPage() {
 
           {/* Tour Info */}
           <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Tour Information</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('Tour Information')}</h3>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Code</span>
+                <span className="text-gray-500">{t('Code')}</span>
                 <span className="font-mono text-xs bg-gray-100 px-2 py-0.5 rounded">{tour.variation_code || tour.template_code}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Category</span>
-                <span className="text-gray-900">{tour.category_name || 'Uncategorized'}</span>
+                <span className="text-gray-500">{t('Category', undefined, 'tour')}</span>
+                <span className="text-gray-900">{tour.category_name || t('Uncategorized')}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Duration</span>
+                <span className="text-gray-500">{t('Duration')}</span>
                 <span className="text-gray-900">
-                  {tour.duration_days} days
-                  {tour.duration_nights > 0 && ` / ${tour.duration_nights} nights`}
+                  {tn(tour.duration_days, { one: '{count} day', other: '{count} days' })}
+                  {tour.duration_nights > 0 && ` / ${tn(tour.duration_nights, { one: '{count} night', other: '{count} nights' })}`}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Type</span>
+                <span className="text-gray-500">{t('Type')}</span>
                 <span className="text-gray-900">
                   {tour.group_type === 'private' ? (
-                    <span className="inline-flex items-center gap-1"><Lock className="w-4 h-4 text-gray-500" /> Private</span>
+                    <span className="inline-flex items-center gap-1"><Lock className="w-4 h-4 text-gray-500" /> {t('Private')}</span>
                   ) : tour.group_type === 'shared' ? (
-                    <span className="inline-flex items-center gap-1"><Users className="w-4 h-4 text-gray-500" /> Shared</span>
+                    <span className="inline-flex items-center gap-1"><Users className="w-4 h-4 text-gray-500" /> {t('Shared')}</span>
                   ) : '—'}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Guide</span>
-                <span className="text-gray-900 capitalize">{tour.guide_type?.replace('_', ' ') || 'Specialist'}</span>
+                <span className="text-gray-500">{t('Guide')}</span>
+                <span className="text-gray-900 capitalize">{tour.guide_type ? keyWord(tour.guide_type, tour.guide_type.replace('_', ' ')) : t('Specialist')}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Languages</span>
-                <span className="text-gray-900">{tour.guide_languages?.join(', ') || 'English, Arabic'}</span>
+                <span className="text-gray-500">{t('Languages')}</span>
+                <span className="text-gray-900">{tour.guide_languages?.join(', ') || t('English, Arabic')}</span>
               </div>
             </div>
           </div>
 
           {/* Contact Card */}
           <div className="bg-primary-500/5 border border-primary-500/20 rounded-lg p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-2">Need Help?</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">{t('Need Help?')}</h3>
             <p className="text-xs text-gray-500 mb-4">
-              Contact us for custom arrangements or questions
+              {t('Contact us for custom arrangements or questions')}
             </p>
             {/* The OPERATOR who owns this tour — this block hardcoded one
                 company's contact details on every tenant's public tour pages. */}
@@ -796,7 +802,7 @@ export default function TourDetailPage() {
                 </a>
               )}
               {!operator?.contact_email && !operator?.company_phone && !operator?.company_website && (
-                <p className="text-xs text-gray-400">Contact details coming soon.</p>
+                <p className="text-xs text-gray-400">{t('Contact details coming soon.')}</p>
               )}
             </div>
           </div>

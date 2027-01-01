@@ -129,7 +129,7 @@ describe('the day editor', () => {
   })
   it('offers the option, explains it, and hides the hotel picker for it', () => {
     const page = readFileSync(join(process.cwd(), 'app/tours/manage/TourManagerContent.tsx'), 'utf8')
-    expect(page).toContain('<option value="in_transit">In the air (overnight flight) — nothing is sold this day</option>')
+    expect(page).toContain(`<option value="in_transit">{t('In the air (overnight flight) — nothing is sold this day')}</option>`)
     expect(page).toContain('moves to the next day on the ground')
     expect(page).toContain("dayNight !== 'in_transit' && dayCity.trim()")
     expect(page).toContain("'In the air — nothing sold'")

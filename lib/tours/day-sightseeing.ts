@@ -32,6 +32,8 @@
 // Pure and import-free: the engine, the days sheet and the day editor — a
 // client component — all read this one rule.
 
+import { msg } from '@/lib/i18n/core'
+
 export type SightseeingStatement = 'attractions' | 'guided' | 'none' | 'unstated'
 
 export interface DayLike {
@@ -61,12 +63,13 @@ export const sightseeingIsStated = (day: DayLike | null | undefined): boolean =>
   sightseeingStatement(day) !== 'unstated'
 
 /** One wording for the engine's gap, the editor's list and the days sheet. */
-export const SIGHTSEEING_NOT_STATED =
-  'does not say whether it includes sightseeing, so it would be priced as a free day — ' +
-  'without its entrance fees, guide, vehicle or tips'
+export const SIGHTSEEING_NOT_STATED = msg(
+  'does not say whether it includes sightseeing, so it would be priced as a free day — without its entrance fees, guide, vehicle or tips',
+)
 
-export const SIGHTSEEING_HOW_TO_STATE =
-  'pick the attractions it visits, or tick "No guided sightseeing on this day"'
+export const SIGHTSEEING_HOW_TO_STATE = msg(
+  'pick the attractions it visits, or tick "No guided sightseeing on this day"',
+)
 
 // ---- day tours ----
 // The operator's rule (2026-09-21): "Overnight at a certain city is used only
@@ -98,5 +101,6 @@ export function dayTourNamesNoAttractions(day: DayLike | null | undefined): bool
 // "…the guide, the vehicle and the tips are [priced]" is what this used to
 // say — directly above a row reading "Tips — no rate". They are ASKED FOR;
 // whether each has a rate is that row's business, not this message's.
-export const DAY_TOUR_NO_ATTRACTIONS =
-  'names no attractions, so its entrance fees cannot be priced. The guide, the vehicle and the tips do not depend on them and are worked out separately'
+export const DAY_TOUR_NO_ATTRACTIONS = msg(
+  'names no attractions, so its entrance fees cannot be priced. The guide, the vehicle and the tips do not depend on them and are worked out separately',
+)

@@ -11,6 +11,7 @@
 // Scoped by tenant AND variation on every write: a service id alone must not
 // be enough to edit a service on another programme.
 
+import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireAuth } from '@/lib/supabase-server'
@@ -66,11 +67,11 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     }
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id: variationId } = await params
     if (!(await ownVariation(supabase, variationId, tenant_id))) {
-      return NextResponse.json({ success: false, error: 'Variation not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Variation not found') }, { status: 404 })
     }
 
     const { data, error } = await supabase
@@ -83,7 +84,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     return NextResponse.json({ success: true, data: data || [] })
   } catch (error) {
     console.error('GET variation services:', error)
-    return NextResponse.json({ success: false, error: 'Failed to load services' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to load services') }, { status: 500 })
   }
 }
 
@@ -99,22 +100,22 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id: variationId } = await params
     if (!(await ownVariation(supabase, variationId, tenant_id))) {
-      return NextResponse.json({ success: false, error: 'Variation not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: msg('Variation not found') }, { status: 404 })
     }
 
     const body = await request.json()
     const service_name = String(body.service_name ?? '').trim()
     if (!service_name) {
-      return NextResponse.json({ success: false, error: 'A service name is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('A service name is required') }, { status: 400 })
     }
     const cost_per_unit = numberOrNull(body.cost_per_unit)
     const optional_price_override = numberOrNull(body.optional_price_override)
     if ((cost_per_unit ?? 0) < 0 || (optional_price_override ?? 0) < 0) {
-      return NextResponse.json({ success: false, error: 'Money fields cannot be negative' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Money fields cannot be negative') }, { status: 400 })
     }
 
     const { data: last } = await supabase
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return NextResponse.json({ success: true, data }, { status: 201 })
   } catch (error) {
     console.error('POST variation service:', error)
-    return NextResponse.json({ success: false, error: 'Failed to create the service' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to create the service') }, { status: 500 })
   }
 }
 
@@ -168,14 +169,14 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id: variationId } = await params
 
     const body = await request.json().catch(() => ({}))
     const serviceId = typeof body?.serviceId === 'string' ? body.serviceId : null
     if (!serviceId) {
-      return NextResponse.json({ success: false, error: 'serviceId is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('serviceId is required') }, { status: 400 })
     }
 
     const updates: Record<string, unknown> = {}
@@ -184,7 +185,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
       updates[field] = body[field] === '' ? null : body[field]
     }
     if (typeof updates.service_name === 'string' && !updates.service_name.trim()) {
-      return NextResponse.json({ success: false, error: 'A service name is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('A service name is required') }, { status: 400 })
     }
     // A blank price is "no price of its own" — a real state, the option falls
     // back to cost + margin. A NEGATIVE one is not.
@@ -194,7 +195,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
       }
     }
     if (Object.keys(updates).length === 0) {
-      return NextResponse.json({ success: false, error: 'Nothing to change' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('Nothing to change') }, { status: 400 })
     }
 
     const { data, error } = await supabase
@@ -206,11 +207,11 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
       .select(SERVICE_COLS)
       .maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Service not found on this variation' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Service not found on this variation') }, { status: 404 })
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('PATCH variation service:', error)
-    return NextResponse.json({ success: false, error: 'Failed to save the service' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to save the service') }, { status: 500 })
   }
 }
 
@@ -226,12 +227,12 @@ export async function DELETE(request: NextRequest, { params }: Ctx) {
     if (denied) return denied
     const { supabase, tenant_id } = authResult
     if (!supabase || !tenant_id) {
-      return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 401 })
+      return NextResponse.json({ success: false, error: msg('Authentication failed') }, { status: 401 })
     }
     const { id: variationId } = await params
     const serviceId = request.nextUrl.searchParams.get('serviceId')
     if (!serviceId) {
-      return NextResponse.json({ success: false, error: 'serviceId is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: msg('serviceId is required') }, { status: 400 })
     }
 
     // A quote that already chose this option keeps its own line in
@@ -245,10 +246,10 @@ export async function DELETE(request: NextRequest, { params }: Ctx) {
       .select('id')
       .maybeSingle()
     if (error) throw error
-    if (!data) return NextResponse.json({ success: false, error: 'Service not found on this variation' }, { status: 404 })
+    if (!data) return NextResponse.json({ success: false, error: msg('Service not found on this variation') }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE variation service:', error)
-    return NextResponse.json({ success: false, error: 'Failed to delete the service' }, { status: 500 })
+    return NextResponse.json({ success: false, error: msg('Failed to delete the service') }, { status: 500 })
   }
 }
