@@ -22,6 +22,9 @@ import {
   Mail
 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useBellWords } from '@/components/i18n/useBellWords'
+import { msg } from '@/lib/i18n/core'
 
 interface Notification {
   id: string
@@ -41,7 +44,24 @@ interface Notification {
   }
 }
 
+/** What each kind of alert is called. */
+const TYPE_LABEL: Record<string, string> = {
+  task_assigned: msg('Task Assigned'), task_due_soon: msg('Due Soon'), task_overdue: msg('Overdue'), task_completed: msg('Completed'),
+  whatsapp_account: msg('WhatsApp account'), whatsapp_assigned: msg('Chat Assigned'), whatsapp_new_message: msg('New Message'), whatsapp_mention: msg('Mentioned'),
+  whatsapp_failed: msg('Whatsapp Failed'), whatsapp_window: msg('Whatsapp Window'),
+  invoice_paid: msg('Payment'), booking_confirmed: msg('Booking'), client_created: msg('New Client'),
+  new_email: msg('New Email'), gmail_disconnected: msg('Gmail Disconnected'), concierge_lead: msg('Concierge Lead'), website_chat: msg('Website Chat'),
+  publish_enquiry: msg('Publish Enquiry'), publish_sync: msg('Publish Sync'), publish_facts_changed: msg('Publish Facts Changed'),
+  publish_narrative_stale: msg('Publish Narrative Stale'), publish_tour_incomplete: msg('Publish Tour Incomplete'),
+  quote: msg('Quote'), trip_assigned: msg('Trip Assigned'), trip_check: msg('Trip Check'), trip_flight: msg('Trip Flight'), trip_plan_answer: msg('Trip Plan Answer'),
+  traveller_report: msg('Traveller Report'), supplier: msg('Supplier'), supplier_payment: msg('Supplier Payment'), service_booking: msg('Service Booking'),
+  rate_request_reply: msg('Rate Request Reply'), rate_request_no_reply: msg('Rate Request No Reply'), agent_handback: msg('Agent Handback'),
+  webhook_disabled: msg('Webhook Disabled'), system: msg('System'),
+}
+
 export default function NotificationsPage() {
+  const { t, tn, date: writtenDate, language } = useI18n()
+  const say = useBellWords()
   const dialog = useConfirmDialog()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
@@ -106,7 +126,7 @@ export default function NotificationsPage() {
   }
 
   const deleteNotification = async (id: string) => {
-    if (!(await dialog.confirm({ message: 'Delete this notification?', variant: 'danger', confirmText: 'Delete' }))) return
+    if (!(await dialog.confirm({ message: t('Delete this notification?'), variant: 'danger', confirmText: t('Delete') }))) return
 
     try {
       const response = await fetch(`/api/notifications/${id}`, {
@@ -156,20 +176,9 @@ export default function NotificationsPage() {
   }
 
   const getTypeLabel = (type: string) => {
-    switch (type) {
-      case 'task_assigned': return 'Task Assigned'
-      case 'task_due_soon': return 'Due Soon'
-      case 'task_overdue': return 'Overdue'
-      case 'task_completed': return 'Completed'
-      case 'whatsapp_account': return 'WhatsApp account'
-      case 'whatsapp_assigned': return 'Chat Assigned'
-      case 'whatsapp_new_message': return 'New Message'
-      case 'whatsapp_mention': return 'Mentioned'
-      case 'invoice_paid': return 'Payment'
-      case 'booking_confirmed': return 'Booking'
-      case 'client_created': return 'New Client'
-      default: return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-    }
+    const label = TYPE_LABEL[type]
+    if (label) return t(label, undefined, 'alert')
+    return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
   }
 
   const formatDate = (dateStr: string) => {
@@ -180,19 +189,20 @@ export default function NotificationsPage() {
     const diffHours = Math.floor(diffMs / 3600000)
     const diffDays = Math.floor(diffMs / 86400000)
 
-    if (diffMins < 1) return 'Just now'
-    if (diffMins < 60) return `${diffMins}m ago`
-    if (diffHours < 24) return `${diffHours}h ago`
-    if (diffDays === 1) return 'Yesterday'
-    if (diffDays < 7) return `${diffDays} days ago`
+    if (diffMins < 1) return t('Just now')
+    if (diffMins < 60) return t('{count}m ago', { count: diffMins })
+    if (diffHours < 24) return t('{count}h ago', { count: diffHours })
+    if (diffDays === 1) return t('Yesterday')
+    if (diffDays < 7) return tn(diffDays, { one: '{count} day ago', other: '{count} days ago' })
+    if (language !== 'en') return writtenDate(dateStr)
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   }
 
   // Filter notifications
   const filteredNotifications = notifications.filter(n => {
     if (typeFilter && n.type !== typeFilter) return false
-    if (searchTerm && !n.title.toLowerCase().includes(searchTerm.toLowerCase()) && 
-        !n.message?.toLowerCase().includes(searchTerm.toLowerCase())) return false
+    if (searchTerm && !say.title(n.title).toLowerCase().includes(searchTerm.toLowerCase()) && 
+        !say.message(n.message, n.type).toLowerCase().includes(searchTerm.toLowerCase())) return false
     return true
   })
 
@@ -214,7 +224,7 @@ export default function NotificationsPage() {
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link 
             href="/tasks"
@@ -226,9 +236,9 @@ export default function NotificationsPage() {
             <Bell className="h-5 w-5 text-gray-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Notifications</h1>
+            <h1 className="text-2xl font-semibold text-gray-900">{t('Notifications')}</h1>
             <p className="text-sm text-gray-500">
-              {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
+              {unreadCount > 0 ? tn(unreadCount, { one: '{count} unread', other: '{count} unread' }) : t('All caught up!')}
             </p>
           </div>
         </div>
@@ -239,7 +249,7 @@ export default function NotificationsPage() {
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-500 border border-primary-500 rounded-lg hover:bg-primary-500/10 transition-colors"
           >
             <CheckCheck className="h-4 w-4" />
-            Mark All Read
+            {t('Mark All Read')}
           </button>
         )}
       </div>
@@ -249,7 +259,7 @@ export default function NotificationsPage() {
         <div className="relative flex-1">
           <input
             type="text"
-            placeholder="Search notifications..."
+            placeholder={t('Search notifications...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -262,8 +272,8 @@ export default function NotificationsPage() {
             onChange={(e) => setFilter(e.target.value as 'all' | 'unread')}
             className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
           >
-            <option value="all">All</option>
-            <option value="unread">Unread Only</option>
+            <option value="all">{t('All', undefined, 'alerts')}</option>
+            <option value="unread">{t('Unread Only')}</option>
           </select>
 
           <select
@@ -271,18 +281,18 @@ export default function NotificationsPage() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
           >
-            <option value="">All Types</option>
+            <option value="">{t('All Types')}</option>
             <optgroup label="WhatsApp">
-              <option value="whatsapp_assigned">Chat Assigned</option>
-              <option value="whatsapp_new_message">New Message</option>
+              <option value="whatsapp_assigned">{getTypeLabel('whatsapp_assigned')}</option>
+              <option value="whatsapp_new_message">{getTypeLabel('whatsapp_new_message')}</option>
             </optgroup>
-            <optgroup label="Tasks">
-              <option value="task_assigned">Task Assigned</option>
-              <option value="task_due_soon">Due Soon</option>
-              <option value="task_overdue">Overdue</option>
-              <option value="task_completed">Completed</option>
+            <optgroup label={t('Tasks')}>
+              <option value="task_assigned">{getTypeLabel('task_assigned')}</option>
+              <option value="task_due_soon">{getTypeLabel('task_due_soon')}</option>
+              <option value="task_overdue">{getTypeLabel('task_overdue')}</option>
+              <option value="task_completed">{getTypeLabel('task_completed')}</option>
             </optgroup>
-            {types.filter(t => !t.startsWith('whatsapp_') && !t.startsWith('task_')).map(type => (
+            {types.filter(kind => !kind.startsWith('whatsapp_') && !kind.startsWith('task_')).map(type => (
               <option key={type} value={type}>{getTypeLabel(type)}</option>
             ))}
           </select>
@@ -292,11 +302,11 @@ export default function NotificationsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white border border-gray-200 rounded-lg p-3">
-          <p className="text-xs text-gray-500">Total</p>
+          <p className="text-xs text-gray-500">{t('Total')}</p>
           <p className="text-xl font-semibold text-gray-900">{notifications.length}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-3">
-          <p className="text-xs text-gray-500">Unread</p>
+          <p className="text-xs text-gray-500">{t('Unread')}</p>
           <p className="text-xl font-semibold text-primary-500">{unreadCount}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-3">
@@ -307,7 +317,7 @@ export default function NotificationsPage() {
           <p className="text-xl font-semibold text-[#25D366]">{whatsappCount}</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-3">
-          <p className="text-xs text-gray-500">Tasks</p>
+          <p className="text-xs text-gray-500">{t('Tasks')}</p>
           <p className="text-xl font-semibold text-gray-900">{taskCount}</p>
         </div>
       </div>
@@ -317,13 +327,13 @@ export default function NotificationsPage() {
         {filteredNotifications.length === 0 ? (
           <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
             <Bell className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500">No notifications found</p>
+            <p className="text-gray-500">{t('No notifications found')}</p>
             {(searchTerm || typeFilter) && (
               <button 
                 onClick={() => { setSearchTerm(''); setTypeFilter(''); }}
                 className="mt-2 text-sm text-primary-500 hover:underline"
               >
-                Clear filters
+                {t('Clear filters')}
               </button>
             )}
           </div>
@@ -346,7 +356,7 @@ export default function NotificationsPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className={`text-sm ${!notification.is_read ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'}`}>
-                        {notification.title}
+                        {say.title(notification.title)}
                       </p>
                       <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded mt-1 ${
                         notification.type.startsWith('whatsapp_') 
@@ -363,10 +373,10 @@ export default function NotificationsPage() {
                   </div>
 
                   <p className="text-sm text-gray-600 mt-2 whitespace-pre-line">
-                    {notification.message}
+                    {say.message(notification.message, notification.type)}
                   </p>
 
-                  <div className="flex items-center gap-3 mt-3">
+                  <div className="flex flex-wrap items-center gap-3 mt-3">
                     {notification.link && (
                       <Link
                         href={notification.link}
@@ -377,7 +387,7 @@ export default function NotificationsPage() {
                             : 'bg-primary-500 hover:bg-primary-700'
                         }`}
                       >
-                        {notification.type.startsWith('whatsapp_') ? 'Open Chat' : 'View'} 
+                        {notification.type.startsWith('whatsapp_') ? t('Open Chat') : t('View')} 
                         <ExternalLink className="h-3 w-3" />
                       </Link>
                     )}
@@ -388,7 +398,7 @@ export default function NotificationsPage() {
                         className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
                       >
                         <Check className="h-3 w-3" />
-                        Mark Read
+                        {t('Mark Read')}
                       </button>
                     )}
 
@@ -397,12 +407,12 @@ export default function NotificationsPage() {
                       className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 className="h-3 w-3" />
-                      Delete
+                      {t('Delete')}
                     </button>
 
                     {notification.email_sent && (
                       <span className="text-xs text-gray-400 inline-flex items-center gap-1">
-                        <Mail className="w-3 h-3" />Email sent
+                        <Mail className="w-3 h-3" />{t('Email sent')}
                       </span>
                     )}
                   </div>
@@ -416,7 +426,7 @@ export default function NotificationsPage() {
       {/* Load more hint */}
       {filteredNotifications.length >= 100 && (
         <div className="text-center py-4">
-          <p className="text-sm text-gray-500">Showing latest 100 notifications</p>
+          <p className="text-sm text-gray-500">{t('Showing latest 100 notifications')}</p>
         </div>
       )}
     </div>

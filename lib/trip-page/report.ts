@@ -110,6 +110,7 @@ export async function fileTravellerReport(
     body: message.length > 120 ? `${message.slice(0, 117)}…` : message,
     url: '/tasks',
     tag: `report-${opts.itineraryId}`,
+    type: 'traveller_report',
   })
   return { ok: true }
 }

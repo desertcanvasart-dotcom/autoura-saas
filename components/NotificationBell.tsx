@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { Bell, Check, X, ExternalLink, Loader2, Trash2, Mail, ConciergeBell, ClipboardList, AlarmClock, AlertTriangle, CheckCircle2, MessageCircle, Smartphone, AtSign, Wallet, PartyPopper } from 'lucide-react'
 import { NOTIFICATIONS_REFRESH_EVENT } from '@/lib/use-inbox-unread'
 import PushToggle from '@/components/PushToggle'
+import { useI18n } from '@/components/i18n/LanguageProvider'
+import { useBellWords } from '@/components/i18n/useBellWords'
 
 interface Notification {
   id: string
@@ -18,6 +20,8 @@ interface Notification {
 }
 
 export default function NotificationBell() {
+  const { t } = useI18n()
+  const say = useBellWords()
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(false)
@@ -168,11 +172,11 @@ export default function NotificationBell() {
     const diffHours = Math.floor(diffMs / 3600000)
     const diffDays = Math.floor(diffMs / 86400000)
 
-    if (diffMins < 1) return 'Just now'
-    if (diffMins < 60) return `${diffMins}m`
-    if (diffHours < 24) return `${diffHours}h`
-    if (diffDays === 1) return 'Yesterday'
-    return `${diffDays}d`
+    if (diffMins < 1) return t('Just now')
+    if (diffMins < 60) return t('{count}m', { count: diffMins })
+    if (diffHours < 24) return t('{count}h', { count: diffHours })
+    if (diffDays === 1) return t('Yesterday')
+    return t('{count}d', { count: diffDays })
   }
 
   // Get icon based on notification type
@@ -201,7 +205,7 @@ export default function NotificationBell() {
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-        title="Notifications"
+        title={t('Notifications')}
       >
         <Bell className="w-5 h-5 text-gray-500" />
         
@@ -224,14 +228,14 @@ export default function NotificationBell() {
         >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-gray-50">
-            <h3 className="font-semibold text-gray-900 text-sm">Notifications</h3>
+            <h3 className="font-semibold text-gray-900 text-sm">{t('Notifications')}</h3>
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (
                 <button
                   onClick={markAllAsRead}
                   className="text-xs text-primary-600 hover:text-primary-700 font-medium"
                 >
-                  Mark all read
+                  {t('Mark all read')}
                 </button>
               )}
               {notifications.length > 0 && (
@@ -241,7 +245,7 @@ export default function NotificationBell() {
                     onClick={clearAllNotifications}
                     className="text-xs text-red-500 hover:text-red-600 font-medium"
                   >
-                    Clear all
+                    {t('Clear all', undefined, 'alerts')}
                   </button>
                 </>
               )}
@@ -263,7 +267,7 @@ export default function NotificationBell() {
             ) : notifications.length === 0 ? (
               <div className="py-8 text-center">
                 <Bell className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-                <p className="text-sm text-gray-500">No notifications yet</p>
+                <p className="text-sm text-gray-500">{t('No notifications yet')}</p>
               </div>
             ) : (
               notifications.map(notification => (
@@ -277,7 +281,7 @@ export default function NotificationBell() {
                   <button
                     onClick={(e) => deleteNotification(notification.id, e)}
                     className="absolute top-2 right-2 p-1 rounded hover:bg-red-100 opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Delete notification"
+                    title={t('Delete notification')}
                   >
                     <X className="w-3.5 h-3.5 text-gray-400 hover:text-red-500" />
                   </button>
@@ -291,11 +295,11 @@ export default function NotificationBell() {
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm ${!notification.is_read ? 'font-medium text-gray-900' : 'text-gray-700'}`}>
-                        {notification.title}
+                        {say.title(notification.title)}
                       </p>
                       {notification.message && (
                         <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
-                          {notification.message}
+                          {say.message(notification.message, notification.type)}
                         </p>
                       )}
                       
@@ -313,7 +317,7 @@ export default function NotificationBell() {
                             }}
                             className="text-xs text-primary-600 hover:text-primary-700 font-medium flex items-center gap-0.5"
                           >
-                            View <ExternalLink className="w-2.5 h-2.5" />
+                            {t('View')} <ExternalLink className="w-2.5 h-2.5" />
                           </Link>
                         )}
                         
@@ -322,7 +326,7 @@ export default function NotificationBell() {
                             onClick={() => markAsRead(notification.id)}
                             className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-0.5"
                           >
-                            <Check className="w-2.5 h-2.5" /> Read
+                            <Check className="w-2.5 h-2.5" /> {t('Read', undefined, 'alert')}
                           </button>
                         )}
                       </div>
@@ -349,7 +353,7 @@ export default function NotificationBell() {
               onClick={() => setIsOpen(false)}
               className="block text-center text-xs text-primary-600 hover:text-primary-700 font-medium py-1"
             >
-              View all notifications
+              {t('View all notifications')}
             </Link>
           </div>
         </div>

@@ -38,6 +38,8 @@ const TRANSLATED = [
   'components/inbox/ComposeModal.tsx',
   'components/inbox/EmailPolishBar.tsx',
   'components/whatsapp/PolishBar.tsx',
+  'components/NotificationBell.tsx',
+  'app/notifications/page.tsx',
   'app/inbox/_views/WhatsAppView.tsx',
   'components/whatsapp/ChatMenu.tsx',
   'components/whatsapp/FollowUpNotice.tsx',

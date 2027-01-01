@@ -17,6 +17,9 @@ import { reminderChannels, type NotificationPreferences, type TaskNotificationKi
 import { sendSystemEmail } from '@/lib/email'
 import { escapeHtml, appLinkHref } from '@/lib/html-escape'
 import { sendPushToUsers, type PushPayload } from '@/lib/push'
+import { bellMessage, bellText } from '@/lib/bell-words'
+import { bellReaderOfEmail } from '@/lib/bell-reader'
+import { ENGLISH, msg } from '@/lib/i18n/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface CreateNotificationInput {
@@ -109,8 +112,8 @@ export async function notifyUserOnce(input: {
 
 /** The phone/desktop alert for a bell item. `tag` = the dedupe key, so a new
  *  message in the same chat replaces its alert instead of stacking a second. */
-function pushPayload(input: { dedupe_key: string; title: string; message: string; link?: string | null }): PushPayload {
-  return { title: input.title, body: input.message, url: input.link ?? '/dashboard', tag: input.dedupe_key }
+function pushPayload(input: { dedupe_key: string; type: string; title: string; message: string; link?: string | null }): PushPayload {
+  return { title: input.title, body: input.message, url: input.link ?? '/dashboard', tag: input.dedupe_key, type: input.type }
 }
 
 /**
@@ -293,16 +296,24 @@ async function sendEmailNotification(
 ) {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://autoura.net'
 
-  const typeConfig: Record<string, { color: string; icon: string; label: string; buttonText: string }> = {
-    task_assigned: { color: '#647C47', icon: '📋', label: 'New Task Assigned', buttonText: 'View Task' },
-    task_due_soon: { color: '#F59E0B', icon: '⏰', label: 'Task Due Soon', buttonText: 'View Task' },
-    task_overdue: { color: '#EF4444', icon: '🚨', label: 'Task Overdue', buttonText: 'View Task' },
-    task_completed: { color: '#10B981', icon: '✅', label: 'Task Completed', buttonText: 'View Task' },
-    whatsapp_assigned: { color: '#25D366', icon: '💬', label: 'WhatsApp Chat Assigned', buttonText: 'Open Chat' },
-    whatsapp_new_message: { color: '#25D366', icon: '📱', label: 'New WhatsApp Message', buttonText: 'View Message' },
+  // In the language the person chose for their screens.
+  const reader = await bellReaderOfEmail(toEmail)
+  const { t } = reader ?? ENGLISH
+  if (reader) {
+    subject = bellText(subject, reader)
+    message = bellMessage(message, type, reader)
   }
 
-  const config = typeConfig[type] || { color: '#647C47', icon: '🔔', label: 'Notification', buttonText: 'View' }
+  const typeConfig: Record<string, { color: string; icon: string; label: string; buttonText: string }> = {
+    task_assigned: { color: '#647C47', icon: '📋', label: msg('New Task Assigned'), buttonText: msg('View Task') },
+    task_due_soon: { color: '#F59E0B', icon: '⏰', label: msg('Task Due Soon'), buttonText: msg('View Task') },
+    task_overdue: { color: '#EF4444', icon: '🚨', label: msg('Task Overdue'), buttonText: msg('View Task') },
+    task_completed: { color: '#10B981', icon: '✅', label: msg('Task Completed'), buttonText: msg('View Task') },
+    whatsapp_assigned: { color: '#25D366', icon: '💬', label: msg('WhatsApp Chat Assigned'), buttonText: msg('Open Chat') },
+    whatsapp_new_message: { color: '#25D366', icon: '📱', label: msg('New WhatsApp Message'), buttonText: msg('View Message') },
+  }
+
+  const config = typeConfig[type] || { color: '#647C47', icon: '🔔', label: msg('Notification'), buttonText: msg('View') }
 
   // Every caller-supplied value is escaped. `message` can be a traveller's
   // own words (the public trip-report form, app/api/share/[token]/report) and
@@ -323,18 +334,18 @@ async function sendEmailNotification(
           <!-- Header -->
           <div style="background-color: ${config.color}; padding: 24px; text-align: center;">
             <span style="font-size: 32px;">${config.icon}</span>
-            <h1 style="color: white; margin: 12px 0 0 0; font-size: 20px; font-weight: 600;">${config.label}</h1>
+            <h1 style="color: white; margin: 12px 0 0 0; font-size: 20px; font-weight: 600;">${escapeHtml(t(config.label))}</h1>
           </div>
 
           <!-- Content -->
           <div style="padding: 24px;">
-            <p style="color: #374151; font-size: 16px; margin: 0 0 8px 0;">Hi ${escapeHtml(toName)},</p>
+            <p style="color: #374151; font-size: 16px; margin: 0 0 8px 0;">${escapeHtml(t('Hi {name},', { name: toName }))}</p>
             <p style="color: #6b7280; font-size: 14px; margin: 0 0 20px 0; white-space: pre-line;">${escapeHtml(message)}</p>
 
             ${href ? `
               <div style="text-align: center; margin: 24px 0;">
                 <a href="${href}" style="display: inline-block; background-color: ${config.color}; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 14px;">
-                  ${config.buttonText}
+                  ${escapeHtml(t(config.buttonText))}
                 </a>
               </div>
             ` : ''}
@@ -342,7 +353,7 @@ async function sendEmailNotification(
             ${type === 'whatsapp_assigned' ? `
               <div style="margin-top: 16px; padding: 12px; background-color: #f0fdf4; border-radius: 8px; border-left: 4px solid #25D366;">
                 <p style="color: #166534; font-size: 13px; margin: 0;">
-                  <strong>💡 Tip:</strong> Respond quickly to maintain good customer engagement!
+                  <strong>💡 ${t('Tip:')}</strong> ${t('Respond quickly to maintain good customer engagement!')}
                 </p>
               </div>
             ` : ''}
@@ -351,10 +362,10 @@ async function sendEmailNotification(
           <!-- Footer -->
           <div style="background-color: #f9fafb; padding: 16px 24px; border-top: 1px solid #e5e7eb;">
             <p style="color: #9ca3af; font-size: 12px; margin: 0; text-align: center;">
-              This notification was sent from Autoura Operations System
+              ${t('This notification was sent from Autoura Operations System')}
             </p>
             <p style="color: #9ca3af; font-size: 11px; margin: 8px 0 0 0; text-align: center;">
-              <a href="${baseUrl}/notifications" style="color: #6b7280;">View all notifications</a>
+              <a href="${baseUrl}/notifications" style="color: #6b7280;">${t('View all notifications')}</a>
             </p>
           </div>
         </div>
