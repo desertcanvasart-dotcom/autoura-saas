@@ -3,12 +3,13 @@
 // A help page itself is a translated file under app/(public)/<language>/docs.
 
 import es from './es/docs-toc.json'
+import fr from './fr/docs-toc.json'
 import type { SiteLanguage } from './paths'
 
 type Item = { title: string; navLabel?: string; description: string }
 type List = { categories: Record<string, string>; items: Record<string, Item>; frame: Record<string, string> }
 
-const LISTS: Partial<Record<SiteLanguage, List>> = { es }
+const LISTS: Partial<Record<SiteLanguage, List>> = { es, fr }
 
 export const docList = (language: SiteLanguage): List | null => LISTS[language] ?? null
 
