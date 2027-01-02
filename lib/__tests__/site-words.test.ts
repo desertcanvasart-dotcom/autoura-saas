@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { PRICING_FAQ } from '@/lib/marketing/pricing-faq'
 import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 import { PRICING_TIERS, ROADMAP_CAPABILITIES } from '@/lib/pricing-config'
-import { SITE_PAGES, siteAlternates, siteLanguageOf, sitePath } from '@/lib/site/paths'
+import { SITE_PAGES, siteAlternates, siteLanguageOf, siteOtherLanguages, sitePath } from '@/lib/site/paths'
 
 // The public website in another language (lib/site). Each page has its own
 // list, and `common` holds what the pages share (menu, footer). A sentence
@@ -89,6 +89,7 @@ describe('website addresses', () => {
     expect(sitePath('/blog', 'es')).toBe('/es/blog')
     expect(sitePath('/terms', 'es')).toBe('/terms')
     expect(sitePath('/pricing', 'en')).toBe('/pricing')
+    expect(sitePath('/blog', 'fr')).toBe('/blog')
   })
 
   it('reads the language from an address', () => {
@@ -99,7 +100,18 @@ describe('website addresses', () => {
   })
 
   it('names every language of a page for search engines', () => {
-    expect(siteAlternates('/pricing')).toEqual({ en: '/pricing', es: '/es/pricing', 'x-default': '/pricing' })
+    expect(siteAlternates('/pricing')).toEqual({ en: '/pricing', es: '/es/pricing', fr: '/fr/pricing', 'x-default': '/pricing' })
     expect(siteAlternates('/terms')).toBeUndefined()
+  })
+
+  it('offers a page only in the languages it exists in', () => {
+    expect(siteOtherLanguages('/pricing', 'en').map(o => o.href)).toEqual(['/es/pricing', '/fr/pricing'])
+    expect(siteOtherLanguages('/pricing', 'fr').map(o => o.href)).toEqual(['/pricing', '/es/pricing'])
+    expect(siteOtherLanguages('/blog', 'es').map(o => o.language)).toEqual(['en'])
+  })
+
+  it('opens every language to visitors who are not signed in', () => {
+    const middleware = readFileSync(join(ROOT, 'middleware.ts'), 'utf8')
+    for (const language of Object.keys(SITE_PAGES)) expect(middleware).toContain(`'/${language}',`)
   })
 })

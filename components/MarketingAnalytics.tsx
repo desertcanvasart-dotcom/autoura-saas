@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { siteLanguageOf } from '@/lib/site/paths'
 
-// The banner's words on a page of the site that is in Spanish (lib/site/paths).
+// The banner's words on a page of the site in another language (lib/site/paths).
 // Three sentences, kept here: the banner sits outside the pages and their lists.
 const WORDS = {
   en: { text: 'We use analytics cookies to understand how visitors use our site. No tracking happens unless you accept.', decline: 'Decline', accept: 'Accept' },
   es: { text: 'Usamos cookies de analítica para entender cómo se usa nuestro sitio. No hay ningún seguimiento si no aceptas.', decline: 'Rechazar', accept: 'Aceptar' },
+  fr: { text: 'Nous utilisons des cookies de mesure d’audience pour comprendre comment notre site est utilisé. Aucun suivi n’a lieu sans votre accord.', decline: 'Refuser', accept: 'Accepter' },
 } as const
 
 // Consent-aware marketing analytics (GA4 + Google Tag Manager), public
