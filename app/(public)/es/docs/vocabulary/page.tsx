@@ -18,8 +18,11 @@ export const metadata = docMetadata('/docs/vocabulary', 'es')
 const KINDS = Object.values(VOCABULARY_KIND_INFO)
 
 // The lists' names as the Spanish app shows them (its own lists); the English name where it has none.
-const NAMES: Record<string, string> = { Driver: 'Conductor', Guide: 'Guía', ...team, ...rates, ...suppliers, ...frame, ...settings }
-const name = (english: string) => NAMES[english] ?? english
+const NAMES: Record<string, unknown> = { Driver: 'Conductor', Guide: 'Guía', ...team, ...rates, ...suppliers, ...frame, ...settings }
+const name = (english: string) => {
+  const own = NAMES[english]
+  return typeof own === 'string' ? own : english
+}
 
 export default function VocabularyPage() {
   return (
