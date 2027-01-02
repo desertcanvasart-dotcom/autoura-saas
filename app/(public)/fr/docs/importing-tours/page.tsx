@@ -234,3 +234,4 @@ export default function ImportingToursPage() {
       <DocPager href="/docs/importing-tours" language="fr" />
     </div>
   )
+}
