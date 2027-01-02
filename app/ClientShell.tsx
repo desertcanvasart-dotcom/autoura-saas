@@ -16,6 +16,7 @@ import MarketingAnalytics from '@/components/MarketingAnalytics'
 import { getCurrencySymbol } from '@/lib/currency'
 import { previewBeforeSend } from '@/lib/email/show-preview'
 import { LanguageProvider } from '@/components/i18n/LanguageProvider'
+import { siteLanguageOf } from '@/lib/site/paths'
 import { useVocabulary } from '@/hooks/useVocabulary'
 import { useTripWords } from '@/components/itineraries/useTripWords'
 import { sailingDaysLabel } from '@/lib/rates/cruise-sailing'
@@ -57,8 +58,11 @@ export default function ClientShell({
   const TOKEN_PREFIXES = ['/share/', '/q/', '/p/', '/staff/', '/portal/', '/reply/', '/supplier/', '/my-trips/', '/stop/', '/cash/']
   const TOKEN_PAGES = ['/supplier-login', '/supplier-home', '/my-trips']
   const isTokenPage = TOKEN_PREFIXES.some(p => pathname.startsWith(p)) || TOKEN_PAGES.includes(pathname)
+  const siteLanguage = siteLanguageOf(pathname)
   const isPublicPage =
     publicPages.includes(pathname) ||
+    // The public site in another language (lib/site/paths.ts): /es, /es/pricing.
+    siteLanguage !== 'en' ||
     pathname.startsWith('/docs') ||
     pathname.startsWith('/blog/') ||
     // The invitation page (often logged out) and the setup wizard: no app
@@ -89,7 +93,7 @@ export default function ClientShell({
   return (
     <AuthProvider>
       <TenantProvider>
-        <LanguageProvider enabled={translated}>
+        <LanguageProvider enabled={translated} pageLanguage={siteLanguage}>
         <ConfirmDialogProvider>
           <Toaster />
           <ImpersonationBanner />

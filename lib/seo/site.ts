@@ -12,6 +12,7 @@
 
 import type { Metadata } from 'next'
 import { PRICING_TIERS } from '@/lib/pricing-config'
+import { SITE_LANGUAGES, siteAlternates, sitePath, type SiteLanguage } from '@/lib/site/paths'
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://getautoura.net').replace(/\/$/, '')
 export const SITE_NAME = 'Autoura'
@@ -46,8 +47,10 @@ export interface PageMetadataInput {
   title: string
   /** 120–160 characters, written for a person reading search results. */
   description: string
-  /** The page's own path, e.g. '/pricing'. Used for canonical and og:url. */
+  /** The page's own path, e.g. '/pricing'. Used for canonical and og:url. Always the English address. */
   path: string
+  /** The language this copy of the page is in, when it is not English (lib/site/paths). */
+  language?: SiteLanguage
   type?: 'website' | 'article'
   image?: { url: string; alt: string; width?: number; height?: number } | null
   publishedTime?: string | null
@@ -67,18 +70,20 @@ export interface PageMetadataInput {
 export function buildPageMetadata(p: PageMetadataInput): Metadata {
   const image = p.image ?? { url: DEFAULT_OG_IMAGE, alt: `${SITE_NAME} — ${BRAND.tagline}`, width: 1200, height: 630 }
   const fullTitle = `${p.title} · ${SITE_NAME}`
+  const own = sitePath(p.path, p.language ?? 'en')
+  const languages = siteAlternates(p.path)
   return {
     title: p.title,
     description: p.description,
-    alternates: { canonical: p.path },
+    alternates: { canonical: own, ...(languages ? { languages } : {}) },
     ...(p.noindex ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: p.type ?? 'website',
       siteName: SITE_NAME,
       title: fullTitle,
       description: p.description,
-      url: p.path,
-      locale: p.locale ?? 'en_US',
+      url: own,
+      locale: p.language ? SITE_LANGUAGES[p.language].locale : p.locale ?? 'en_US',
       images: [{ url: image.url, alt: image.alt, ...(image.width ? { width: image.width, height: image.height } : {}) }],
       ...(p.type === 'article'
         ? {

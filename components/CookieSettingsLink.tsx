@@ -5,7 +5,8 @@
 // are gone and the banner (components/MarketingAnalytics) asks again.
 const CONSENT_KEY = 'autoura-analytics-consent'
 
-export default function CookieSettingsLink({ className }: { className?: string }) {
+/** `label` is the link's words where the page is not in English. */
+export default function CookieSettingsLink({ className, label }: { className?: string; label?: string }) {
   const reset = () => {
     try {
       localStorage.removeItem(CONSENT_KEY)
@@ -16,7 +17,7 @@ export default function CookieSettingsLink({ className }: { className?: string }
   }
   return (
     <button type="button" onClick={reset} className={className}>
-      Cookie settings
+      {label ?? 'Cookie settings'}
     </button>
   )
 }

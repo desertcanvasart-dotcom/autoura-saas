@@ -30,6 +30,6 @@ export const PRICING_FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Can Autoura be installed on our own servers?',
-    a: 'Yes. An on-premise installation starts from about $8,000. The installed version is multilingual — staff and client screens, content, itineraries and websites — while GetAutoura itself is in English. Talk to us for a quote.',
+    a: 'Yes. An on-premise installation starts from about $8,000. The installed version is multilingual — staff and client screens, content, itineraries and websites — while GetAutoura itself is in English and Spanish. Talk to us for a quote.',
   },
 ]
