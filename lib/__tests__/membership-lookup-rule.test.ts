@@ -74,7 +74,9 @@ describe('membership lookup rule', () => {
       'app/page.tsx',
     ]) {
       const src = files.find(x => x.rel === f)!.src
-      expect(src, f).toMatch(/currentMembership(<[^>]*>)?\(/)
+      // The browser's start-up uses the side-by-side form of the same helper:
+      // still the database's choice, asked in one wait.
+      expect(src, f).toMatch(/currentMembership(SideBySide)?(<[^>]*>)?\(/)
     }
     const helper = files.find(x => x.rel === 'lib/current-membership.ts')!.src
     expect(helper).toMatch(/rpc\('get_user_tenant_id'\)/)
