@@ -68,7 +68,7 @@ describe('documents in Japanese', () => {
   it('breaks lines without spaces, never before a closing mark', () => {
     expect(lineUnits('ご予約（BK 1）は、OKです。')).toEqual(['ご', '予', '約', '（BK', ' ', '1）', 'は、', 'OK', 'で', 'す。'])
     // react-pdf: an empty piece is a break with no hyphen; English words are left whole.
-    expect(breakablePieces('旅行（')).toEqual(['旅', '', '行（'])
+    expect(breakablePieces('旅行（')).toEqual(['旅', '', '行', '', '（'])
     expect(breakablePieces('を、')).toEqual(['を、', ''])
     expect(breakablePieces('Cairo')).toEqual(['Cairo'])
     const text = '残金は、ご旅行の開始前までにお支払いください。'
