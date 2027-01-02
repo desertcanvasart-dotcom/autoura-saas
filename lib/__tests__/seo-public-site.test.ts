@@ -137,7 +137,7 @@ describe('docs pages', () => {
       expect(src, d.name).toContain(`export const metadata = docMetadata('/docs/${d.name}')`)
       expect(src, d.name).toContain(`<DocPager href="/docs/${d.name}" />`)
     }
-    expect(read('app/(public)/docs/pager.tsx')).toContain('<JsonLd data={docJsonLd(href)} />')
+    expect(read('app/(public)/docs/pager.tsx')).toContain('<JsonLd data={docJsonLd(href, language)} />')
   })
 
   it('a docs page is a TechArticle about the product', () => {

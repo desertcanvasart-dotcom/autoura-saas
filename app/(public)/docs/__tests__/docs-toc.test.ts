@@ -40,7 +40,7 @@ describe('docs table of contents', () => {
   it('the sidebar has no list of its own — both renderers import the TOC', () => {
     // The drift class this file exists for: a second copy appearing in either
     // renderer. Each must import from ./toc and define no CATEGORIES/NAV list.
-    for (const file of ['layout.tsx', 'page.tsx']) {
+    for (const file of ['frame.tsx', 'hub.tsx']) {
       const src = readFileSync(join(DOCS_DIR, file), 'utf8')
       expect(src).toMatch(/from ['"]\.\/toc['"]/)
       expect(src).not.toMatch(/const\s+(CATEGORIES|NAV_ITEMS)\s*[:=]/)

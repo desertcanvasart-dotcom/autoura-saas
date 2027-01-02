@@ -241,9 +241,9 @@ export default function TeamSettingsPage() {
       <section className="mb-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Working in Other Languages</h2>
         <p className="text-gray-600 mb-4">
-          Autoura helps you read and write <strong>messages</strong> in your client&apos;s language. Client-facing
-          <strong> documents</strong> &mdash; quotes, invoices, receipts, vouchers &mdash; are
-          generated in English today; additional document languages are on the roadmap.
+          Autoura helps you read and write <strong>messages</strong> in your client&apos;s language. A customer&apos;s
+          <strong> quote</strong> &mdash; the PDF, the quote page, the trip page and the message &mdash; can be sent in
+          11 languages: see <Link href="/docs/customer-language" className="text-primary-600 hover:underline">Customer Language</Link>.
         </p>
 
         <h3 className="text-lg font-medium text-gray-900 mb-3">Translating a Conversation</h3>
@@ -261,8 +261,9 @@ export default function TeamSettingsPage() {
         </p>
 
         <Tip>
-          The staff interface is English. Language settings affect how you communicate with
-          clients, not how the app is labelled.
+          The app itself is in English and Spanish. Each person chooses their own language on their
+          <strong> Profile</strong>, and <strong>Settings &rsaquo; Company</strong> sets the language for the team. These
+          choices change how the app is labelled, not the language you use with clients.
         </Tip>
       </section>
 
