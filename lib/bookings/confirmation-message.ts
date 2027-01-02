@@ -11,9 +11,10 @@
 import { formatMoney } from '@/lib/currency-totals'
 import { bookingPartyText } from '@/lib/quotes/quote-travellers'
 import { escapeHtml } from '@/lib/html-escape'
-import { ES_BOOKING } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords, labelColon } from '@/lib/customer-language/booking-message-words'
 import { contractPartyText, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import { moneyIn } from '@/lib/customer-language/money'
+import { LOCALES } from '@/lib/customer-language/locales'
 import { TRIP_WORDS } from '@/lib/customer-language/trip-words'
 
 export interface ConfirmationBooking {
@@ -99,42 +100,43 @@ export function confirmationLines(
 /** The same facts in the customer's language. */
 function linesIn(b: ConfirmationBooking, language: ContractLanguage): { label: string; value: string }[] {
   if (language === 'en') return confirmationLines(b)
-  const lines = confirmationLines(b, { labels: TRIP_WORDS.es, locale: 'es-ES', money: (c, v) => moneyIn('es')(Number(v) || 0, c) })
+  const lines = confirmationLines(b, { labels: TRIP_WORDS[language], locale: LOCALES[language], money: (c, v) => moneyIn(language)(Number(v) || 0, c) })
   // "2 adults, 1 child (7)" comes from the shared helper in English.
-  const party = bookingPartyText(b.num_travelers, b.itineraries) ? contractPartyText(b.itineraries, 'es') : null
-  return party ? lines.map(l => (l.label === TRIP_WORDS.es.travellers ? { ...l, value: party } : l)) : lines
+  const party = bookingPartyText(b.num_travelers, b.itineraries) ? contractPartyText(b.itineraries, language) : null
+  return party ? lines.map(l => (l.label === TRIP_WORDS[language].travellers ? { ...l, value: party } : l)) : lines
 }
 
 export function confirmationText(b: ConfirmationBooking, company: string, language: ContractLanguage = 'en'): string {
   const r = confirmationRecipient(b)
   const head = company ? `*${company}*\n\n` : ''
-  const facts = linesIn(b, language).map(l => `${l.label}: ${l.value}`).join('\n')
-  if (language === 'es') {
-    const wanted = clean(b.special_requests) ? `\n\n${ES_BOOKING.requests} ${clean(b.special_requests)}` : ''
-    return `${head}${ES_BOOKING.dear(r.name)}\n\n${ES_BOOKING.confirmed}\n\n${facts}${wanted}\n\n${ES_BOOKING.welcome}\n\n${ES_BOOKING.team(company)}`
+  const facts = linesIn(b, language).map(l => `${l.label}${labelColon(language)}${l.value}`).join('\n')
+  const own = bookingMessageWords(language)?.booking
+  if (own) {
+    const wanted = clean(b.special_requests) ? `\n\n${own.requests} ${clean(b.special_requests)}` : ''
+    return `${head}${own.dear(r.name)}\n\n${own.confirmed}\n\n${facts}${wanted}\n\n${own.welcome}\n\n${own.team(company)}`
   }
   const requests = clean(b.special_requests) ? `\n\nYour requests: ${clean(b.special_requests)}` : ''
   return `${head}Dear ${r.name || 'traveller'},\n\nThank you — your booking is confirmed.\n\n${facts}${requests}\n\nWe look forward to welcoming you.\n\n${company ? `${company} team` : 'Your travel team'}`
 }
 
 export function confirmationEmail(b: ConfirmationBooking, company: string, language: ContractLanguage = 'en'): { subject: string; html: string } {
-  const es = language === 'es'
+  const own = bookingMessageWords(language)?.booking
   const r = confirmationRecipient(b)
   const rows = linesIn(b, language)
     .map(l => `<tr><td style="padding:6px 12px 6px 0;color:#6b7280">${escapeHtml(l.label)}</td><td style="padding:6px 0;color:#111827;font-weight:600">${escapeHtml(l.value)}</td></tr>`)
     .join('')
   const requests = clean(b.special_requests)
-    ? `<p style="margin:16px 0 0;color:#374151"><strong>${es ? ES_BOOKING.requests : 'Your requests:'}</strong> ${escapeHtml(b.special_requests)}</p>`
+    ? `<p style="margin:16px 0 0;color:#374151"><strong>${own ? own.requests : 'Your requests:'}</strong> ${escapeHtml(b.special_requests)}</p>`
     : ''
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#111827">
-<h2 style="margin:0 0 16px">${escapeHtml(company || (es ? ES_BOOKING.heading : 'Booking confirmation'))}</h2>
-<p>${es ? escapeHtml(ES_BOOKING.dear(r.name)) : `Dear ${escapeHtml(r.name || 'traveller')},`}</p>
-<p>${es ? ES_BOOKING.confirmed : 'Thank you — your booking is confirmed.'}</p>
+<h2 style="margin:0 0 16px">${escapeHtml(company || (own ? own.heading : 'Booking confirmation'))}</h2>
+<p>${own ? escapeHtml(own.dear(r.name)) : `Dear ${escapeHtml(r.name || 'traveller')},`}</p>
+<p>${own ? own.confirmed : 'Thank you — your booking is confirmed.'}</p>
 <table style="border-collapse:collapse;margin:16px 0">${rows}</table>${requests}
-<p style="margin-top:24px">${es ? ES_BOOKING.welcome : 'We look forward to welcoming you.'}</p>
-<p>${escapeHtml(es ? ES_BOOKING.team(company) : company ? `${company} team` : 'Your travel team')}</p>
+<p style="margin-top:24px">${own ? own.welcome : 'We look forward to welcoming you.'}</p>
+<p>${escapeHtml(own ? own.team(company) : company ? `${company} team` : 'Your travel team')}</p>
 </div>`
-  const subject = es ? ES_BOOKING.subject(b.booking_number, b.trip_name ?? '') : `Booking confirmed — ${b.booking_number}${b.trip_name ? ` · ${b.trip_name}` : ''}`
+  const subject = own ? own.subject(b.booking_number, b.trip_name ?? '') : `Booking confirmed — ${b.booking_number}${b.trip_name ? ` · ${b.trip_name}` : ''}`
   return { subject, html }
 }
 

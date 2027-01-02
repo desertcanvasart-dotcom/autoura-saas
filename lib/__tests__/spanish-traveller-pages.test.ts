@@ -25,7 +25,7 @@ describe('the small traveller pages in Spanish', () => {
     expect(browserLanguage('en;q=0.5,es;q=0.9')).toBe('es')
     expect(browserLanguage('ca-ES,es;q=0.9,en;q=0.8')).toBe('es')
     expect(browserLanguage('es;q=0,en')).toBe('en')
-    expect(browserLanguage('fr-FR')).toBe('en')
+    expect(browserLanguage('de-DE')).toBe('en')
     expect(browserLanguage(null)).toBe('en')
   })
 

@@ -2,10 +2,11 @@
 // The fixed wording of the travel contract (page, PDF and WhatsApp)
 // ============================================
 // The clauses themselves are in lib/contract-terms; this is everything around
-// them. English is here, Spanish in public/locales/es/documents.json (./packs);
+// them. English is here, Spanish and French in public/locales/<code>/documents.json
+// (./packs);
 // any other language gets the whole contract in English. TO CHECK: es (drafted
-// 2026-12-30; the owner reads it, and the clauses should be read by someone
-// legally qualified).
+// 2026-12-30) and fr (2027-01-02); the owner reads them, and the clauses should
+// be read by someone legally qualified.
 
 import { formatDateOnly } from '@/lib/date-utils'
 import { tripPartyText, type TripParty } from '@/lib/quotes/quote-travellers'
@@ -13,13 +14,14 @@ import type { CustomerLanguage } from './languages'
 import { LOCALES } from './locales'
 import { fill, packFor, plural } from './packs'
 
-export type ContractLanguage = 'en' | 'es'
+export type ContractLanguage = 'en' | 'es' | 'fr'
 export const CONTRACT_LANGUAGES: Array<{ code: ContractLanguage; label: string }> = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' },
+  { code: 'fr', label: 'Français' },
 ]
 export const contractLanguage = (language: CustomerLanguage | string | null | undefined): ContractLanguage =>
-  language === 'es' ? 'es' : 'en'
+  CONTRACT_LANGUAGES.find(l => l.code === language)?.code ?? 'en'
 
 export interface ContractWords {
   locale: string

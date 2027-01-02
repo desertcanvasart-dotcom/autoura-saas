@@ -2,11 +2,11 @@
 // The small traveller pages: My trips, the traveller's own link, Stop
 // ============================================
 // Server only: a page passes what a form inside it needs, so no visitor
-// downloads a language they do not read. English and Spanish; any other
-// language reads the whole page in English. TO CHECK: es (drafted 2026-12-30,
-// the owner reads it).
+// downloads a language they do not read. English, Spanish and French; any other
+// language reads the whole page in English. TO CHECK: es (drafted 2026-12-30)
+// and fr (2027-01-02); the owner reads them.
 
-import type { ContractLanguage } from './contract-words'
+import { contractLanguage, type ContractLanguage } from './contract-words'
 
 const EN = {
   // The traveller's own link (/portal)
@@ -125,8 +125,66 @@ const SIGN_IN_ES: SignInWords = {
   signOut: 'Cerrar sesión',
 }
 
-export const travellerPageWords = (language: ContractLanguage): TravellerPageWords => (language === 'es' ? ES : EN)
-export const signInWords = (language: ContractLanguage): SignInWords => (language === 'es' ? SIGN_IN_ES : SIGN_IN_EN)
+const FR: TravellerPageWords = {
+  portalName: 'Espace voyageur',
+  yourTrip: 'Votre voyage',
+  confirmTitle: 'Confirmez votre identité',
+  confirmTraveller: 'Saisissez votre nom de famille et votre date de naissance pour ouvrir vos informations.',
+  confirmBooking: 'Saisissez le numéro de réservation ou le nom de famille du voyageur principal.',
+  travellerOne: '{n} voyageur',
+  travellerMany: '{n} voyageurs',
+
+  stopPage: 'Ne plus recevoir ces e-mails',
+  stopDone: 'C’est fait',
+  stopDoneText: '{company} ne vous écrira plus au sujet de nouveaux voyages.',
+  stopAsk: 'Ne plus recevoir d’e-mails sur de nouveaux voyages ?',
+  stopAskName: '{name}, souhaitez-vous ne plus recevoir d’e-mails sur de nouveaux voyages ?',
+  stopText: '{company} ne vous enverra plus d’idées de voyage. Rien ne change pour les voyages que vous réservez.',
+  stopButton: 'Oui, ne plus les recevoir',
+  us: 'Notre équipe',
+
+  myTrips: 'Mes voyages',
+  title: 'Vos voyages avec {company}',
+  intro: 'Retrouvez votre prochain voyage, vos devis et vos voyages passés au même endroit.',
+  datesToSet: 'Dates à définir',
+  booking: 'Réservation',
+  bookingNumber: 'Réservation {number}',
+  youTravel: ' · vous participez à ce voyage',
+  stillToPay: 'Reste à régler : {amount}',
+  yourProposal: 'Votre proposition',
+  proposal: 'Proposition',
+  proposalNumber: 'Proposition {number}',
+  validUntil: ' · valable jusqu’au {date}',
+  signedInAs: 'Connecté en tant que {who}',
+  none: 'Nous n’avons pas encore de voyage à cette adresse. Si vous avez réservé avec un autre e-mail ou numéro, déconnectez-vous et utilisez celui-ci, ou contactez-nous.',
+  now: 'Votre voyage en cours',
+  upcoming: 'À venir',
+  proposals: 'Propositions pour vous',
+  past: 'Voyages passés',
+  questionsTitle: 'Des questions sur votre voyage ?',
+  questionsText: 'Écrivez-nous quand vous voulez. Les personnes qui ont organisé ce voyage vous répondront.',
+}
+
+const SIGN_IN_FR: SignInWords = {
+  emailOrWhatsApp: 'Votre adresse e-mail ou numéro WhatsApp',
+  email: 'Votre adresse e-mail',
+  placeholderBoth: 'nom@exemple.com ou +33 6 00 00 00 00',
+  placeholderEmail: 'nom@exemple.com',
+  useTheOne: 'Utilisez celui que vous nous avez donné lors de la réservation. Nous vous envoyons un code à 6 chiffres, sans mot de passe.',
+  sending: 'Envoi…',
+  sendCode: 'M’envoyer un code',
+  theCode: 'Le code à 6 chiffres',
+  signingIn: 'Connexion…',
+  seeTrips: 'Voir mes voyages',
+  another: 'Utiliser une autre adresse',
+  wrong: 'Un problème est survenu ; veuillez réessayer',
+  signOut: 'Se déconnecter',
+}
+
+const PAGES: Record<ContractLanguage, TravellerPageWords> = { en: EN, es: ES, fr: FR }
+const SIGN_IN: Record<ContractLanguage, SignInWords> = { en: SIGN_IN_EN, es: SIGN_IN_ES, fr: SIGN_IN_FR }
+export const travellerPageWords = (language: ContractLanguage): TravellerPageWords => PAGES[language]
+export const signInWords = (language: ContractLanguage): SignInWords => SIGN_IN[language]
 
 /** Nobody is known before they sign in, so My trips follows the browser: its first language we have. */
 export function browserLanguage(acceptLanguage: string | null | undefined): ContractLanguage {
@@ -135,7 +193,7 @@ export function browserLanguage(acceptLanguage: string | null | undefined): Cont
     const q = rest.map(r => /^\s*q=([\d.]+)/.exec(r)?.[1]).find(Boolean)
     return { code: tag.split('-')[0], q: q === undefined ? 1 : Number(q), i }
   }).filter(x => x.q > 0).sort((a, b) => b.q - a.q || a.i - b.i)
-  return wanted.find(x => x.code === 'es' || x.code === 'en')?.code === 'es' ? 'es' : 'en'
+  return contractLanguage(wanted.find(x => x.code in PAGES)?.code)
 }
 
 /** What the sign-in routes answer, by its English sentence. */
@@ -157,13 +215,34 @@ export const SIGN_IN_ANSWERS_ES: Record<string, string> = {
   'Too many tries — please wait 15 minutes and try again': 'Demasiados intentos; espere 15 minutos e inténtelo de nuevo',
   'Could not sign you in — please try again': 'No se ha podido iniciar la sesión; inténtelo de nuevo',
 }
-export const signInAnswer = (text: string, language: ContractLanguage) => (language === 'es' ? SIGN_IN_ANSWERS_ES[text] ?? text : text)
+export const SIGN_IN_ANSWERS_FR: Record<string, string> = {
+  'This page is not available': 'Cette page n’est pas disponible',
+  'Type your email address or WhatsApp number': 'Saisissez votre adresse e-mail ou votre numéro WhatsApp',
+  'That email address does not look right': 'Cette adresse e-mail ne semble pas correcte',
+  'Type your number with the country code, for example +44 7700 900123': 'Saisissez votre numéro avec l’indicatif du pays, par exemple +33 6 00 00 00 00',
+  'Sign in with your email address for now.': 'Pour le moment, connectez-vous avec votre adresse e-mail.',
+  'If we have your trips under this address, a code is on its way. It works for 10 minutes. No email? Check your spam folder.':
+    'Si nous avons des voyages à cette adresse, un code vient de vous être envoyé. Il est valable 10 minutes. Rien reçu ? Regardez dans vos courriers indésirables.',
+  'Could not send a code — please try again': 'Le code n’a pas pu être envoyé ; veuillez réessayer',
+  'Ask for a new code': 'Demandez un nouveau code',
+  'That code has expired — ask for a new one': 'Ce code a expiré ; demandez-en un nouveau',
+  'Too many tries — ask for a new code': 'Trop d’essais ; demandez un nouveau code',
+  'Type the 6-digit code': 'Saisissez le code à 6 chiffres',
+  'That code is not right': 'Ce code n’est pas correct',
+  'Too many tries at once — wait a moment and try again': 'Trop d’essais à la suite ; patientez un instant et réessayez',
+  'Too many tries — please wait 15 minutes and try again': 'Trop d’essais ; attendez 15 minutes et réessayez',
+  'Could not sign you in — please try again': 'La connexion a échoué ; veuillez réessayer',
+}
+const SIGN_IN_ANSWERS: Partial<Record<ContractLanguage, Record<string, string>>> = { es: SIGN_IN_ANSWERS_ES, fr: SIGN_IN_ANSWERS_FR }
+export const signInAnswer = (text: string, language: ContractLanguage) => SIGN_IN_ANSWERS[language]?.[text] ?? text
 
 /** The email with the code; the company's name and the code come in already escaped for the html. */
 export function codeEmail(language: ContractLanguage, company: string, companyHtml: string, code: string) {
-  const say = language === 'es'
-    ? { subject: `Su código de acceso de ${company}: ${code}`, intro: `Su código para ver sus viajes con ${companyHtml} es`, note: 'Es válido durante 10 minutos. Si no lo ha pedido, puede ignorar este correo.' }
-    : { subject: `Your ${company} sign-in code: ${code}`, intro: `Your code to see your trips with ${companyHtml} is`, note: 'It works for 10 minutes. If you did not ask for it, you can ignore this email.' }
+  const say = {
+    en: { subject: `Your ${company} sign-in code: ${code}`, intro: `Your code to see your trips with ${companyHtml} is`, note: 'It works for 10 minutes. If you did not ask for it, you can ignore this email.' },
+    es: { subject: `Su código de acceso de ${company}: ${code}`, intro: `Su código para ver sus viajes con ${companyHtml} es`, note: 'Es válido durante 10 minutos. Si no lo ha pedido, puede ignorar este correo.' },
+    fr: { subject: `Votre code de connexion ${company} : ${code}`, intro: `Votre code pour voir vos voyages avec ${companyHtml} est`, note: 'Il est valable 10 minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail.' },
+  }[language]
   return {
     subject: say.subject,
     html: `<div style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; font-size: 15px; color: #111827;">

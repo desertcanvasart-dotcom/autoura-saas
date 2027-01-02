@@ -12,7 +12,7 @@ vi.mock('@/lib/customer-language/translations', () => ({
 }))
 vi.mock('@/lib/customer-language/document-language-server', () => ({ documentLanguage: async () => state.language }))
 
-import { itineraryWordsEs, mapWords } from '@/lib/customer-language/itinerary-words'
+import { itineraryWords, mapWords } from '@/lib/customer-language/itinerary-words'
 import { TRIP_WORDS_EN } from '@/lib/customer-language/trip-words'
 import { generateEmailTemplate } from '@/lib/email/itinerary-email'
 import { clientTrip } from '@/lib/itineraries/client-trip'
@@ -46,8 +46,8 @@ describe('the itinerary in Spanish', () => {
     state.skip = 'Old city'
     expect(await sharePageWording(db, 't', 'i', texts)).toBeNull()
   })
-  it('is English for an English or French client, and when the translations cannot be read', async () => {
-    for (const l of ['en', 'fr']) { state.language = l; expect(await sharePageWording(db, 't', 'i', texts)).toBeNull() }
+  it('is English for an English or German client, and when the translations cannot be read', async () => {
+    for (const l of ['en', 'de']) { state.language = l; expect(await sharePageWording(db, 't', 'i', texts)).toBeNull() }
     state.language = 'es'; state.fail = true
     vi.spyOn(console, 'error').mockImplementationOnce(() => {})
     expect(await sharePageWording(db, 't', 'i', texts)).toBeNull()
@@ -63,14 +63,14 @@ describe('the itinerary in Spanish', () => {
     for (const s of ['Quote: ITN-1', 'Travelers: 2 adults, 1 child', 'Package: Deluxe Tier', 'Day 1: Old city', 'Day 2: Day 2', 'Demo Palace Hotel, Cairo', 'TOTAL PRICE']) expect(text.replace(/\\/g, '')).toContain(s)
   })
   it('says road lines and travellers in Spanish', () => {
-    const s = sayer({ language: 'es', locale: 'es-ES', words: itineraryWordsEs(), texts: { Luxor: 'Lúxor' } })
+    const s = sayer({ language: 'es', locale: 'es-ES', words: itineraryWords('es'), texts: { Luxor: 'Lúxor' } })
     expect(s.road('About 3h30 by road from Luxor')).toBe('Aproximadamente 3h30 por carretera desde Lúxor')
     expect(s.road('About 3h30 each way by road from Luxor')).toBe('Aproximadamente 3h30 por carretera desde Lúxor, por trayecto')
     expect(s.party('1 adult, 2 children (under 1, 7)')).toBe('1 adulto, 2 niños (menos de 1 año, 7)')
     expect(s.title('Day 3', 3)).toBe('Día 3')
   })
   it('the email is Spanish, and the client’s name is still escaped', () => {
-    const html = generateEmailTemplate('A <b>', 'ITN-1', 'Viaje', '1000 EUR', { company: 'Demo Travel' }, 20, { language: 'es', locale: 'es-ES', words: itineraryWordsEs(), texts: {} })
+    const html = generateEmailTemplate('A <b>', 'ITN-1', 'Viaje', '1000 EUR', { company: 'Demo Travel' }, 20, { language: 'es', locale: 'es-ES', words: itineraryWords('es'), texts: {} })
     expect(html).toContain('Estimado/a <strong>A &lt;b&gt;</strong>:')
     expect(html).toContain('Un depósito del 20 % confirma su reserva.')
     expect(html).not.toMatch(/Your|Thank you|Ready to|Reply/)
@@ -83,7 +83,7 @@ describe('the itinerary in Spanish', () => {
 })
 
 describe('every fixed phrase has its Spanish', () => {
-  const words = itineraryWordsEs()
+  const words = itineraryWords('es')
   const files = ['app/share/[token]/page.tsx', 'app/share/[token]/TripChat.tsx', 'lib/pdf-generator.ts', 'lib/email/itinerary-email.ts', 'app/api/send-email/route.ts', 'app/api/whatsapp/send-quote/route.ts', 'lib/itineraries/wording.ts']
   it.each(files)('%s', file => {
     const src = readFileSync(file, 'utf8')

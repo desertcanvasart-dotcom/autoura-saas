@@ -12,7 +12,7 @@ import { messageEmailHtml } from '@/lib/supplier-reply-link'
 import {
   CLIENT_TOLD, buildClientDayMessage, dayName, linesForDay, serviceDays, tomorrowOf, type DayLine,
 } from '@/lib/bookings/client-day-message'
-import { ES_DAY } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords } from '@/lib/customer-language/booking-message-words'
 import { contractLanguage } from '@/lib/customer-language/contract-words'
 import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
@@ -111,7 +111,7 @@ async function handle(request: NextRequest, { params }: Ctx, preview: boolean) {
     const to = ((client?.email || itinerary?.client_email) as string | null)?.trim()
     if (!to) return NextResponse.json({ success: false, error: msg('No email for this client — add one on the client, or use WhatsApp') }, { status: 409 })
     const day = dayName(body.date, language)
-    const mail = { to, subject: language === 'es' ? ES_DAY.subject(day) : `Your details for ${day}`, html: messageEmailHtml(message) }
+    const mail = { to, subject: bookingMessageWords(language)?.day.subject(day) ?? `Your details for ${day}`, html: messageEmailHtml(message) }
     if (preview) return previewResponse(mail)
     const sent = await sendMail({
       ...mail,

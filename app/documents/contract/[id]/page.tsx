@@ -919,7 +919,7 @@ export default function ContractPage() {
 
           {/* Footer: Settings → Organization */}
           <div className="border-t border-gray-100 bg-gray-50/60 px-6 py-4">
-            <DocumentFooter company={{ ...identityFromTenant(tenant), footerLabels: language === 'es' ? { license: w.licenseNo, tax: String(packFor('es')?.document.taxNo ?? 'Tax No.') } : undefined }} />
+            <DocumentFooter company={{ ...identityFromTenant(tenant), footerLabels: language !== 'en' ? { license: w.licenseNo, tax: String(packFor(language)?.document.taxNo ?? 'Tax No.') } : undefined }} />
           </div>
         </div>
       </div>

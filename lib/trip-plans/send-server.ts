@@ -81,8 +81,8 @@ export async function hotelLevelLabel(db: SupabaseClient, tenantId: string, leve
 
 export async function renderPlanPdf(snapshot: PlanSnapshot, tenantId: string, reference: string): Promise<Buffer> {
   const identity = await loadDocumentIdentity(tenantId)
-  const es = snapshot.language === 'es' ? documentText('es').w : null
-  const company = es ? { ...identity, footerLabels: { license: es.licenseNo, tax: es.taxNo } } : identity
+  const own = snapshot.language ? documentText(snapshot.language).w : null
+  const company = own ? { ...identity, footerLabels: { license: own.licenseNo, tax: own.taxNo } } : identity
   return (await renderToBuffer(createElement(TripPlanPDF, { snapshot, company, reference }) as never)) as Buffer
 }
 

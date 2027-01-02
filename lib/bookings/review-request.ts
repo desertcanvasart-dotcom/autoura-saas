@@ -32,7 +32,7 @@ export function reviewProblem(b: ReviewBooking, today: string, reviewUrl: string
 
 interface Words { subject: (company: string) => string; body: (w: { name: string; company: string; trip: string; url: string }) => string }
 
-const WORDS: Record<'en' | 'es' | 'ja', Words> = {
+const WORDS: Record<'en' | 'es' | 'fr' | 'ja', Words> = {
   en: {
     subject: c => (c ? `Thank you for travelling with ${c}` : 'Thank you for travelling with us'),
     body: w => `Dear ${w.name || 'traveller'},
@@ -61,6 +61,20 @@ Si algo no fue como esperaba, responda a este mensaje y cuéntenoslo.
 Un cordial saludo,
 ${w.company}`,
   },
+  fr: {
+    subject: c => (c ? `Merci d’avoir voyagé avec ${c}` : 'Merci d’avoir voyagé avec nous'),
+    body: w => `Bonjour${w.name ? ` ${w.name}` : ''},
+
+Merci d’avoir voyagé avec nous${w.trip ? ` (« ${w.trip} »)` : ''}. Nous espérons que vous êtes bien rentrés, avec de beaux souvenirs.
+
+Si vous avez deux minutes, un avis sincère aide d’autres voyageurs et notre équipe :
+${w.url}
+
+Si quelque chose n’a pas été à la hauteur de vos attentes, répondez à ce message et dites-le-nous.
+
+Bien cordialement,
+${w.company}`,
+  },
   ja: {
     subject: c => (c ? `${c}をご利用いただきありがとうございました` : 'ご旅行いただきありがとうございました'),
     body: w => `${w.name ? `${w.name} 様` : 'お客様'}
@@ -80,6 +94,7 @@ ${w.company}`,
 export function reviewLanguage(preferred: string | null | undefined): keyof typeof WORDS {
   const p = (preferred ?? '').trim().toLowerCase()
   if (p === 'spanish' || /^es\b/.test(p)) return 'es'
+  if (p === 'french' || /^fr\b/.test(p)) return 'fr'
   if (p === 'japanese' || /^ja\b/.test(p)) return 'ja'
   return 'en'
 }

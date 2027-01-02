@@ -4,7 +4,7 @@ import '@/lib/customer-language/document-language-server'
 import { confirmationEmail, confirmationText } from '@/lib/bookings/confirmation-message'
 import { buildPickupMessage } from '@/lib/notify/pickup-message'
 import { buildClientDayMessage } from '@/lib/bookings/client-day-message'
-import { ES_REMINDER } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords } from '@/lib/customer-language/booking-message-words'
 
 const booking = {
   booking_number: 'BK-1', trip_name: 'Nile week', start_date: '2027-04-01', end_date: '2027-04-08', num_travelers: 3, currency: 'EUR',
@@ -42,6 +42,7 @@ describe('booking messages in Spanish', () => {
   })
 
   it('has a Spanish subject and banner for every kind of reminder', () => {
+    const ES_REMINDER = bookingMessageWords('es')!.reminder
     for (const kind of ['upcoming', 'due', 'overdue', 'second', 'final', 'generic'] as const) {
       expect(ES_REMINDER.subject(kind, 'INV-1', 3)).toContain('INV-1')
       expect(ES_REMINDER.banner(kind, 3)).toBeTruthy()

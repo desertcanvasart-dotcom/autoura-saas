@@ -10,7 +10,7 @@ import {
 import { travellerCompany } from '@/lib/traveller-session'
 import { identityKnown } from '@/lib/traveller-trips'
 import { TRAVELLER_SLOW_DOWN, travellerSignInLimited } from '@/lib/traveller-rate-limits'
-import type { ContractLanguage } from '@/lib/customer-language/contract-words'
+import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import { codeEmail, signInAnswer } from '@/lib/customer-language/traveller-page-words'
 
 /**
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   let language: ContractLanguage = 'en'
   try {
     const body = await request.json().catch(() => ({}))
-    language = body.language === 'es' ? 'es' : 'en'
+    language = contractLanguage(body.language as string)
     const db = adminDb()
     const company = await travellerCompany(db, typeof body.company === 'string' ? body.company : null)
     if (!company) return NextResponse.json({ success: false, error: signInAnswer('This page is not available', language) }, { status: 404 })

@@ -2,8 +2,8 @@
 // GET /api/trip-plans/[id]/pdf — the plan's PDF as it stands now (staff preview)
 // ============================================
 // The same PDF a sending attaches, made from the plan as it is now.
-// ?language=es: in Spanish, once its translation is approved (&asWritten=1:
-// the plan is already written in Spanish).
+// ?language=es (or fr): in that language, once its translation is approved
+// (&asWritten=1: the plan is already written in it).
 
 import { msg } from '@/lib/i18n/core'
 import { NextRequest, NextResponse } from 'next/server'

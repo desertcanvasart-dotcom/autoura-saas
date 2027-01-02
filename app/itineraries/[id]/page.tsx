@@ -793,7 +793,7 @@ export default function ViewItineraryPage() {
       if (!(await previewBeforeSend('/api/send-email', { ...who, allow_incomplete: true }))) return
       // Made as Download and the preview make it, breakdown choice and all.
       const { pdf, waiting } = await makePdf(pdfShowBreakdown)
-      if (waiting && !(await confirmDialog({ title: t('Send it in English?'), message: tn(waiting, { one: "The client's language is Spanish, but {count} sentence is not approved yet, so the PDF is in English.", other: "The client's language is Spanish, but {count} sentences are not approved yet, so the PDF is in English." }), confirmText: t('Send in English') }))) return
+      if (waiting && !(await confirmDialog({ title: t('Send it in English?'), message: tn(waiting, { one: "{count} sentence is not approved yet in the client's language, so the PDF is in English.", other: "{count} sentences are not approved yet in the client's language, so the PDF is in English." }), confirmText: t('Send in English') }))) return
       const pdfBlob = pdf.output('blob')
       const pdfBase64 = await blobToBase64(pdfBlob)
 
