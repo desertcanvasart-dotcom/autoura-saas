@@ -4,7 +4,7 @@
 // As for quotes (lib/customer-language/translations.ts): each sentence of the
 // plan is translated once per company, read and approved by the sender, and
 // kept by its text, so an edited day is a new sentence to approve. A plan
-// goes out in Spanish or French only when every sentence is approved, or when
+// goes out in the customer's language only when every sentence is approved, or when
 // the sender says it is already written in that language; never half of it.
 //
 // The snapshot kept with the sending holds the plan as it was sent, already in

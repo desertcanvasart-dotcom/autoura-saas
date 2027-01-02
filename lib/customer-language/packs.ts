@@ -48,7 +48,7 @@ export interface LanguagePack {
 }
 
 /** The languages with a documents.json. */
-export const PACK_LANGUAGES: CustomerLanguage[] = ['es', 'fr']
+export const PACK_LANGUAGES: CustomerLanguage[] = ['es', 'fr', 'ja']
 
 // On globalThis: a server bundles each route apart, and all must see one copy.
 const holder = globalThis as unknown as { __autouraLanguagePacks?: Partial<Record<CustomerLanguage, LanguagePack>> }

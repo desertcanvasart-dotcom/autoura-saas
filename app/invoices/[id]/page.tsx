@@ -4,6 +4,7 @@ import { createClient } from '@/app/supabase'
 import { fetchItineraryClientTotal } from '@/lib/invoices/fetch-itinerary-client-total'
 
 import { receiptNumberFor } from '@/lib/receipt-pdf-generator'
+import { ownWords } from '@/lib/pdf/jspdf-font'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { todayLocal } from '@/lib/today'
@@ -422,7 +423,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     try {
       const { downloadInvoicePDF } = await import('@/lib/invoice-pdf-generator')
       const language = await loadDocumentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
-      downloadInvoicePDF(invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoice, identityFromTenant(tenant)), language)
+      downloadInvoicePDF(invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoice, identityFromTenant(tenant), ownWords(language)), language)
     } catch (error) {
       console.error('Error generating PDF:', error)
       showToast('error', t('Failed to generate PDF. Please try again.'))
@@ -476,7 +477,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     
     const { downloadReceiptPDF } = await import('@/lib/receipt-pdf-generator')
     const language = await loadDocumentLanguage(createClient(), tenant?.id, { invoiceId: invoice.id })
-    downloadReceiptPDF(receiptData, invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(receiptData, identityFromTenant(tenant)), language)
+    downloadReceiptPDF(receiptData, invoice, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(receiptData, identityFromTenant(tenant), ownWords(language)), language)
   }
 
   const handleDeletePayment = async (paymentId: string) => {

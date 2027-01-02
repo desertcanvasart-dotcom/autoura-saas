@@ -3,6 +3,7 @@
 import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
+import { ownWords } from '@/lib/pdf/jspdf-font'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { DocumentLetterhead, DocumentFooter } from '@/components/documents/Letterhead'
@@ -120,7 +121,7 @@ export default function InvoicePage() {
       
       const { downloadInvoicePDF } = await import('@/lib/invoice-pdf-generator')
       const language = await loadDocumentLanguage(createClient(), tenant?.id, { itineraryId: payment.itinerary_id })
-      downloadInvoicePDF(invoiceData, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoiceData, identityFromTenant(tenant)), language)
+      downloadInvoicePDF(invoiceData, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(invoiceData, identityFromTenant(tenant), ownWords(language)), language)
     } catch (error) {
       console.error('Error downloading PDF:', error)
       showToast('error', t('Failed to download invoice'))

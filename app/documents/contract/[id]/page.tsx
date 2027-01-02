@@ -7,6 +7,7 @@ import { moneyIn } from '@/lib/customer-language/money'
 import { createClient } from '@/app/supabase'
 import { fetchPack, packFor } from '@/lib/customer-language/packs'
 import { effectiveItineraryTotal } from '@/lib/itinerary-client-total'
+import { ownWords } from '@/lib/pdf/jspdf-font'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant } from '@/lib/company-identity'
 import { DocumentLetterhead, DocumentFooter } from '@/components/documents/Letterhead'
@@ -288,7 +289,7 @@ export default function ContractPage() {
         settings,
         language,
         terms: editedTerms,
-        font: await browserPdfFontFor(contractData, editedTerms, settings, identityFromTenant(tenant)),
+        font: await browserPdfFontFor(contractData, editedTerms, settings, identityFromTenant(tenant), ownWords(language)),
       })
       
       // Download the PDF

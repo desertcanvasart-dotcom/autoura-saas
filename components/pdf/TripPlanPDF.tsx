@@ -84,9 +84,9 @@ function Days({ days, startDate, st, w }: { days: PlanDay[]; startDate: string |
               </View>
               {dates[i] ? <Text style={st.dayDate}>{planDate(dates[i], w)}{d.city ? ` · ${d.city}` : ''}</Text> : d.city ? <Text style={st.dayDate}>{d.city}</Text> : null}
               {d.description ? <Text style={st.text}>{d.description}</Text> : null}
-              {d.sights.length > 0 && <Text style={st.line}><Text style={st.lineLabel}>{w.visits} </Text>{d.sights.join(', ')}</Text>}
+              {d.sights.length > 0 && <Text style={st.line}><Text style={st.lineLabel}>{w.visits} </Text>{d.sights.join(w.comma)}</Text>}
               {d.travel ? <Text style={st.line}><Text style={st.lineLabel}>{w.travel} </Text>{d.travel}</Text> : null}
-              {meals.length > 0 && <Text style={st.line}><Text style={st.lineLabel}>{w.meals} </Text>{meals.join(', ')}</Text>}
+              {meals.length > 0 && <Text style={st.line}><Text style={st.lineLabel}>{w.meals} </Text>{meals.join(w.comma)}</Text>}
               {night ? <Text style={st.line}><Text style={st.lineLabel}>{w.nightIn} </Text>{night}</Text> : null}
             </View>
           )

@@ -20,6 +20,7 @@
 // lib/pdf/jspdf-font-browser (fetch).
 
 import type { jsPDF } from 'jspdf'
+import { hasWideText, wrapWide } from './line-units'
 
 export const UNICODE_FONT_FAMILY = 'NotoSansJP'
 
@@ -35,6 +36,9 @@ const WIN_ANSI_EXTRAS = new Set([
   0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017d,
   0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x017e, 0x0178,
 ])
+
+/** A language's own words, for the values below: in Japanese the document's fixed wording needs the font too. */
+export const ownWords = (language: string | null | undefined) => (language === 'ja' ? '日本語' : '')
 
 /** Whether any of these values has text Helvetica cannot draw. */
 export function needsUnicodeFont(...values: unknown[]): boolean {
@@ -78,6 +82,9 @@ export function applyDocumentFont(doc: jsPDF, font: JsPdfFont | null | undefined
     return original(font.family, bold && hasBold ? 'bold' : 'normal')
   }) as SetFont
   doc.setFont = routed
+  const split = doc.splitTextToSize.bind(doc)
+  doc.splitTextToSize = ((text: string, width: number, options?: unknown) =>
+    typeof text === 'string' && hasWideText(text) ? wrapWide(text, width, s => doc.getTextWidth(s)) : split(text, width, options)) as typeof doc.splitTextToSize
   doc.setFont(font.family, 'normal')
   return font.family
 }

@@ -1,0 +1,322 @@
+{
+  "document": {
+    "invoice": "請求書",
+    "depositInvoice": "デポジット請求書",
+    "finalInvoice": "最終請求書",
+    "receipt": "領収書",
+    "issued": "発行日：{date}",
+    "paidOn": "お支払い日：{date}",
+    "page": "{n} / {total} ページ",
+    "licenseNo": "営業許可番号",
+    "taxNo": "税務登録番号",
+    "depositBadge": "ご予約のデポジット {p}%",
+    "balanceBadge": "デポジット {p}% お支払い後の残金",
+    "costBreakdown": "ご旅行代金の内訳",
+    "fullTripCost": "ご旅行代金の総額",
+    "depositShare": "デポジット（{p}%）",
+    "balance": "残金",
+    "invoiceNumber": "請求書番号：",
+    "billTo": "ご請求先：",
+    "issueDate": "発行日：",
+    "dueDate": "お支払い期限：",
+    "seeTerms": "お支払い条件をご覧ください",
+    "status": "状況：",
+    "statuses": {
+      "draft": "下書き",
+      "sent": "送付済み",
+      "viewed": "確認済み",
+      "partial": "一部お支払い済み",
+      "partially_paid": "一部お支払い済み",
+      "paid": "お支払い済み",
+      "overdue": "お支払い期限超過",
+      "cancelled": "取消済み"
+    },
+    "types": {
+      "deposit": "デポジット",
+      "final": "残金"
+    },
+    "description": "内容",
+    "qty": "数量",
+    "unitPrice": "単価",
+    "amount": "金額",
+    "subtotal": "小計：",
+    "tax": "税金（{p}%）：",
+    "discount": "割引：",
+    "total": "合計：",
+    "depositAmount": "デポジット：",
+    "balanceDue": "残金：",
+    "amountPaid": "お支払い済み：",
+    "paidInFull": "全額お支払い済み",
+    "paymentTerms": "お支払い条件",
+    "paymentInstructions": "お支払い方法のご案内",
+    "notes": "備考",
+    "importantNotice": "重要なお知らせ",
+    "depositNotice": "ご予約の確定には、このデポジットのお支払いが必要です。残金は、お支払い条件に沿ってお支払いください。",
+    "balancePayment": "残金のお支払い",
+    "finalNotice": "この請求書は、デポジットを差し引いた残金のご請求です。お支払い条件に沿ってお支払いください。",
+    "thanks": "{company}をお選びいただき、誠にありがとうございます。",
+    "thanksNoName": "ご利用いただき、誠にありがとうございます。",
+    "receivedFrom": "お支払い者：",
+    "paymentDetails": "お支払いの詳細",
+    "referenceInvoice": "請求書",
+    "referenceItinerary": "旅程",
+    "referenceBooking": "ご予約",
+    "paymentMethod": "お支払い方法",
+    "transactionRef": "取引番号",
+    "amountReceived": "領収金額",
+    "thanksForPayment": "お支払いいただき、誠にありがとうございます。",
+    "methods": {
+      "cash": "現金",
+      "bank_transfer": "銀行振込",
+      "wire_transfer": "銀行振込",
+      "credit_card": "クレジットカード",
+      "debit_card": "デビットカード",
+      "card": "カード",
+      "check": "小切手",
+      "cheque": "小切手",
+      "paypal": "PayPal",
+      "stripe": "Stripe",
+      "wise": "Wise",
+      "online": "オンライン決済",
+      "other": "その他"
+    },
+    "dear": "{name} 様",
+    "valuedCustomer": "ご旅行者",
+    "invoiceAttached": "請求書を添付にてお送りいたします。ご確認をお願いいたします。",
+    "invoiceLine": "請求書",
+    "depositType": "デポジット請求書（{p}%）",
+    "finalType": "最終請求書",
+    "dueByTerms": "請求書のお支払い条件をご覧ください",
+    "questions": "ご不明な点がございましたら、こちらまでご連絡ください：",
+    "thankYou": "よろしくお願いいたします。",
+    "team": "{company} スタッフ一同",
+    "yourTeam": "旅行担当スタッフ一同",
+    "receiptTitle": "領収書",
+    "receiptIntro": "お支払いいただき、誠にありがとうございます。詳細は以下のとおりです。",
+    "receiptNumber": "領収書番号",
+    "date": "日付",
+    "receiptConfirms": "本書をもちまして、お支払いを確かに受領いたしましたことをお知らせいたします。",
+    "anyQuestions": "ご不明な点がございましたら、こちらまでご連絡ください：",
+    "bestRegards": "敬具"
+  },
+  "sentences": {
+    "bookingDeposit": "ご予約のデポジット（{p}%） - {rest}",
+    "balancePayment": "残金のお支払い - {rest}",
+    "depositPaid": "差引：お支払い済みのデポジット（{p}%）",
+    "finalBalance": "残金 - {rest}",
+    "tourPackage": "ご旅行代金",
+    "paymentFor": "{code} のお支払い",
+    "upgrade": "{rest}（アップグレード）",
+    "depositRequired": "ご予約の確定にはデポジットが必要です。手配の確定後は返金いたしかねます。",
+    "balanceBeforeService": "残金は、ご旅行の初日までにお支払いください。",
+    "dueWithin": "{n}日以内にお支払いください",
+    "ruleDeposit": {
+      "one": "デポジット {p}% は{n}日以内、残金はご出発前までにお支払いください",
+      "other": "デポジット {p}% は{n}日以内、残金はご出発前までにお支払いください"
+    },
+    "relatedDeposit": "対応するデポジット請求書：{number}",
+    "reminderSubject": "お支払いのご案内：{number}",
+    "reminderBody": "{name} 様\n\n請求書 {number} の残金 {balance} につきまして、{state}。\n\nご請求額：{total}\nお支払い済み：{paid}\n残金：{balance}\nお支払い期限：{due}\n\nお早めにお支払いいただけますよう、お願い申し上げます。\n行き違いですでにお支払いいただいている場合は、ご容赦ください。\n\n敬具\n{company}",
+    "reminderLate": {
+      "one": "お支払い期限を{n}日過ぎております",
+      "other": "お支払い期限を{n}日過ぎております"
+    },
+    "reminderSoon": "まもなくお支払い期限となります",
+    "reminderNoDate": "なし"
+  },
+  "contract": {
+    "title": "旅行契約書",
+    "dated": "日付：{date}",
+    "contractNumber": "契約番号",
+    "date": "日付",
+    "parties": "契約当事者",
+    "serviceProvider": "サービス提供者",
+    "noOperator": "（旅行会社の記載なし）",
+    "address": "住所",
+    "website": "ウェブサイト",
+    "licenseNo": "営業許可番号",
+    "client": "お客様",
+    "clients": "お客様",
+    "primaryTraveller": "代表者",
+    "email": "メールアドレス",
+    "travellers": "ご旅行者",
+    "travellerCount": "ご旅行者数",
+    "persons": {
+      "one": "{n}名",
+      "other": "{n}名"
+    },
+    "tourDetails": "ご旅行の詳細",
+    "tour": "ご旅行名",
+    "tourPackage": "ご旅行名",
+    "startDate": "開始日",
+    "endDate": "終了日",
+    "duration": "期間",
+    "days": {
+      "one": "{n}日間",
+      "other": "{n}日間"
+    },
+    "dates": "日程",
+    "destinations": "訪問地",
+    "financialTerms": "代金とお支払い",
+    "totalPrice": "合計金額",
+    "totalPackagePrice": "ご旅行代金の合計",
+    "payment": "お支払い",
+    "paymentSchedule": "お支払いの予定",
+    "perPerson": {
+      "one": "お一人様 {each} × {n}名",
+      "other": "お一人様 {each} × {n}名"
+    },
+    "forParty": "{party}の料金",
+    "inclusions": "代金に含まれるもの",
+    "included": "含まれるもの",
+    "exclusions": "代金に含まれないもの",
+    "notIncluded": "含まれないもの",
+    "cancellationPolicy": "キャンセル規定",
+    "standardCancellation": "標準キャンセル規定",
+    "cancellationIntro": "書面による通知を受領した日を基準に、以下のキャンセル料が適用されます。",
+    "flightCancellation": "航空券のキャンセル",
+    "flightPolicy": "航空券のキャンセル規定",
+    "noShow": "無連絡不参加",
+    "forceMajeure": "不可抗力",
+    "terms": "契約条件",
+    "specialNotes": "特記事項",
+    "signatures": "署名",
+    "acceptance": "下記の署名により、両当事者は本契約の条件を読み、理解し、これに拘束されることに同意したものとします。",
+    "clientAcceptance": "お客様の同意",
+    "signatureDate": "日付",
+    "effectiveDate": "契約の発効日",
+    "effectiveText": "署名済みの契約書とデポジットの受領時",
+    "expiration": "契約の終了日",
+    "expirationText": "{date}（ご旅行のサービス提供の完了時）",
+    "dear": "{name} 様",
+    "valuedGuest": "ご旅行者",
+    "yourTour": "ご旅行",
+    "ready": "旅行契約書ができあがりました。",
+    "details": "契約の詳細",
+    "total": "合計金額",
+    "review": "添付の契約書をよくお読みください。",
+    "nextSteps": "次のステップ",
+    "steps": [
+      "契約条件をすべてご確認ください",
+      "契約書にご署名ください",
+      "署名済みの契約書を弊社までお送りください",
+      "お支払いをお済ませください"
+    ],
+    "questions": "ご不明な点がございましたら、お気軽にお問い合わせください。",
+    "lookingForward": "お客様をお迎えできる日を心より楽しみにしております。",
+    "bestRegards": "敬具",
+    "team": "{company} スタッフ一同",
+    "yourTeam": "旅行担当スタッフ一同",
+    "party": {
+      "adults": {
+        "one": "大人{n}名",
+        "other": "大人{n}名"
+      },
+      "children": {
+        "one": "お子様{n}名",
+        "other": "お子様{n}名"
+      },
+      "underOne": "1歳未満"
+    }
+  },
+  "terms": {
+    "countries": {
+      "Egypt": "エジプト",
+      "Jordan": "ヨルダン",
+      "Morocco": "モロッコ",
+      "Turkey": "トルコ",
+      "Spain": "スペイン",
+      "Japan": "日本"
+    },
+    "laws": {
+      "egyptian law": "エジプト法",
+      "spanish law": "スペイン法",
+      "jordanian law": "ヨルダン法",
+      "moroccan law": "モロッコ法",
+      "japanese law": "日本法",
+      "the laws of england and wales": "イングランドおよびウェールズ法"
+    },
+    "depositOnArrival": "ご予約の確保には、ご予約時に{p}%のデポジットが必要です。残金は、現地（{country}）到着時にお支払いください。",
+    "depositBeforeStart": "ご予約の確保には、ご予約時に{p}%のデポジットが必要です。残金は、ご旅行の開始前までにお支払いください。",
+    "inclusions": [
+      "全行程の専用車での移動（空港送迎を含む）",
+      "観光時の公認ガイドによる専属案内",
+      "記載されたすべての観光地の入場料",
+      "旅程に記載された宿泊",
+      "旅程に記載された国内線航空券",
+      "旅程に記載された食事",
+      "すべての税金とサービス料"
+    ],
+    "exclusions": [
+      "国際線航空券",
+      "旅程に記載のない食事",
+      "ガイドへのチップ（任意）",
+      "海外旅行保険",
+      "個人的な費用",
+      "ビザ代（必要な場合）",
+      "旅程に記載のないオプショナルツアー"
+    ],
+    "cancellation45Days": "ご旅行日の45日前までに受領したキャンセルは、全額返金いたします。",
+    "cancellation44to30Days": "ご旅行日の44日前から30日前までに受領したキャンセルには、15%のキャンセル料がかかります。",
+    "cancellation29to15Days": "ご旅行日の29日前から15日前までに受領したキャンセルには、40%のキャンセル料がかかります。",
+    "cancellation14to0Days": "ご旅行日の14日前から当日（0日前）までに受領したキャンセルには、100%のキャンセル料がかかります。",
+    "flightCancellation": "航空券（国内線・国際線）のキャンセルには、ご予約の初日から、航空券代金の50%のキャンセル料がかかります。",
+    "noShowPolicy": "事前のご連絡なく出発時にお越しにならなかった場合、ご旅行代金の100%を申し受けます。",
+    "forceMajeure": "不可抗力（自然災害、政情不安、感染症の流行に伴う制限など）によりご旅行が中止となった場合、サービス提供者は、手配先の規定の範囲内で、日程の変更または将来のご旅行に使えるクレジットの提供について、お客様とご相談いたします。",
+    "specialNotes": "安全と快適さ：すべての空港での出迎えとお手伝い、審査を経た信頼できるスタッフ、24時間対応のWhatsAppサポート。\nその他：ミネラルウォーターを毎日ご用意し、清潔で衛生的なレストランを選んでおります。",
+    "domesticTickets": "ご旅行のうち、初日から返金できないのは国内線航空券のみです。",
+    "accommodationOnly": "キャンセル料は、宿泊部分にのみ適用されます。",
+    "provider": "サービス提供者",
+    "documentsTo": "（渡航先：{country}）",
+    "standard": [
+      {
+        "title": "ご予約の確定",
+        "text": [
+          "本契約は、{provider}が所定のデポジットと署名済みの契約書を受領した時点で、効力を生じます。"
+        ]
+      },
+      {
+        "title": "渡航書類",
+        "text": [
+          "有効なパスポート、ビザ、および渡航に必要な健康関連書類{to}は、お客様ご自身の責任でご用意ください。"
+        ]
+      },
+      {
+        "title": "健康と安全",
+        "text": [
+          "ご旅行中の活動への参加に影響しうる持病や健康状態がある場合は、必ずお知らせください",
+          "海外旅行保険へのご加入を強くお勧めします。加入が必須となる場合もございます",
+          "すべての活動には、お客様ご自身の責任においてご参加いただきます"
+        ]
+      },
+      {
+        "title": "旅程の変更",
+        "text": [
+          "{provider}は、やむを得ない事情により旅程を変更する場合があります。その際は、同等の価値の代替案をご用意できるよう最善を尽くします。お客様の個人的な事情で参加されなかった活動については、返金いたしません。"
+        ]
+      },
+      {
+        "title": "責任の制限",
+        "text": [
+          "{provider}の責任は、ご予約いただいたご旅行の代金を上限とします。第三者のサービス提供者に起因する遅延、中止、変更については、責任を負いません。"
+        ]
+      },
+      {
+        "title": "紛争の解決",
+        "text": [
+          "本契約から生じる紛争は、サービス提供者が登録されている国の法律に基づき、仲裁により解決します。"
+        ]
+      },
+      {
+        "title": "個人情報の保護",
+        "text": [
+          "お客様の個人情報は、ご旅行のサービスを提供する目的にのみ使用し、適用されるプライバシー関連法令に従って取り扱います。"
+        ]
+      }
+    ],
+    "disputeWithLaw": "本契約から生じる紛争は、{law}に基づき、仲裁により解決します。",
+    "lawNote": "本契約は{law}に準拠し、紛争が生じた場合は、その法域の裁判所の管轄に服します。",
+    "lawNoteNone": "本契約は、サービス提供者が登録されている国の法律に準拠します。",
+    "toBeConfirmed": "未定"
+  }
+}

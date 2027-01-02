@@ -12,7 +12,7 @@
 // No prices, no supplier names (the client deals with the agency).
 
 import { humanService, lineService } from '@/lib/bookings/service-label'
-import { bookingMessageWords, labelColon } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords, greetingName, labelColon } from '@/lib/customer-language/booking-message-words'
 import type { ContractLanguage } from '@/lib/customer-language/contract-words'
 import { LOCALES } from '@/lib/customer-language/locales'
 import { isCovered, isCancelled } from '@/lib/bookings/service-booking-states'
@@ -69,7 +69,7 @@ export function buildClientDayMessage(m: {
 }): string {
   const language = m.language ?? 'en'
   const own = bookingMessageWords(language)?.day
-  const first = clean(m.clientName).split(/\s+/)[0]
+  const first = greetingName(m.clientName, language)
   const date = dayName(m.date, language)
   const out: string[] = own
     ? [own.hello(first), '', m.isTomorrow ? own.detailsTomorrow(date) : own.detailsFor(date)]

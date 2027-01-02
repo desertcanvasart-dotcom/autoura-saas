@@ -688,14 +688,14 @@ export default function ViewItineraryPage() {
   // approve, so it is in English. When the language cannot be read, no PDF.
   const makePdf = async (showPricingBreakdown: boolean) => {
     const company = identityFromTenant(tenant)
-    const [{ generateItineraryPDF }, language, nameMask, font, logoDataUrl] = await Promise.all([
+    const [{ generateItineraryPDF }, language, nameMask, logoDataUrl] = await Promise.all([
       import('@/lib/pdf-generator'),
       fetch(`${languageUrl}?breakdown=${showPricingBreakdown ? 1 : 0}`).then(r => r.json()),
       pdfNameMask(),
-      browserPdfFontFor(itinerary, days, company),
       fetchLogoDataUrl(tenant?.logo_url),
     ])
     if (!language?.success) throw new Error(t('Could not read the client\'s language. Try again.'))
+    const font = await browserPdfFontFor(itinerary, days, company, language.wording)
     const pdf = generateItineraryPDF(itinerary!, days, { showPricingBreakdown, font, roadTimes: roadRows, nameMask, customerPage: (tenant as { customer_page?: unknown } | null)?.customer_page, wording: language.wording }, { ...company, logoDataUrl })
     return { pdf, waiting: (language.items as Array<{ status: string }>).filter(i => i.status !== 'approved').length }
   }

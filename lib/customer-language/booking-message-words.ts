@@ -3,9 +3,10 @@
 // pickup, the day's details and status updates
 // ============================================
 // English is written where each message is built; this holds the other
-// languages' wording: Spanish ("usted") and French ("vous").
+// languages' wording: Spanish ("usted"), French ("vous") and Japanese (です・ます,
+// with the customer as お客様).
 // A language not here gets the whole message in English.
-// TO CHECK: es (drafted 2026-12-30) and fr (2027-01-02); the owner reads them.
+// TO CHECK: es (drafted 2026-12-30), fr and ja (2027-01-02); the owner reads them.
 
 import type { ContractLanguage } from './contract-words'
 
@@ -200,13 +201,112 @@ const FR_STATUS: typeof ES_STATUS = {
   team: company => (company ? `L’équipe ${company}` : 'Votre équipe de voyage'),
 }
 
+/** "Tanaka Yuki 様"; an unnamed customer is お客様, never お客様 様. */
+const sama = (name: string | null) => (name && name !== 'お客様' ? `${name} 様` : 'お客様')
+
+const JA_REMINDER: typeof ES_REMINDER = {
+  subject: (kind, invoice, days) => ({
+    upcoming: `お支払い期限のご案内：請求書 ${invoice}`,
+    due: `お支払いのお願い：請求書 ${invoice}`,
+    overdue: `お支払い期限超過のお知らせ：請求書 ${invoice}`,
+    second: `【再度のご案内】請求書 ${invoice} のお支払い期限が過ぎております`,
+    final: `【重要】請求書 ${invoice}：お支払い期限を${days}日過ぎております`,
+    generic: `お支払いのご案内：請求書 ${invoice}`,
+  })[kind],
+  banner: (kind, days) => ({
+    upcoming: `お支払い期限まであと${Math.abs(days)}日です。`,
+    due: days === 0 ? '本日がお支払い期限です。' : `お支払い期限まであと${Math.abs(days)}日です。`,
+    overdue: `お支払い期限を${days}日過ぎております。お早めにお支払いくださいますようお願い申し上げます。`,
+    second: `お支払い期限を${days}日過ぎております。2回目のご案内となります。`,
+    final: `お支払い期限を${days}日過ぎております。至急お支払いくださいますようお願い申し上げます。`,
+    generic: '未払いの請求書がございますので、ご案内申し上げます。',
+  })[kind],
+  dear: name => sama(name),
+  regarding: '以下の請求書につきまして、ご連絡申し上げます。',
+  invoice: '請求書：',
+  invoiceNumber: '請求書番号：',
+  invoiceDate: '請求書発行日：',
+  dueDate: 'お支払い期限：',
+  onReceipt: '請求書の受領時',
+  totalAmount: '合計金額：',
+  balanceDue: '残金：',
+  pleaseArrange: 'お早めにお支払いくださいますようお願い申し上げます。行き違いですでにお支払いいただいている場合は、ご容赦ください。',
+  pleaseArrangeShort: 'お早めにお支払いくださいますようお願い申し上げます。',
+  paymentInstructions: 'お支払い方法のご案内',
+  questions: 'この請求書についてご不明な点がございましたら、お気軽にお問い合わせください。',
+  note: 'これはお支払いのご案内です。',
+  automatedNote: 'これは自動送信によるお支払いのご案内です。',
+}
+
+const JA_BOOKING: typeof ES_BOOKING = {
+  dear: sama,
+  confirmed: 'ありがとうございます。ご予約が確定いたしました。',
+  requests: 'ご要望：',
+  welcome: 'お客様をお迎えできる日を心より楽しみにしております。',
+  team: company => (company ? `${company} スタッフ一同` : '旅行担当スタッフ一同'),
+  heading: 'ご予約確認書',
+  subject: (number, trip) => `ご予約確定のお知らせ：${number}${trip ? ` · ${trip}` : ''}`,
+}
+
+const JA_DAY: typeof ES_DAY = {
+  hello: sama,
+  pickupIntro: (date, day, trip) =>
+    `${date}${day ? `（${trip ? `${trip}・` : ''}${day}日目）` : trip ? `（${trip}）` : ''}のお迎えについてご案内いたします。`,
+  pickupTime: 'お迎え時刻',
+  pickupPoint: 'お迎え場所',
+  toConfirm: '追ってご連絡いたします',
+  atAirport: '空港でのお出迎え',
+  yourGuide: 'ガイド',
+  yourDriver: 'ドライバー',
+  yourVehicle: 'お車',
+  beReady: 'お時間の数分前までにご準備をお願いいたします。変更がございましたら、このメッセージにご返信ください。',
+  team: company => (company ? `${company} スタッフ一同` : '旅行担当スタッフ一同'),
+  detailsTomorrow: date => `明日、${date}のご案内です。`,
+  detailsFor: date => `${date}のご案内です。`,
+  pickup: 'お迎え',
+  dropoff: '目的地',
+  car: 'お車',
+  driver: 'ドライバー',
+  guide: 'ガイド',
+  goodDay: 'どうぞ素敵な一日をお過ごしください。',
+  subject: date => `${date}のご案内`,
+  kinds: {
+    transport: '送迎', guide: 'ガイド', restaurant: 'お食事', hotel: 'ホテル', cruise: 'クルーズ',
+    activity_provider: 'アクティビティ', airport_staff: '空港アシスタンス', hotel_staff: 'ホテルアシスタンス',
+  },
+}
+
+const JA_STATUS: typeof ES_STATUS = {
+  dear: sama,
+  valuedClient: 'お客様',
+  yourTrip: 'ご旅行',
+  note: '備考',
+  body: {
+    confirmed: trip => `お待たせいたしました。*${trip}* のご予約が確定いたしました。🎉\n\nお客様をお迎えできる日を心より楽しみにしております。ご旅行の24時間前に、ガイドからお迎えの詳細をご連絡いたします。\n\nご不明な点がございましたら、いつでもご連絡ください。`,
+    cancelled: trip => `ご依頼のとおり、*${trip}* のご予約を取り消しいたしました。`,
+    rebook: '日程の変更や別のご旅行をご希望の際は、お気軽にご連絡ください。',
+    pending_payment: trip => `*${trip}* のご予約を承りました。お支払いをもちまして、お手続きが完了いたします。\n\n💳 お支払い方法は別途ご案内いたします。再度ご入用の場合は、このメッセージにご返信ください。\n\nお支払いを確認でき次第、ご準備は完了です。🎯`,
+    paid: trip => `ありがとうございます。*${trip}* のお支払いを確かに受領いたしました。✅\n\nすべて確定しております。ご旅行の24時間前に、ガイドからご連絡いたします。\n\nどうぞ楽しみにお待ちください。✨`,
+    completed: (trip, company) => `このたびは *${trip}* のご旅行に${company || '弊社'}をお選びいただき、誠にありがとうございました。🎉\n\n心に残る旅となりましたら幸いです。\n\nよろしければ、ご旅行のご感想をレビューにてお聞かせください。\n\nまたお目にかかれる日を楽しみにしております。🌟`,
+  },
+  bestRegards: '敬具',
+  team: company => (company ? `${company} スタッフ一同` : '旅行担当スタッフ一同'),
+}
+
 const WORDS = {
   es: { reminder: ES_REMINDER, booking: ES_BOOKING, day: ES_DAY, status: ES_STATUS },
   fr: { reminder: FR_REMINDER, booking: FR_BOOKING, day: FR_DAY, status: FR_STATUS },
+  ja: { reminder: JA_REMINDER, booking: JA_BOOKING, day: JA_DAY, status: JA_STATUS },
 }
 
 /** The messages' wording in the traveller's language; null for English, which is written where each message is built. */
 export const bookingMessageWords = (language: ContractLanguage | undefined) => (!language || language === 'en' ? null : WORDS[language])
 
-/** What stands between a label and its value: French leaves a space before the colon. */
-export const labelColon = (language: ContractLanguage | undefined) => (language === 'fr' ? ' : ' : ': ')
+/** What stands between a label and its value: French leaves a space before the colon, Japanese has its own. */
+export const labelColon = (language: ContractLanguage | undefined) => (language === 'fr' ? ' : ' : language === 'ja' ? '：' : ': ')
+
+/** The name a message greets: the first name, but in Japanese the whole name, as 様 follows it. */
+export const greetingName = (full: string | null | undefined, language: string | undefined): string => {
+  const name = (full ?? '').trim()
+  return language === 'ja' ? name : name.split(/\s+/)[0]
+}

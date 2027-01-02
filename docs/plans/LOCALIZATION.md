@@ -149,8 +149,34 @@ Answered by the owner, 2027-01-02:
 | F-1 | What travellers receive: invoice, receipt, contract, payment reminders, booking confirmation, pickup and day messages, status messages, review request, itinerary (page, PDF, email, WhatsApp), trip plans, My trips, sign-in, unsubscribe. Quotes, the quote page and the trip page were already in French | **Built** |
 | F-2 | The staff screens' lists (`public/locales/fr/`, 13,197 phrases), all written | **Built** |
 | F-3 | French switched on for companies (`RELEASED_LANGUAGES`), released on the owner's word of 2027-01-02, before the wording was read | **Built** |
-| F-4 | Public website, help pages, blog | **Website built:** home, Pricing, About, Contact, Demo and Integrations under `/fr`, same pattern as `/es` (`lib/site/fr/*.json`, `SITE_PAGES`). The full menu bar shows only where it fits, by language. **Help pages built:** all 51 and the contents page under `/fr/docs`, same pattern as Spanish (first line names the English page each copy was made from). **Blog (built, waits for migration 573):** same pattern as Spanish: `/fr/blog` lists the French posts in a French frame, and a French post's page (`/blog/<slug>`) speaks French and links to the French website. No French post exists yet. |
+| F-4 | Public website, help pages, blog | **Website built:** home, Pricing, About, Contact, Demo and Integrations under `/fr`, same pattern as `/es` (`lib/site/fr/*.json`, `SITE_PAGES`). The full menu bar shows only where it fits, by language. **Help pages built:** all 51 and the contents page under `/fr/docs`, same pattern as Spanish (first line names the English page each copy was made from). **Blog (live, migration 573 applied 2027-01-02):** same pattern as Spanish: `/fr/blog` lists the French posts in a French frame, and a French post's page (`/blog/<slug>`) speaks French and links to the French website. The first French post was published on 2027-01-02. |
 
 French words: devis (quote), acompte (deposit), solde (balance), itinéraire, programme (trip plan), prise en charge (pickup), chauffeur, e-mail, "Bonjour {name}," as the greeting. French leaves a space before `:` `;` `!` `?` and `%`.
 
 Still English-style in French: about 48 places where the screen itself joins a label and its value ("Devis: 12", no space before the colon).
+
+## 8. Japanese
+
+Answered by the owner, 2027-01-02:
+
+| # | Question | Decision |
+|---|---|---|
+| J1 | Which tone? | **Staff screens, website and help pages: polite and plain (です・ます).** Travellers keep the very polite customer language the quotes already use ("{name} 様", お客様, 弊社). |
+| J2 | What first? | **The same order as Spanish and French.** |
+| J3 | Who checks it? | **The owner**, one check sheet per stage. Contract clauses should also be read by someone legal. |
+
+| Stage | What | State |
+|---|---|---|
+| J-1 | What travellers receive: invoice, receipt, contract, payment reminders, booking confirmation, pickup and day messages, status messages, itinerary (page, PDF, email, WhatsApp), trip plans, My trips, sign-in, unsubscribe. Quotes, the quote page, the trip page and the review request were already in Japanese | **Built** |
+| J-2 | The staff screens' lists (`public/locales/ja/`) | Next |
+| J-3 | Japanese switched on for companies (`RELEASED_LANGUAGES`) | |
+| J-4 | Public website, help pages, blog | |
+
+Japanese words: お見積もり (quote), デポジット (deposit), 残金 (balance), 請求書 (invoice), 領収書 (receipt), 旅程 (itinerary), プラン (trip plan), お迎え (pickup), ドライバー (driver), ガイド, ご予約 (booking).
+
+How Japanese differs from Spanish and French:
+
+- A message greets by the whole name (`greetingName`), since 様 follows it; a customer with no name is お客様.
+- Dates are 2027年4月1日, a list is joined with 、 and a label ends in ：.
+- There are no spaces between words, so `lib/pdf/line-units.ts` says where a PDF line may break (never before 。 or 、). Chinese quotes use it too.
+- A Japanese document always needs the Noto Sans JP typeface, even when every name in it is in Latin letters (`ownWords`).

@@ -4,12 +4,12 @@
 // Server only (what a button needs is passed to it), so no visitor downloads a
 // language they do not read. The plan's own text (days, sights, its name) is
 // translated and approved by the sender (lib/trip-plans/language.ts); this is
-// everything around it. English, Spanish and French; any other language gets
-// the whole plan in English. TO CHECK: es (drafted 2026-12-30) and fr
-// (2027-01-02); the owner reads them.
+// everything around it. English, Spanish, French and Japanese; any other
+// language gets the whole plan in English. TO CHECK: es (drafted 2026-12-30),
+// fr and ja (2027-01-02); the owner reads them.
 
-export type PlanLanguage = 'en' | 'es' | 'fr'
-export const PLAN_LANGUAGES: PlanLanguage[] = ['en', 'es', 'fr']
+export type PlanLanguage = 'en' | 'es' | 'fr' | 'ja'
+export const PLAN_LANGUAGES: PlanLanguage[] = ['en', 'es', 'fr', 'ja']
 export const planLanguage = (v: unknown): PlanLanguage => PLAN_LANGUAGES.find(l => l === v) ?? 'en'
 
 const s1 = (n: number) => (n === 1 ? '' : 's')
@@ -18,6 +18,8 @@ const EN = {
   locale: 'en-GB',
   weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  /** Between the items of a list. */
+  comma: ', ',
   // Facts
   fOptions: 'Options', fLength: 'Length', fArrival: 'Arrival', fDates: 'Dates', fPlaces: 'Places', fTravellers: 'Travellers', fHotels: 'Hotels',
   days: (n: number | string) => `${n} day${n === 1 ? '' : 's'}`,
@@ -83,6 +85,7 @@ const ES: PlanWords = {
   locale: 'es-ES',
   weekdays: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
+  comma: ', ',
   fOptions: 'Opciones', fLength: 'Duración', fArrival: 'Llegada', fDates: 'Fechas', fPlaces: 'Lugares', fTravellers: 'Viajeros', fHotels: 'Hoteles',
   days: n => `${n} día${n === 1 ? '' : 's'}`,
   or: ' o ', and: ' y ',
@@ -146,6 +149,7 @@ const FR: PlanWords = {
   locale: 'fr-FR',
   weekdays: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
   months: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  comma: ', ',
   fOptions: 'Options', fLength: 'Durée', fArrival: 'Arrivée', fDates: 'Dates', fPlaces: 'Lieux', fTravellers: 'Voyageurs', fHotels: 'Hôtels',
   days: n => `${n} jour${n === 1 ? '' : 's'}`,
   or: ' ou ', and: ' et ',
@@ -201,6 +205,66 @@ const FR: PlanWords = {
   anyQuestion: whatsApp => `Pour toute question sur le programme, écrivez-nous${whatsApp ? ' sur WhatsApp' : ''}.`,
 }
 
+const JA: PlanWords = {
+  locale: 'ja-JP',
+  weekdays: ['日', '月', '火', '水', '木', '金', '土'],
+  months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  comma: '、',
+  fOptions: 'プラン', fLength: '期間', fArrival: '到着日', fDates: '日程', fPlaces: '訪問地', fTravellers: 'ご旅行者', fHotels: 'ホテル',
+  days: n => `${n}日間`,
+  or: 'または', and: '、',
+  dates: (a, b) => `${a}～${b}`,
+  adults: n => `大人${n}名`,
+  children: n => `お子様${n}名`,
+  noHotels: 'ホテルなし',
+  trip: 'ご旅行',
+  option: letter => `プラン${letter}`,
+  hello: name => (name ? `${name} 様` : 'お客様'),
+  dear: name => (name ? `${name} 様` : 'お客様'),
+  hereOptions: (n, name) => `ご旅行「${name}」の${n}つのプランをお届けいたします。`,
+  herePlan: name => `ご旅行「${name}」のプランをお届けいたします。`,
+  seeOptions: '日ごとの予定をご覧いただき、ご希望のプランや変更したい点をお知らせください：',
+  seePlan: '日ごとの予定をご覧いただき、よろしいかどうか、または変更したい点をお知らせください：',
+  waPdfToo: 'PDFも添付しております。',
+  waPdfOnly: 'プランはPDFでご覧ください。',
+  nextStep: '料金はまだ含まれておりません。プランがお決まりになりましたら、すぐにお送りいたします。',
+  subject: (name, company) => `ご旅行プラン：${name}${company ? ` — ${company}` : ''}`,
+  emailButton: '日ごとの予定を見る',
+  emailPage: 'ページから、ご希望のプランや変更したい点をお知らせいただけます。',
+  emailPdfToo: 'プランはPDFでも添付しております。',
+  emailPdfOnly: 'プランをPDFで添付しております。',
+  regards: '敬具',
+  pdfTitle: '旅行プラン',
+  pdfOptions: (name, n) => `${name ? `${name} 様　` : ''}ご旅行の${n}つのプランを、日ごとにご案内いたします。ご希望のプランや変更したい点をお知らせください。`,
+  pdfPlan: name => `${name ? `${name} 様　` : ''}ご旅行のプランを、日ごとにご案内いたします。よろしいかどうか、または変更したい点をお知らせください。`,
+  pdfNoPrice: '料金はまだ含まれておりません。プランがお決まりになりましたら、すぐにお送りいたします。',
+  pdfDay: n => `${n}日目`,
+  page: '{n} / {total} ページ',
+  freeDay: '自由行動日',
+  visits: '観光：', travel: '移動：', meals: 'お食事：', nightIn: 'ご宿泊：',
+  night: city => `${city}泊`,
+  breakfast: '朝食', lunch: '昼食', dinner: '夕食',
+  tabTitle: 'ご旅行プラン',
+  tabText: company => `${company ? `${company}がご用意した` : ''}日ごとのご旅行プランです。`,
+  askText: (company, trip) => `${company} ご担当者様　${trip}について：`,
+  contact: 'お問い合わせ',
+  ledeOptions: (name, n) => `${name ? `${name} 様、` : ''}ご旅行の${n}つのプランを、日ごとにご案内いたします。ご希望のプランや変更したい点をお知らせください。`,
+  ledePlan: name => `${name ? `${name} 様、` : ''}ご旅行のプランを、日ごとにご案内いたします。よろしいかどうか、または変更したい点をお知らせください。`,
+  plannedBy: company => `${company}が心を込めて企画しました`,
+  yourOptions: 'お選びいただけるプラン',
+  waysToDoIt: n => `1つの旅、${n}つのプラン`,
+  dayByDay: '日ごとの予定',
+  optionDayByDay: letter => `プラン${letter} · 日ごとの予定`,
+  yourJourney: 'ご旅程',
+  nextStepTitle: '次のステップ',
+  whichPlan: 'ご希望のプランはどちらですか？',
+  doesItSuit: 'このプランでよろしいでしょうか？',
+  thanksAgreed: (name, plan) => `${name ? `${name} 様、` : ''}ありがとうございます。${plan ?? 'このプラン'}をご希望とのご連絡を承りました。ただいま料金をご用意しております。`,
+  thanksChanges: 'ありがとうございます。変更のご希望を承りました。新しいプランをお送りいたします。',
+  hereForYou: 'お気軽にご相談ください',
+  anyQuestion: whatsApp => `プランについてご不明な点がございましたら、${whatsApp ? 'WhatsAppで' : ''}お気軽にご連絡ください。`,
+}
+
 /** The customer's answer: passed to the buttons as plain text. */
 const ANSWER_EN = {
   works: 'This works for us', choose: 'Choose a plan', changes: "I'd like changes", ask: 'Ask us a question', pdf: 'Download PDF',
@@ -243,21 +307,37 @@ export const PLAN_ANSWER_ERRORS_FR: Record<string, string> = {
   'Your answer could not be saved. Please try again.': 'Votre réponse n’a pas pu être enregistrée. Veuillez réessayer.',
 }
 
-const PLANS: Record<PlanLanguage, PlanWords> = { en: EN, es: ES, fr: FR }
-const ANSWERS: Record<PlanLanguage, PlanAnswerWords> = { en: ANSWER_EN, es: ANSWER_ES, fr: ANSWER_FR }
-const ANSWER_ERRORS: Partial<Record<PlanLanguage, Record<string, string>>> = { es: PLAN_ANSWER_ERRORS_ES, fr: PLAN_ANSWER_ERRORS_FR }
+const ANSWER_JA: PlanAnswerWords = {
+  works: 'このプランで進める', choose: 'プランを選ぶ', changes: '変更を希望する', ask: '質問する', pdf: 'PDFをダウンロード',
+  whichWorks: 'ご希望のプランはどちらですか？', thisWorks: 'このプランで進めてください', whatChange: 'どのような変更をご希望ですか？',
+  agreedText: 'このプランの料金をご用意し、お送りいたします。まだ予約は行われません。',
+  changesText: '日程、訪問地、ペース、ホテルなど、ご希望を自由にお書きください。新しいプランをお送りいたします。',
+  yourName: 'お名前', addOptional: 'ほかにお伝えになりたいこと（任意）', whatToChange: '変更したい点',
+  sending: '送信中…', send: '送信', cancel: 'キャンセル', wrong: 'エラーが発生しました。もう一度お試しください。',
+}
+export const PLAN_ANSWER_ERRORS_JA: Record<string, string> = {
+  'Tell us what you would like to change.': '変更したい点をお知らせください。',
+  'Choose one of the options.': 'プランを1つお選びください。',
+  'Choose the option that works for you.': 'ご希望のプランをお選びください。',
+  'Your answer could not be saved. Please try again.': 'ご回答を保存できませんでした。もう一度お試しください。',
+}
+
+const PLANS: Record<PlanLanguage, PlanWords> = { en: EN, es: ES, fr: FR, ja: JA }
+const ANSWERS: Record<PlanLanguage, PlanAnswerWords> = { en: ANSWER_EN, es: ANSWER_ES, fr: ANSWER_FR, ja: ANSWER_JA }
+const ANSWER_ERRORS: Partial<Record<PlanLanguage, Record<string, string>>> = { es: PLAN_ANSWER_ERRORS_ES, fr: PLAN_ANSWER_ERRORS_FR, ja: PLAN_ANSWER_ERRORS_JA }
 export const planWords = (language: PlanLanguage | undefined): PlanWords => PLANS[language ?? 'en']
 export const planAnswerWords = (language: PlanLanguage | undefined): PlanAnswerWords => ANSWERS[language ?? 'en']
 export const planAnswerError = (text: string, language: PlanLanguage | undefined) => ANSWER_ERRORS[language ?? 'en']?.[text] ?? text
 
-/** "Sun 14 Mar 2027" / "dom 14 mar 2027": written by hand, the same on every server. */
+/** "Sun 14 Mar 2027" / "dom 14 mar 2027" / "2027年3月14日（日）": written by hand, the same on every server. */
 export function planDate(iso: string | null, w: PlanWords): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return ''
   const d = new Date(`${iso}T00:00:00Z`)
+  if (w.locale === 'ja-JP') return `${d.getUTCFullYear()}年${w.months[d.getUTCMonth()]}${d.getUTCDate()}日（${w.weekdays[d.getUTCDay()]}）`
   return `${w.weekdays[d.getUTCDay()]} ${d.getUTCDate()} ${w.months[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 /** "Option B: Hotels and train", or "Option B". */
 export const planOptionName = (o: { label: string }, i: number, w: PlanWords) => {
   const name = w.option(String.fromCharCode(65 + i))
-  return o.label ? `${name}: ${o.label}` : name
+  return o.label ? `${name}${w.locale === 'ja-JP' ? '：' : ': '}${o.label}` : name
 }

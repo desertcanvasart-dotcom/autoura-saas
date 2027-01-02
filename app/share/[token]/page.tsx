@@ -525,7 +525,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         <TripChat token={token} brandHex={op.brandHex} operatorName={op.name} initialMessages={messages} words={wording?.words} locale={locale} />
 
         {/* Report a problem — lands as an urgent task in the operator's app */}
-        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} w={wording ? TRIP_WORDS.es : TRIP_WORDS_EN} errors={wording?.words} />
+        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} w={wording ? TRIP_WORDS[language] : TRIP_WORDS_EN} errors={wording?.words} />
 
         <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
           {phrase('This page always shows the latest version of your itinerary.')}

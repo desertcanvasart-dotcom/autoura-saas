@@ -1,6 +1,7 @@
 import { documentText, storedSentence } from '@/lib/customer-language/document-words'
 import type { CustomerLanguage } from '@/lib/customer-language/languages'
 import { tripCostBreakdown } from '@/lib/invoices/trip-cost-breakdown'
+import { hasWideText } from '@/lib/pdf/line-units'
 import { applyDocumentFont, type JsPdfFont } from '@/lib/pdf/jspdf-font'
 import jsPDF from 'jspdf'
 import { brandColorRgb, type CompanyIdentity } from './company-identity'
@@ -85,7 +86,7 @@ export function generateInvoicePDF(
   const text = documentText(language)
   const { w, fill } = text
   const formatCurrency = (amount: number, currency: string) => text.money(amount, currency)
-  const formatDate = (date: string) => text.date(date, { day: '2-digit', month: 'short', year: 'numeric' })
+  const formatDate = (date: string) => text.date(date, { day: text.language === 'ja' ? 'numeric' : '2-digit', month: 'short', year: 'numeric' })
   const said = (sentence: string) => storedSentence(sentence, text.language)
   const paymentTerms = invoice.payment_terms ? said(invoice.payment_terms) : invoice.payment_terms
 
@@ -342,6 +343,12 @@ export function generateInvoicePDF(
     let description = said(item.description)
     if (description.length > 50) {
       description = description.substring(0, 47) + '...'
+    }
+    // Japanese and Chinese characters are twice as wide as Latin ones.
+    if (hasWideText(description)) {
+      const room = colQty - colDescription - 8
+      const lines = doc.splitTextToSize(description, room) as string[]
+      if (lines.length > 1) description = `${(doc.splitTextToSize(description, room - 4) as string[])[0]}…`
     }
 
     doc.setTextColor(...darkGray)

@@ -127,7 +127,7 @@ export default async function TripPlanPage({ params }: { params: Promise<{ token
                 <a key={k} href={`#option-${optionLetter(k).toLowerCase()}`} className={t.glanceCell} style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
                   <span className={t.glanceLabel} style={{ display: 'block' }}>{w.option(optionLetter(k))}</span>
                   <span className={t.glanceValue} style={{ display: 'block' }}>{o.label || w.days(o.days.length)}</span>
-                  <span className={t.glanceLabel} style={{ display: 'block' }}>{w.days(o.days.length)} · {planCities(o.days).join(', ')}</span>
+                  <span className={t.glanceLabel} style={{ display: 'block' }}>{w.days(o.days.length)} · {planCities(o.days).join(w.comma)}</span>
                 </a>
               ))}
             </div>
@@ -184,7 +184,7 @@ function PlanDays({ days, startDate, w }: { days: PlanDay[]; startDate: string |
       {days.map((d, i) => {
         const meals = (['breakfast', 'lunch', 'dinner'] as const).filter(m => d.meals[m]).map(m => w[m])
         const night = d.overnight || (i < days.length - 1 ? d.city : '')
-        const dayFacts = [d.city, d.travel, meals.length ? `${w.meals} ${meals.join(', ')}` : '', night ? w.night(night) : ''].filter(Boolean)
+        const dayFacts = [d.city, d.travel, meals.length ? `${w.meals} ${meals.join(w.comma)}` : '', night ? w.night(night) : ''].filter(Boolean)
         return (
           <article key={i} className={t.day}>
             <header className={t.dayHead}>
@@ -196,7 +196,7 @@ function PlanDays({ days, startDate, w }: { days: PlanDay[]; startDate: string |
               </div>
             </header>
             {d.description && <p className={t.dayText}>{d.description}</p>}
-            {d.sights.length > 0 && <p className={t.dayText}><strong>{w.visits}</strong> {d.sights.join(', ')}</p>}
+            {d.sights.length > 0 && <p className={t.dayText}><strong>{w.visits}</strong> {d.sights.join(w.comma)}</p>}
           </article>
         )
       })}

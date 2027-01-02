@@ -90,7 +90,7 @@ describe('a trip plan in Spanish', () => {
 describe('the Spanish wording', () => {
   it('leaves nothing in English', () => {
     const [en, es] = [planWords('en'), planWords('es')] as unknown as Array<Record<string, unknown>>
-    for (const [k, v] of Object.entries(en)) if (typeof v === 'string') expect(es[k], k).not.toBe(v)
+    for (const [k, v] of Object.entries(en)) if (typeof v === 'string' && k !== 'comma') expect(es[k], k).not.toBe(v)
     const [ae, as] = [planAnswerWords('en'), planAnswerWords('es')] as Array<Record<string, string>>
     for (const k of Object.keys(ae)) expect(as[k], k).not.toBe(ae[k])
     expect(planDate('2027-03-14', planWords('en'))).toBe('Sun 14 Mar 2027')

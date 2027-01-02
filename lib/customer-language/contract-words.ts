@@ -2,10 +2,10 @@
 // The fixed wording of the travel contract (page, PDF and WhatsApp)
 // ============================================
 // The clauses themselves are in lib/contract-terms; this is everything around
-// them. English is here, Spanish and French in public/locales/<code>/documents.json
+// them. English is here, Spanish, French and Japanese in public/locales/<code>/documents.json
 // (./packs);
 // any other language gets the whole contract in English. TO CHECK: es (drafted
-// 2026-12-30) and fr (2027-01-02); the owner reads them, and the clauses should
+// 2026-12-30), fr and ja (2027-01-02); the owner reads them, and the clauses should
 // be read by someone legally qualified.
 
 import { formatDateOnly } from '@/lib/date-utils'
@@ -14,11 +14,12 @@ import type { CustomerLanguage } from './languages'
 import { LOCALES } from './locales'
 import { fill, packFor, plural } from './packs'
 
-export type ContractLanguage = 'en' | 'es' | 'fr'
+export type ContractLanguage = 'en' | 'es' | 'fr' | 'ja'
 export const CONTRACT_LANGUAGES: Array<{ code: ContractLanguage; label: string }> = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' },
   { code: 'fr', label: 'Français' },
+  { code: 'ja', label: '日本語' },
 ]
 export const contractLanguage = (language: CustomerLanguage | string | null | undefined): ContractLanguage =>
   CONTRACT_LANGUAGES.find(l => l.code === language)?.code ?? 'en'
@@ -150,7 +151,9 @@ export function contractPartyText(trip: TripParty | null | undefined, language: 
   const adults = Math.floor(Number(trip?.num_adults) || 0)
   const children = Math.floor(Number(trip?.num_children) || 0)
   const ages = (Array.isArray(trip?.child_ages) ? trip.child_ages : []).slice(0, children)
+  const japanese = language === 'ja'
+  const comma = japanese ? '、' : ', '
   const known = ages.filter((a): a is number => typeof a === 'number' && Number.isFinite(a) && a >= 0)
-  const list = known.length === children ? ` (${known.map(a => (a < 1 ? own.underOne : String(Math.floor(a)))).join(', ')})` : ''
-  return `${fill(plural(own.adults, adults), { n: adults })}, ${fill(plural(own.children, children), { n: children })}${list}`
+  const list = known.length === children ? ` (${known.map(a => (a < 1 ? own.underOne : `${Math.floor(a)}${japanese ? '歳' : ''}`)).join(comma)})` : ''
+  return `${fill(plural(own.adults, adults), { n: adults })}${comma}${fill(plural(own.children, children), { n: children })}${list}`
 }

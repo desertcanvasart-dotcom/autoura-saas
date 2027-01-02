@@ -17,6 +17,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { Font } from '@react-pdf/renderer'
+import { breakablePieces } from './line-units'
 
 const DIR = join(process.cwd(), 'assets', 'fonts')
 const REGULAR = join(DIR, 'NotoSansJP-Regular.ttf')
@@ -32,7 +33,8 @@ function register(): boolean {
     fonts: [{ src: REGULAR }, { src: BOLD, fontWeight: 'bold' }],
   })
   // Long names are not split mid-word into hyphenated fragments.
-  Font.registerHyphenationCallback(word => [word])
+  // Japanese and Chinese, which have no spaces, break between characters.
+  Font.registerHyphenationCallback(breakablePieces)
   return true
 }
 
