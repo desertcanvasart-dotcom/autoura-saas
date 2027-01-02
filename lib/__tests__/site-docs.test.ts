@@ -16,10 +16,10 @@ const english = (href: string) => join(ROOT, 'app/(public)', href, 'page.tsx')
 const copy = (language: string, href: string) => join(ROOT, 'app/(public)', language, href, 'page.tsx')
 const mark = (file: string) => createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 12)
 
-/** A language joins once its contents page is written. */
-const WITH_DOCS = (Object.keys(SITE_DOCS) as Array<Exclude<SiteLanguage, 'en'>>).filter(l => SITE_DOCS[l].length > 0)
+/** How a copy's first line names its language. */
+const NAMES: Record<Exclude<SiteLanguage, 'en'>, string> = { es: 'Spanish', fr: 'French' }
 
-describe.each(WITH_DOCS)('the help pages in %s', language => {
+describe.each(Object.keys(SITE_DOCS) as Array<Exclude<SiteLanguage, 'en'>>)('the help pages in %s', language => {
   const pages = SITE_DOCS[language].filter(href => href !== '/docs')
   const list = docList(language)!
 
@@ -47,7 +47,7 @@ describe.each(WITH_DOCS)('the help pages in %s', language => {
     expect(
       first,
       `The English page app/(public)${href}/page.tsx has changed. Bring app/(public)/${language}${href}/page.tsx up to date, then set its first line to end with: ${now}`,
-    ).toBe(`// Spanish copy of app/(public)${href}/page.tsx. English as of: ${now}`.replace('Spanish', language === 'es' ? 'Spanish' : language))
+    ).toBe(`// Spanish copy of app/(public)${href}/page.tsx. English as of: ${now}`.replace('Spanish', NAMES[language]))
     // The copy is its own page: its own tags, its own neighbours, links that stay in the language.
     expect(source).toContain(`docMetadata('${href}', '${language}')`)
     expect(source).toContain(`<DocPager href="${href}" language="${language}" />`)
@@ -61,6 +61,6 @@ describe.each(WITH_DOCS)('the help pages in %s', language => {
       expect(siteAlternates(missing)).toBeUndefined()
     }
     expect(sitePath(pages[0], language)).toBe(`/${language}${pages[0]}`)
-    expect(siteAlternates(pages[0])).toEqual({ en: pages[0], [language]: `/${language}${pages[0]}`, 'x-default': pages[0] })
+    expect(siteAlternates(pages[0])).toMatchObject({ en: pages[0], [language]: `/${language}${pages[0]}`, 'x-default': pages[0] })
   })
 })
