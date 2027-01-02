@@ -25,6 +25,10 @@ const PAGES: Record<string, { file: string; list: string; also?: string[] }> = {
       ...ROADMAP_CAPABILITIES,
     ],
   },
+  '/about': { file: 'app/(public)/about/page.tsx', list: 'about' },
+  '/contact': { file: 'app/(public)/contact/page.tsx', list: 'contact' },
+  '/demo': { file: 'app/(public)/demo/page.tsx', list: 'demo' },
+  '/integrations': { file: 'app/(public)/integrations/page.tsx', list: 'integrations', also: [TECH_PROVIDER, TECH_PROVIDER_MEANS] },
 }
 
 /** Every sentence a file hands to w() or marks with s(). */

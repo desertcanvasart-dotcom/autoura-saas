@@ -1,5 +1,6 @@
 'use client'
 import CookieSettingsLink from '@/components/CookieSettingsLink'
+import { s, SiteLanguageLinks, useSite } from '@/lib/site/words'
 import { TECH_PROVIDER, TECH_PROVIDER_MEANS } from '@/lib/meta-tech-provider'
 
 import { useEffect, useRef, useState } from 'react'
@@ -78,105 +79,106 @@ function AnimatedSection({
 const activeIntegrations = [
   {
     name: "WhatsApp Business API",
-    description: "Receive and answer client WhatsApp conversations in Autoura. Your agency uses its own WhatsApp number, and our team helps you connect it. AI extracts client details, dates, and preferences from the messages you choose to parse.",
+    description: s("Receive and answer client WhatsApp conversations in Autoura. Your agency uses its own WhatsApp number, and our team helps you connect it. AI extracts client details, dates, and preferences from the messages you choose to parse."),
     icon: MessageSquare,
     color: "from-green-500 to-green-600",
     bgColor: "bg-green-50",
     borderColor: "border-green-200",
-    status: "Live",
-    note: `Autoura is a ${TECH_PROVIDER}. ${TECH_PROVIDER_MEANS} WhatsApp and Meta are trademarks of Meta Platforms, Inc.`,
+    status: s("Live"),
+    // Shown with the Tech Provider wording (lib/meta-tech-provider), in the page's language.
+    techProvider: true,
     features: [
-      "Receive messages in unified inbox",
-      "Voice notes, photos and files in the chat; voice notes transcribed automatically",
-      "Record and send voice notes from the inbox",
-      "Send photos, PDFs and documents; download what clients send",
-      "Polish rough notes into a ready-to-send reply",
-      "Block unwanted numbers per company",
-      "AI-powered conversation parsing",
-      "Send quotes and invoices on WhatsApp",
-      "Receipt photos from guides read into their trip cash",
-      "Approved templates after 24 hours, and STOP requests respected",
-      "Quote and booking started from the chat",
-      "Team assignment and notifications",
-      "Full conversation history per client"
+      s("Receive messages in unified inbox"),
+      s("Voice notes, photos and files in the chat; voice notes transcribed automatically"),
+      s("Record and send voice notes from the inbox"),
+      s("Send photos, PDFs and documents; download what clients send"),
+      s("Polish rough notes into a ready-to-send reply"),
+      s("Block unwanted numbers per company"),
+      s("AI-powered conversation parsing"),
+      s("Send quotes and invoices on WhatsApp"),
+      s("Receipt photos from guides read into their trip cash"),
+      s("Approved templates after 24 hours, and STOP requests respected"),
+      s("Quote and booking started from the chat"),
+      s("Team assignment and notifications"),
+      s("Full conversation history per client")
     ]
   },
   {
     name: "Gmail",
-    description: "Connect your own Gmail to read and answer client email in the Autoura inbox, with your signatures and templates. Quotes are emailed from Autoura's own sending service in your company's look, with a link to the quote page and/or the PDF, so they go out even without a connected mailbox.",
+    description: s("Connect your own Gmail to read and answer client email in the Autoura inbox, with your signatures and templates. Quotes are emailed from Autoura's own sending service in your company's look, with a link to the quote page and/or the PDF, so they go out even without a connected mailbox."),
     icon: Mail,
     color: "from-red-500 to-red-600",
     bgColor: "bg-red-50",
     borderColor: "border-red-200",
-    status: "Live",
+    status: s("Live"),
     features: [
-      "Read and reply to client email in the inbox",
-      "Your own email signatures",
-      "Custom email templates",
-      "Quotes emailed in your own look, with the page link and/or the PDF",
-      "Conversation history per client"
+      s("Read and reply to client email in the inbox"),
+      s("Your own email signatures"),
+      s("Custom email templates"),
+      s("Quotes emailed in your own look, with the page link and/or the PDF"),
+      s("Conversation history per client")
     ]
   },
   {
-    name: "Website chat",
-    description: "An AI concierge on your website answers visitors at any hour. As soon as a visitor leaves an email address or a phone number, the chat opens in your Autoura inbox, and your team can answer in the same chat. If the visitor has left, the answer goes by email or WhatsApp.",
+    name: s("Website chat"),
+    description: s("An AI concierge on your website answers visitors at any hour. As soon as a visitor leaves an email address or a phone number, the chat opens in your Autoura inbox, and your team can answer in the same chat. If the visitor has left, the answer goes by email or WhatsApp."),
     icon: MessagesSquare,
     color: "from-sky-600 to-sky-700",
     bgColor: "bg-sky-50",
     borderColor: "border-sky-200",
-    status: "On request",
+    status: s("On request"),
     features: [
-      "The whole chat in the inbox, with email and WhatsApp",
-      "The AI stops when a person answers, until you hand the chat back",
-      "The visitor becomes a client and a request on the sales board",
-      "A bell when a visitor asks for a person"
+      s("The whole chat in the inbox, with email and WhatsApp"),
+      s("The AI stops when a person answers, until you hand the chat back"),
+      s("The visitor becomes a client and a request on the sales board"),
+      s("A bell when a visitor asks for a person")
     ]
   },
   {
-    name: "Your own AI agent",
-    description: "Give your own AI agent a seat in your company. It works through the Autoura API with a token carrying only the permissions you choose: it reads leads, quotes, bookings and messages, and can add leads and notes, draft replies and quotes, move bookings on and record payments. It can also run inside Autoura on its seat's tasks: rate requests to suppliers, trip checks, enquiry follow-ups and past clients. A person approves every message before it is sent, and every call is logged.",
+    name: s("Your own AI agent"),
+    description: s("Give your own AI agent a seat in your company. It works through the Autoura API with a token carrying only the permissions you choose: it reads leads, quotes, bookings and messages, and can add leads and notes, draft replies and quotes, move bookings on and record payments. It can also run inside Autoura on its seat's tasks: rate requests to suppliers, trip checks, enquiry follow-ups and past clients. A person approves every message before it is sent, and every call is logged."),
     icon: Bot,
     color: "from-[#647C47] to-[#4f6338]",
     bgColor: "bg-lime-50",
     borderColor: "border-lime-200",
-    status: "On request",
+    status: s("On request"),
     features: [
-      "Two agents per company, free, outside your user seats",
-      "Ready-made permission sets: Customer Experience, Tour Operations, Finance (read)",
-      "Reply drafts wait in Copilot, and anything it wants to send waits in Approvals, marked with the agent's name",
-      "Never sends a message, never deletes anything",
-      "Retries are safe: nothing happens twice",
-      "Every call logged in the agent's Activity"
+      s("Two agents per company, free, outside your user seats"),
+      s("Ready-made permission sets: Customer Experience, Tour Operations, Finance (read)"),
+      s("Reply drafts wait in Copilot, and anything it wants to send waits in Approvals, marked with the agent's name"),
+      s("Never sends a message, never deletes anything"),
+      s("Retries are safe: nothing happens twice"),
+      s("Every call logged in the agent's Activity")
     ]
   },
   {
     name: "Webhooks",
-    description: "Tell your own systems the moment something happens in Autoura: a new lead, a quote sent or accepted, a booking confirmed, a payment recorded, a message in or out, a supplier's answer. Each event is a signed message to your address within seconds.",
+    description: s("Tell your own systems the moment something happens in Autoura: a new lead, a quote sent or accepted, a booking confirmed, a payment recorded, a message in or out, a supplier's answer. Each event is a signed message to your address within seconds."),
     icon: WebhookIcon,
     color: "from-stone-600 to-stone-800",
     bgColor: "bg-stone-100",
     borderColor: "border-stone-300",
-    status: "Live",
+    status: s("Live"),
     features: [
-      "Leads, quotes, bookings, payments, messages, suppliers and expenses",
-      "Signed, so your system knows it came from Autoura",
-      "Failed deliveries retried for about two days",
-      "Test, pause, resend and rotate the secret yourself"
+      s("Leads, quotes, bookings, payments, messages, suppliers and expenses"),
+      s("Signed, so your system knows it came from Autoura"),
+      s("Failed deliveries retried for about two days"),
+      s("Test, pause, resend and rotate the secret yourself")
     ]
   },
   {
     name: "Google Drive",
-    description: "Save a trip's cost sheet to your company's Google Drive, with its formulas, and see when the saved sheet is out of date. The sheets show your net costs, so share the folder with care. Autoura can only see the files it made.",
+    description: s("Save a trip's cost sheet to your company's Google Drive, with its formulas, and see when the saved sheet is out of date. The sheets show your net costs, so share the folder with care. Autoura can only see the files it made."),
     icon: HardDriveIcon,
     color: "from-yellow-500 to-amber-600",
     bgColor: "bg-amber-50",
     borderColor: "border-amber-200",
-    status: "On request",
+    status: s("On request"),
     features: [
-      "A folder per trip, under the year it starts; each save adds a new dated sheet",
-      "An admin connects it once for the company",
-      "Autoura sees only the files it saved",
-      "Told when the trip changed after the sheet was saved"
+      s("A folder per trip, under the year it starts; each save adds a new dated sheet"),
+      s("An admin connects it once for the company"),
+      s("Autoura sees only the files it saved"),
+      s("Told when the trip changed after the sheet was saved")
     ]
   }
 ]
@@ -185,56 +187,58 @@ const activeIntegrations = [
 const comingSoonIntegrations = [
   {
     name: "LINE",
-    description: "Popular messaging app in Japan and Southeast Asia. Connect with clients who prefer LINE over WhatsApp.",
+    description: s("Popular messaging app in Japan and Southeast Asia. Connect with clients who prefer LINE over WhatsApp."),
     icon: MessageSquare,
-    region: "Japan, Thailand, Taiwan",
-    eta: "Planned"
+    region: s("Japan, Thailand, Taiwan"),
+    eta: s("Planned")
   },
   {
     name: "WeChat",
-    description: "Essential for Chinese market. Receive inquiries and send quotes directly through WeChat.",
+    description: s("Essential for Chinese market. Receive inquiries and send quotes directly through WeChat."),
     icon: MessageSquare,
-    region: "China",
-    eta: "Planned"
+    region: s("China"),
+    eta: s("Planned")
   },
   {
     name: "Stripe",
-    description: "Accept credit card payments online. Clients can pay deposits and balances directly from their quote.",
+    description: s("Accept credit card payments online. Clients can pay deposits and balances directly from their quote."),
     icon: Zap,
-    region: "Global",
-    eta: "Planned"
+    region: s("Global"),
+    eta: s("Planned")
   },
   {
     name: "QuickBooks",
-    description: "Sync invoices and payments automatically with your accounting software.",
+    description: s("Sync invoices and payments automatically with your accounting software."),
     icon: Shield,
-    region: "Global",
-    eta: "Q1 2027"
+    region: s("Global"),
+    eta: s("Q1 2027")
   },
   {
     name: "Xero",
-    description: "Sync invoices and payments automatically with your accounting software.",
+    description: s("Sync invoices and payments automatically with your accounting software."),
     icon: Shield,
-    region: "Global",
-    eta: "Q1 2027"
+    region: s("Global"),
+    eta: s("Q1 2027")
   },
   {
     name: "Google Calendar",
-    description: "Sync tour schedules, guide assignments, and client appointments to your calendar.",
+    description: s("Sync tour schedules, guide assignments, and client appointments to your calendar."),
     icon: Clock,
-    region: "Global",
-    eta: "Planned"
+    region: s("Global"),
+    eta: s("Planned")
   },
   {
     name: "Booking.com / Expedia",
-    description: "Receive OTA bookings directly in Autoura and manage them alongside direct clients.",
+    description: s("Receive OTA bookings directly in Autoura and manage them alongside direct clients."),
     icon: Globe,
-    region: "Global",
+    region: s("Global"),
     eta: "2027"
   }
 ]
 
 export default function IntegrationsPage() {
+  const site = useSite('/integrations')
+  const { w, to } = site
   const [isLoaded, setIsLoaded] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -255,7 +259,7 @@ export default function IntegrationsPage() {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-stone-200/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
+            <Link href={to('/')} className="flex items-center gap-2">
             <img 
                src="/get-autoura-icon.png"
                  alt="Autoura"
@@ -266,15 +270,15 @@ export default function IntegrationsPage() {
 
             {/* Desktop Navigation */}
             <div className="hidden md:flex items-center gap-8">
-              <Link href="/#features" className="text-sm text-stone-600 hover:text-stone-900 transition-colors">Features</Link>
-              <Link href="/#how-it-works" className="text-sm text-stone-600 hover:text-stone-900 transition-colors">How It Works</Link>
-              <Link href="/integrations" className="text-sm text-[#647C47] font-medium">Integrations</Link>
-              <Link href="/about" className="text-sm text-stone-600 hover:text-stone-900 transition-colors">About</Link>
+              <Link href={to('/#features')} className="text-sm text-stone-600 hover:text-stone-900 transition-colors">{w("Features")}</Link>
+              <Link href={to('/#how-it-works')} className="text-sm text-stone-600 hover:text-stone-900 transition-colors">{w("How It Works")}</Link>
+              <Link href={to('/integrations')} className="text-sm text-[#647C47] font-medium">{w("Integrations")}</Link>
+              <Link href={to('/about')} className="text-sm text-stone-600 hover:text-stone-900 transition-colors">{w("About")}</Link>
               <a 
-                href="/contact"
+                href={to('/contact')}
                 className="px-4 py-2 bg-[#647C47] text-white text-sm font-medium rounded-lg hover:bg-[#4a5c35] transition-all hover:shadow-lg hover:shadow-[#647C47]/20"
               >
-                Book a Free Demo
+                {w("Book a Free Demo")}
               </a>
             </div>
 
@@ -290,15 +294,15 @@ export default function IntegrationsPage() {
           {/* Mobile Navigation */}
           {mobileMenuOpen && (
             <div className="md:hidden pt-4 pb-2 border-t border-stone-200 mt-4 space-y-3">
-              <Link href="/#features" className="block text-sm text-stone-600 hover:text-stone-900 py-2">Features</Link>
-              <Link href="/#how-it-works" className="block text-sm text-stone-600 hover:text-stone-900 py-2">How It Works</Link>
-              <Link href="/integrations" className="block text-sm text-[#647C47] font-medium py-2">Integrations</Link>
-              <Link href="/about" className="block text-sm text-stone-600 hover:text-stone-900 py-2">About</Link>
+              <Link href={to('/#features')} className="block text-sm text-stone-600 hover:text-stone-900 py-2">{w("Features")}</Link>
+              <Link href={to('/#how-it-works')} className="block text-sm text-stone-600 hover:text-stone-900 py-2">{w("How It Works")}</Link>
+              <Link href={to('/integrations')} className="block text-sm text-[#647C47] font-medium py-2">{w("Integrations")}</Link>
+              <Link href={to('/about')} className="block text-sm text-stone-600 hover:text-stone-900 py-2">{w("About")}</Link>
               <a 
-                href="/contact"
+                href={to('/contact')}
                 className="block w-full px-4 py-2 bg-[#647C47] text-white text-sm font-medium rounded-lg text-center hover:bg-[#4a5c35]"
               >
-                Book a Free Demo
+                {w("Book a Free Demo")}
               </a>
             </div>
           )}
@@ -313,16 +317,16 @@ export default function IntegrationsPage() {
           >
             <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#647C47]/10 rounded-full mb-6">
               <Sparkles className="w-4 h-4 text-[#647C47]" />
-              <span className="text-sm font-medium text-[#647C47]">Seamless Connections</span>
+              <span className="text-sm font-medium text-[#647C47]">{w("Seamless Connections")}</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-stone-900 leading-tight tracking-tight mb-6">
-              Integrations That{' '}
-              <span className="text-[#647C47]">Power Your Operations</span>
+              {w('Integrations That')}{' '}
+              <span className="text-[#647C47]">{w("Power Your Operations")}</span>
             </h1>
 
             <p className="text-base sm:text-lg md:text-xl text-stone-600 max-w-2xl mx-auto leading-relaxed">
-              Connect Autoura with the tools your clients already use: WhatsApp, Gmail and your website’s chat flow into one inbox. Your own AI agents and systems connect through the API and webhooks.
+              {w("Connect Autoura with the tools your clients already use: WhatsApp, Gmail and your website’s chat flow into one inbox. Your own AI agents and systems connect through the API and webhooks.")}
             </p>
           </div>
         </div>
@@ -335,13 +339,13 @@ export default function IntegrationsPage() {
             <div className="text-center mb-12">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium mb-4">
                 <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                Live Now
+                {w("Live Now")}
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-stone-900 mb-4">
-                Active Integrations
+                {w("Active Integrations")}
               </h2>
               <p className="text-stone-600 max-w-2xl mx-auto">
-                These work today. WhatsApp numbers, website chat and AI agents are set up by our team when you ask.
+                {w("These work today. WhatsApp numbers, website chat and AI agents are set up by our team when you ask.")}
               </p>
             </div>
           </AnimatedSection>
@@ -356,33 +360,33 @@ export default function IntegrationsPage() {
                         <integration.icon className="w-7 h-7 text-white" />
                       </div>
                       <div>
-                        <h3 className="text-xl font-bold text-stone-900">{integration.name}</h3>
+                        <h3 className="text-xl font-bold text-stone-900">{w(integration.name)}</h3>
                         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-green-500 text-white rounded-full text-xs font-medium mt-1">
                           <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                          {integration.status}
+                          {w(integration.status)}
                         </span>
                       </div>
                     </div>
                   </div>
 
                   <p className="text-stone-600 mb-6 leading-relaxed">
-                    {integration.description}
+                    {w(integration.description)}
                   </p>
 
-                  {'note' in integration && (
+                  {'techProvider' in integration && (
                     <p className="flex items-start gap-3 mb-6 text-sm text-stone-700 leading-relaxed">
                       <Shield className="w-5 h-5 text-green-600 flex-shrink-0" aria-hidden />
-                      <span>{integration.note}</span>
+                      <span>{w('Autoura is a {provider}.', { provider: w(TECH_PROVIDER) })} {w(TECH_PROVIDER_MEANS)} {w('WhatsApp and Meta are trademarks of Meta Platforms, Inc.')}</span>
                     </p>
                   )}
 
                   <div className="space-y-3">
-                    <h4 className="text-sm font-semibold text-stone-700 uppercase tracking-wide">Features</h4>
+                    <h4 className="text-sm font-semibold text-stone-700 uppercase tracking-wide">{w("Features")}</h4>
                     <ul className="space-y-2">
                       {integration.features.map((feature, j) => (
                         <li key={j} className="flex items-start gap-3 text-stone-700">
                           <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm">{feature}</span>
+                          <span className="text-sm">{w(feature)}</span>
                         </li>
                       ))}
                     </ul>
@@ -401,13 +405,13 @@ export default function IntegrationsPage() {
             <div className="text-center mb-12">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-sm font-medium mb-4">
                 <Clock className="w-4 h-4" />
-                Coming Soon
+                {w("Coming Soon")}
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-stone-900 mb-4">
-                On the Roadmap
+                {w("On the Roadmap")}
               </h2>
               <p className="text-stone-600 max-w-2xl mx-auto">
-                We're constantly adding new integrations based on what tour operators need. Here's what's coming next.
+                {w("We're constantly adding new integrations based on what tour operators need. Here's what's coming next.")}
               </p>
             </div>
           </AnimatedSection>
@@ -421,16 +425,16 @@ export default function IntegrationsPage() {
                       <integration.icon className="w-6 h-6 text-stone-500" />
                     </div>
                     <span className="px-2 py-1 bg-amber-50 text-amber-700 rounded-full text-xs font-medium">
-                      {integration.eta}
+                      {w(integration.eta)}
                     </span>
                   </div>
 
-                  <h3 className="text-lg font-bold text-stone-900 mb-2">{integration.name}</h3>
-                  <p className="text-stone-600 text-sm mb-4">{integration.description}</p>
+                  <h3 className="text-lg font-bold text-stone-900 mb-2">{w(integration.name)}</h3>
+                  <p className="text-stone-600 text-sm mb-4">{w(integration.description)}</p>
 
                   <div className="flex items-center gap-2">
                     <Globe className="w-4 h-4 text-stone-400" />
-                    <span className="text-xs text-stone-500">{integration.region}</span>
+                    <span className="text-xs text-stone-500">{w(integration.region)}</span>
                   </div>
                 </div>
               </AnimatedSection>
@@ -451,24 +455,24 @@ export default function IntegrationsPage() {
 
               <div className="relative">
                 <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4">
-                  Need a Different Integration?
+                  {w("Need a Different Integration?")}
                 </h2>
                 <p className="text-stone-300 text-base sm:text-lg max-w-xl mx-auto mb-8 leading-relaxed">
-                  We build based on what operators actually need. If there's a tool you rely on that's not on our roadmap, let us know — we prioritize based on real demand.
+                  {w("We build based on what operators actually need. If there's a tool you rely on that's not on our roadmap, let us know — we prioritize based on real demand.")}
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                   <a 
-                    href="/contact"
+                    href={to('/contact')}
                     className="group w-full sm:w-auto px-6 py-3 bg-[#647C47] text-white font-semibold rounded-xl hover:bg-[#5a7040] transition-all hover:shadow-xl hover:shadow-[#647C47]/30 flex items-center justify-center gap-2"
                   >
-                    Request an Integration
+                    {w("Request an Integration")}
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </a>
                   <Link 
-                    href="/contact"
+                    href={to('/contact')}
                     className="w-full sm:w-auto px-6 py-3 bg-white/10 text-white font-semibold rounded-xl border border-white/20 hover:bg-white/20 transition-all flex items-center justify-center"
                   >
-                    Contact Us
+                    {w("Contact Us")}
                   </Link>
                 </div>
               </div>
@@ -488,16 +492,17 @@ export default function IntegrationsPage() {
               <span className="text-xl font-semibold text-stone-900 tracking-tight">Autoura</span>
             </div>
             <div className="flex flex-wrap justify-center items-center gap-6 sm:gap-8 text-sm text-stone-500">
-              <Link href="/about" className="hover:text-stone-700 transition-colors">About</Link>
-              <Link href="/integrations" className="hover:text-stone-700 transition-colors">Integrations</Link>
-              <Link href="/privacy" className="hover:text-stone-700 transition-colors">Privacy</Link>
-              <CookieSettingsLink className="hover:text-stone-700 transition-colors" />
-              <Link href="/terms" className="hover:text-stone-700 transition-colors">Terms</Link>
-              <Link href="/contact" className="hover:text-stone-700 transition-colors">Contact</Link>
-              <Link href="/supplier-login" className="hover:text-stone-700 transition-colors">Supplier sign-in</Link>
+              <Link href={to('/about')} className="hover:text-stone-700 transition-colors">{w("About")}</Link>
+              <Link href={to('/integrations')} className="hover:text-stone-700 transition-colors">{w("Integrations")}</Link>
+              <Link href={to('/privacy')} className="hover:text-stone-700 transition-colors">{w("Privacy")}</Link>
+              <CookieSettingsLink label={w('Cookie settings')} className="hover:text-stone-700 transition-colors" />
+              <Link href={to('/terms')} className="hover:text-stone-700 transition-colors">{w("Terms")}</Link>
+              <Link href={to('/contact')} className="hover:text-stone-700 transition-colors">{w("Contact")}</Link>
+              <Link href={to('/supplier-login')} className="hover:text-stone-700 transition-colors">{w("Supplier sign-in")}</Link>
+              <SiteLanguageLinks site={site} className="hover:text-stone-700 transition-colors" />
             </div>
             <p className="text-sm text-stone-400">
-              © {new Date().getFullYear()} Autoura. Built in Cairo.
+              {w('© {year} Autoura. Built in Cairo.', { year: new Date().getFullYear() })}
             </p>
           </div>
         </div>

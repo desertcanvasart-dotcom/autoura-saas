@@ -1,11 +1,22 @@
 {
   "Child prices by age, and a markup for each type of service": "Precios de niños por edad, y un recargo para cada tipo de servicio",
+  "Apply for the Assisted Pilot": "Solicita el piloto asistido",
+  "Features": "Funciones",
+  "How It Works": "Cómo funciona",
   "Pricing": "Precios",
+  "Integrations": "Integraciones",
   "Docs": "Ayuda",
+  "About": "Nosotros",
+  "WhatsApp and Meta are trademarks of Meta Platforms, Inc.": "WhatsApp y Meta son marcas comerciales de Meta Platforms, Inc.",
   "Available on request": "Disponible a petición",
   "Privacy": "Privacidad",
   "Cookie settings": "Ajustes de cookies",
   "Terms": "Condiciones",
   "Contact": "Contacto",
-  "Supplier sign-in": "Acceso de proveedores"
+  "Supplier sign-in": "Acceso de proveedores",
+  "© {year} Autoura. Built in Cairo.": "© {year} Autoura. Hecho en El Cairo.",
+  "Tech Provider for Meta’s WhatsApp Business Platform": "«Tech Provider» de la plataforma WhatsApp Business de Meta",
+  "Meta has verified our business and reviewed how Autoura uses WhatsApp.": "Meta ha verificado nuestra empresa y ha revisado cómo usa Autoura WhatsApp.",
+  "Back to Home": "Volver al inicio",
+  "© {year} Autoura by Online Era. All rights reserved.": "© {year} Autoura by Online Era. Todos los derechos reservados."
 }
