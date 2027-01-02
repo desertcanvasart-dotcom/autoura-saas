@@ -79,11 +79,12 @@ export async function POST(request: NextRequest, ctx: Params) {
   const retry = ((await request.json().catch(() => ({}))) as { retry?: unknown })?.retry === true
   try {
     const now = await x.read()
-    if (now.language === 'en') return bad(msg('Choose the customer\'s language first.'))
+    const language = now.language
+    if (language === 'en') return bad(msg('Choose the customer\'s language first.'))
     if (now.items.some(i => i.status === 'missing' || (retry && i.status === 'failed_check'))) {
       const over = g.userId ? await aiBudgetDenied(g.userId, g.tenantId) : bad(msg('Authentication failed'), 401)
       if (over) return over
-      await billTo(g.tenantId, 'Customer language', () => draftMissing(g.db, { tenantId: g.tenantId, language: 'es', sources: now.items.map(i => i.source), retry }, claudeModelCall))
+      await billTo(g.tenantId, 'Customer language', () => draftMissing(g.db, { tenantId: g.tenantId, language, sources: now.items.map(i => i.source), retry }, claudeModelCall))
     }
     return answer(await x.read())
   } catch (e) {
@@ -107,7 +108,7 @@ export async function PATCH(request: NextRequest, ctx: Params) {
     // Only sentences this trip shows; the rest were edited since the list opened.
     const shown = new Set(now.items.map(i => i.source))
     const items = valid.filter(i => shown.has(i.source))
-    const done = await approveTranslations(g.db, { tenantId: g.tenantId, language: 'es', userId: g.userId, items })
+    const done = await approveTranslations(g.db, { tenantId: g.tenantId, language: now.language, userId: g.userId, items })
     return answer(await x.read(), { refused: done.refused, outdated: valid.length - items.length })
   } catch (e) {
     return failed('approve', e, 'Could not approve the translation')
