@@ -10,7 +10,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { ArrowLeft, Loader2, ImagePlus, X, ExternalLink, Trash2 } from 'lucide-react'
 import { useConfirmDialog } from '@/components/ConfirmDialog'
-import { slugify } from '@/lib/blog/posts-shared'
+import { BLOG_LANGUAGES, slugify, type BlogLanguage } from '@/lib/blog/posts-shared'
 import { uploadBlogImage } from '@/lib/blog/upload-client'
 
 // The editor is browser-only (it measures the DOM).
@@ -19,7 +19,7 @@ const BlogEditor = dynamic(() => import('@/components/blog/BlogEditor'), { ssr: 
 interface Draft {
   title: string
   slug: string
-  language: 'en' | 'ja' | 'es'
+  language: BlogLanguage
   excerpt: string
   seo_description: string
   body_html: string
@@ -56,7 +56,7 @@ export default function BlogPostEditorPage() {
         if (!res.ok || !data.success) throw new Error(data.error || 'Could not load the posts')
         const p = data.post
         setDraft({
-          title: p.title ?? '', slug: p.slug ?? '', language: p.language === 'ja' || p.language === 'es' ? p.language : 'en',
+          title: p.title ?? '', slug: p.slug ?? '', language: BLOG_LANGUAGES.includes(p.language) ? p.language : 'en',
           excerpt: p.excerpt ?? '', seo_description: p.seo_description ?? '', body_html: p.body_html ?? '',
           cover_image_url: p.cover_image_url ?? '', cover_image_alt: p.cover_image_alt ?? '',
           author_name: p.author_name ?? '', tags: (p.tags ?? []).join(', '), status: p.status,
@@ -173,6 +173,7 @@ export default function BlogPostEditorPage() {
               <option value="en">English</option>
               <option value="ja">日本語</option>
               <option value="es">Español</option>
+              <option value="fr">Français</option>
             </select>
           </label>
         </div>

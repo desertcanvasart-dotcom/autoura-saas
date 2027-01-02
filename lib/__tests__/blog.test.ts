@@ -54,7 +54,7 @@ describe('validatePostInput', () => {
   it('cleans a post: slug from the title, tags tidied, body sanitised, unknowns defaulted', () => {
     const r = validatePostInput({
       title: '  Release notes  ', body_html: '<p>New</p><script>x</script>', tags: [' Product ', 'product', ''],
-      language: 'fr', status: 'live', cover_image_url: 'javascript:alert(1)',
+      language: 'de', status: 'live', cover_image_url: 'javascript:alert(1)',
     })
     expect(r).toEqual({
       ok: true,

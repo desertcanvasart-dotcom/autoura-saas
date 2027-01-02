@@ -72,20 +72,55 @@ const es: BlogWords = {
   notFound: 'Entrada no encontrada',
 }
 
+const fr: BlogWords = {
+  allPosts: 'Tous les articles',
+  docs: 'Aide',
+  pricing: 'Tarifs',
+  applyShort: 'Demander le pilote',
+  managePosts: 'Gérer les articles',
+  editPost: 'Modifier l’article',
+  footerLine: 'Autoura : le logiciel de gestion des tour-opérateurs.',
+  home: 'Accueil',
+  privacy: 'Confidentialité',
+  terms: 'Conditions',
+  contact: 'Contact',
+  cookies: 'Paramètres des cookies',
+  supplierSignIn: 'Accès fournisseurs',
+  title: 'Blog',
+  blogName: 'Blog d’Autoura',
+  description:
+    'Nouveautés du produit, guides pratiques et conseils pour les tour-opérateurs, les DMC et les agences de voyages : devis, prix, demandes WhatsApp et suivi des voyages, par l’équipe d’Autoura.',
+  intro: 'Nouveautés du produit, guides pratiques et leçons tirées du terrain, pour les tour-opérateurs et les agences de voyages.',
+  languageTabs: 'Langue',
+  all: 'Tous',
+  empty: 'Aucun article en français pour le moment.',
+  otherBlog: 'Lire le blog en anglais →',
+  readPost: 'Lire l’article →',
+  backToAll: '← Tous les articles',
+  minutes: (n: number) => `${n} min de lecture`,
+  ctaTitle: 'Gérez vos voyages avec Autoura',
+  ctaText: 'Devis, itinéraires, réservations, fournisseurs et paiements au même endroit, dans un outil conçu par des professionnels du voyage.',
+  ctaButton: 'Demander le pilote accompagné',
+  more: 'À lire aussi sur le blog',
+  notFound: 'Article introuvable',
+}
+
 const ja: BlogWords = { ...en, minutes: (n: number) => `${n}分で読めます` }
 
-/** The language of the website around a post: Spanish for a Spanish post, English otherwise. */
-export const blogSiteLanguage = (language: string | undefined): SiteLanguage => (language === 'es' ? 'es' : 'en')
+/** The language of the website around a post: the post's own where the website has a blog in it, English otherwise. */
+export const blogSiteLanguage = (language: string | undefined): SiteLanguage =>
+  language === 'es' || language === 'fr' ? language : 'en'
 
 export function blogWords(language: string | undefined): BlogWords {
-  return language === 'es' ? es : language === 'ja' ? ja : en
+  return language === 'es' ? es : language === 'fr' ? fr : language === 'ja' ? ja : en
 }
 
 /** A site link as the blog's frame writes it for that language (/es/pricing beside a Spanish post). */
 export const blogLink = (path: string, language: string | undefined) => sitePath(path, blogSiteLanguage(language))
 
-export const BLOG_LOCALES: Record<string, { date: string; og: 'en_US' | 'ja_JP' | 'es_ES' }> = {
+export const BLOG_LOCALES: Record<string, { date: string; og: 'en_US' | 'ja_JP' | 'es_ES' | 'fr_FR' }> = {
   en: { date: 'en-GB', og: 'en_US' },
   ja: { date: 'ja-JP', og: 'ja_JP' },
   es: { date: 'es-ES', og: 'es_ES' },
+  fr: { date: 'fr-FR', og: 'fr_FR' },
 }

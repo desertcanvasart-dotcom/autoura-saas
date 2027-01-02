@@ -2,7 +2,7 @@
 // browser too (lib/blog/posts.ts is server-side: it sanitises and reads the
 // table).
 
-export const BLOG_LANGUAGES = ['en', 'ja', 'es'] as const
+export const BLOG_LANGUAGES = ['en', 'ja', 'es', 'fr'] as const
 export type BlogLanguage = (typeof BLOG_LANGUAGES)[number]
 
 export interface BlogPost {

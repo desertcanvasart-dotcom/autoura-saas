@@ -56,7 +56,7 @@ export interface PageMetadataInput {
   publishedTime?: string | null
   modifiedTime?: string | null
   authors?: string[]
-  locale?: 'en_US' | 'ja_JP' | 'es_ES'
+  locale?: 'en_US' | 'ja_JP' | 'es_ES' | 'fr_FR'
   /** Keep the page out of search results (it still renders). */
   noindex?: boolean
 }

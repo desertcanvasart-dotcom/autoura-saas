@@ -13,7 +13,7 @@ export type SiteLanguage = keyof typeof SITE_LANGUAGES
 /** The English addresses of the pages each other language has. Add a page here when its list is written. */
 export const SITE_PAGES: Record<Exclude<SiteLanguage, 'en'>, readonly string[]> = {
   es: ['/', '/pricing', '/about', '/contact', '/demo', '/integrations', '/blog'],
-  fr: ['/', '/pricing', '/about', '/contact', '/demo', '/integrations'],
+  fr: ['/', '/pricing', '/about', '/contact', '/demo', '/integrations', '/blog'],
 }
 
 /**

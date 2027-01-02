@@ -1,6 +1,6 @@
 // The blog's list of published posts, newest first. /blog shows every
-// language, or one (?lang=); /es/blog is the Spanish blog: Spanish posts in a
-// Spanish frame. Rendered on the server for search engines; the table is read
+// language, or one (?lang=); /es/blog and /fr/blog are the Spanish and French
+// blogs: their own posts in a frame in that language. Rendered on the server for search engines; the table is read
 // with the service role (lib/blog/posts.ts), never from the browser.
 
 import Link from 'next/link'
@@ -12,16 +12,17 @@ import { coverAlt } from '@/lib/blog/seo'
 import { blogLink, blogWords } from '@/lib/blog/words'
 import { absoluteUrl, breadcrumbs, ORG_ID } from '@/lib/seo/site'
 
-/** The language choices on /blog. Spanish is its own page, in Spanish. */
+/** The language choices on /blog. Spanish and French are their own pages, in their language. */
 const LANGS: { value: BlogLanguage | null; label: string; href: string }[] = [
   { value: null, label: 'All', href: '/blog' },
   { value: 'en', label: 'English', href: '/blog?lang=en' },
   { value: 'ja', label: '日本語', href: '/blog?lang=ja' },
   { value: 'es', label: 'Español', href: '/es/blog' },
+  { value: 'fr', label: 'Français', href: '/fr/blog' },
 ]
 
 /** `site` is the language of the page; `language` the posts to show (all when left out). */
-export default async function BlogIndex({ site, language }: { site?: 'es'; language?: BlogLanguage }) {
+export default async function BlogIndex({ site, language }: { site?: 'es' | 'fr'; language?: BlogLanguage }) {
   const t = blogWords(site)
   const own = blogLink('/blog', site)
   const [posts, user] = await Promise.all([listPublishedPosts({ language }), currentUser()])
