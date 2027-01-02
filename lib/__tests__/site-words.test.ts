@@ -55,7 +55,8 @@ describe.each(Object.keys(SITE_PAGES))('the website in %s', language => {
   const common = list(language, 'common')
   const used = new Set<string>()
 
-  it.each(SITE_PAGES[language as keyof typeof SITE_PAGES])('has every sentence of %s, and nothing more', path => {
+  // The blog keeps its own words (lib/blog/words.ts, checked in blog-spanish.test.ts).
+  it.each(SITE_PAGES[language as keyof typeof SITE_PAGES].filter(path => path !== '/blog'))('has every sentence of %s, and nothing more', path => {
     const page = PAGES[path]
     expect(page, `${path} is listed as translated but the test does not know its file`).toBeTruthy()
     const own = list(language, page.list)
@@ -85,7 +86,8 @@ describe('website addresses', () => {
     expect(sitePath('/', 'es')).toBe('/es')
     expect(sitePath('/pricing', 'es')).toBe('/es/pricing')
     expect(sitePath('/pricing#plans', 'es')).toBe('/es/pricing#plans')
-    expect(sitePath('/blog', 'es')).toBe('/blog')
+    expect(sitePath('/blog', 'es')).toBe('/es/blog')
+    expect(sitePath('/terms', 'es')).toBe('/terms')
     expect(sitePath('/pricing', 'en')).toBe('/pricing')
   })
 

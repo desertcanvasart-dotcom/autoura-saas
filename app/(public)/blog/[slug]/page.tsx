@@ -11,6 +11,7 @@ import { currentUser, isBlogAdmin } from '@/lib/blog/admin'
 import { BlogHeader, BlogFooter, fmtPostDate } from '@/components/blog/BlogChrome'
 import JsonLd from '@/components/seo/JsonLd'
 import { coverAlt, postDescription, postJsonLd, withImageAlts } from '@/lib/blog/seo'
+import { BLOG_LOCALES, blogLink, blogWords } from '@/lib/blog/words'
 import { buildPageMetadata } from '@/lib/seo/site'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: postDescription(post),
     path: `/blog/${post.slug}`,
     type: 'article',
-    locale: post.language === 'ja' ? 'ja_JP' : 'en_US',
+    locale: (BLOG_LOCALES[post.language] ?? BLOG_LOCALES.en).og,
     image: post.cover_image_url ? { url: post.cover_image_url, alt: coverAlt(post) } : null,
     publishedTime: post.published_at,
     modifiedTime: post.updated_at,
@@ -45,18 +46,19 @@ export default async function BlogPostPage({ params }: Props) {
   const admin = isBlogAdmin(user?.email)
   const body = withImageAlts(sanitizeBlogHtml(post.body_html), post.title)
   const others = more.filter(p => p.id !== post.id).slice(0, 3)
+  const t = blogWords(post.language)
 
   return (
     <div className="min-h-screen bg-[#F5F3EF]">
-      <BlogHeader adminHref={admin ? `/super-admin/blog/${post.id}` : null} adminLabel="Edit post" />
+      <BlogHeader adminHref={admin ? `/super-admin/blog/${post.id}` : null} adminLabel={t.editPost} language={post.language} />
 
       <JsonLd data={postJsonLd(post)} />
       <main>
         <article lang={post.language} className="max-w-3xl mx-auto px-4 sm:px-6 pt-12" data-testid="blog-post">
-          <Link href="/blog" className="text-sm font-medium text-[#647C47] hover:underline">← All posts</Link>
+          <Link href={blogLink('/blog', post.language)} className="text-sm font-medium text-[#647C47] hover:underline">{t.backToAll}</Link>
           <p className="mt-6 text-sm text-gray-500">
             {post.published_at && <time dateTime={post.published_at}>{fmtPostDate(post.published_at, post.language)}</time>}
-            {' · '}{post.language === 'ja' ? `${readingMinutes(post.body_html)}分で読めます` : `${readingMinutes(post.body_html)} min read`}
+            {' · '}{t.minutes(readingMinutes(post.body_html))}
             {post.author_name && <> · {post.author_name}</>}
           </p>
           <h1 className="mt-2 text-4xl sm:text-5xl font-bold leading-tight tracking-tight text-[#111710]">{post.title}</h1>
@@ -77,18 +79,18 @@ export default async function BlogPostPage({ params }: Props) {
 
         <section className="max-w-3xl mx-auto px-4 sm:px-6 mt-16">
           <div className="rounded-2xl bg-[#647C47]/5 border border-[#647C47]/15 p-6 sm:p-8">
-            <h2 className="text-xl font-semibold text-[#111710]">Run your tours on Autoura</h2>
-            <p className="mt-2 text-gray-600">Quotes, itineraries, bookings, suppliers and payments in one place — built by people who run tours.</p>
-            <Link href="/contact"
+            <h2 className="text-xl font-semibold text-[#111710]">{t.ctaTitle}</h2>
+            <p className="mt-2 text-gray-600">{t.ctaText}</p>
+            <Link href={blogLink('/contact', post.language)}
               className="mt-4 inline-block px-5 py-2.5 bg-[#647C47] text-white text-sm font-semibold rounded-[9px] hover:bg-[#4f6339]">
-              Apply for the Assisted Pilot
+              {t.ctaButton}
             </Link>
           </div>
         </section>
 
         {others.length > 0 && (
           <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-16">
-            <h2 className="text-lg font-semibold text-[#111710]">More from the blog</h2>
+            <h2 className="text-lg font-semibold text-[#111710]">{t.more}</h2>
             <div className="mt-5 grid gap-8 sm:grid-cols-3">
               {others.map(p => (
                 <Link key={p.id} href={`/blog/${p.slug}`} className="group" lang={p.language}>
@@ -107,7 +109,7 @@ export default async function BlogPostPage({ params }: Props) {
         )}
       </main>
 
-      <BlogFooter />
+      <BlogFooter language={post.language} />
     </div>
   )
 }

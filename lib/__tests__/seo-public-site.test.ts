@@ -157,7 +157,7 @@ describe('blog: alt text and descriptions', () => {
   it('a cover image is never alt="" — its description, else the title', () => {
     expect(coverAlt(post({ cover_image_alt: 'A felucca at sunset' }))).toBe('A felucca at sunset')
     expect(coverAlt(post({ cover_image_alt: '  ' }))).toBe('Quoting a Nile cruise in ten minutes')
-    for (const page of ['app/(public)/blog/page.tsx', 'app/(public)/blog/[slug]/page.tsx']) {
+    for (const page of ['components/blog/BlogIndex.tsx', 'app/(public)/blog/[slug]/page.tsx']) {
       const src = read(page)
       expect(src, page).not.toMatch(/<img [^>]*alt=""/)
       expect(src, page).toContain('alt={coverAlt(')
