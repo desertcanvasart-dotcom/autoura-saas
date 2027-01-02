@@ -35,6 +35,7 @@ import { showToast } from '@/app/contexts/ToastContext'
 import ItineraryBookingAction from '@/components/ItineraryBookingAction'
 import TripTasksCard from '@/components/itineraries/TripTasksCard'
 import InvoicesPayments from '@/components/itineraries/InvoicesPayments'
+import TripPriceNotice from '@/components/invoices/TripPriceNotice'
 import CancelTripDialog from '@/components/itineraries/CancelTripDialog'
 import TripCommissions from '@/components/itineraries/TripCommissions'
 import PickupDetailsDialog from '@/components/itineraries/PickupDetailsDialog'
@@ -206,6 +207,8 @@ export default function ViewItineraryPage() {
   // each in the trip's currency) — the Profit & Loss report's own figures
   // (lib/trip-pnl.ts), so the two never disagree.
   const [actualPnl, setActualPnl] = useState<TripPnL | null>(null)
+  // An invoice brought to the trip's new price: the invoice list reads again.
+  const [invoiceUpdates, setInvoiceUpdates] = useState(0)
   // The resource assignments, for the coverage grid and "needs attention".
   const [assignments, setAssignments] = useState<CoverageAssignment[] | null>(null)
   const [assignmentsVersion, setAssignmentsVersion] = useState(0)
@@ -1426,6 +1429,9 @@ export default function ViewItineraryPage() {
               </div>
               <p className="text-xl font-bold text-gray-900">{total(effectiveTotalCost, itinerary.currency)}</p>
               <p className="text-xs text-gray-500">{tn(itinerary.total_days, { one: '{count} day', other: '{count} days' })} · {tn(itinerary.num_adults + (itinerary.num_children || 0), { one: '{count} traveller', other: '{count} travellers' })}</p>
+              {/* Re-priced after its invoice was raised: said here, and put right on one press. */}
+              <TripPriceNotice compact itineraryId={itinerary.id} refreshKey={`${effectiveTotalCost}|${expenseRefreshTrigger}`}
+                onUpdated={() => { setInvoiceUpdates(n => n + 1); setExpenseRefreshTrigger(n => n + 1); checkExistingInvoice() }} />
               {actualPnl && (
                 <dl className="pt-2 mt-2 border-t border-gray-100 text-xs grid grid-cols-2 gap-y-1">
                   {actualPnl.invoice_count === 0 ? (
@@ -1678,7 +1684,7 @@ export default function ViewItineraryPage() {
               <div className="space-y-6">
         {/* INVOICES & PAYMENTS — what was billed, what came in, and Record payment here. */}
         <InvoicesPayments
-          key={itinerary.status === 'cancelled' ? 'cancelled' : 'live'}
+          key={`${itinerary.status === 'cancelled' ? 'cancelled' : 'live'}-${invoiceUpdates}`}
           itineraryId={itinerary.id}
           tripCancelled={itinerary.status === 'cancelled'}
           today={facts.today}
