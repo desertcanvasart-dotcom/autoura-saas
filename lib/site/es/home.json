@@ -147,12 +147,7 @@
   "The WhatsApp AI parsing changed everything. Clients message at midnight with abbreviations only we understand. By morning, I have a structured itinerary, with what the AI understood spelled out for me to check.": "Que la IA lea los WhatsApp lo cambió todo. Los clientes escriben a medianoche con abreviaturas que solo nosotros entendemos. Por la mañana tengo un itinerario ordenado, con lo que la IA ha entendido bien explicado para que yo lo revise.",
   "For the first time, I know my actual margin on each tour before it departs. Not estimated. Not averaged. The actual number — with commissions, supplier costs, and currency conversion included.": "Por primera vez conozco mi margen real en cada tour antes de que salga. Ni estimado ni promediado. La cifra real, con las comisiones, los costes de proveedores y el cambio de moneda incluidos.",
   "Capital Travel": "Capital Travel",
-  "Apply for the Assisted Pilot": "Solicita el piloto asistido",
-  "Features": "Funciones",
-  "How It Works": "Cómo funciona",
-  "Integrations": "Integraciones",
   "Blog": "Blog",
-  "About": "Nosotros",
   "Login": "Acceder",
   "Close menu": "Cerrar el menú",
   "Open menu": "Abrir el menú",
@@ -168,7 +163,6 @@
   "Everything your team does for a customer happens in the same place, so anyone can see what was promised and what comes next.": "Todo lo que tu equipo hace por un cliente ocurre en el mismo lugar, así que cualquiera puede ver qué se prometió y qué viene después.",
   "Your agency’s own WhatsApp number, answered by your whole team": "El número de WhatsApp de tu agencia, atendido por todo tu equipo",
   "What works with Autoura": "Qué funciona con Autoura",
-  "WhatsApp and Meta are trademarks of Meta Platforms, Inc.": "WhatsApp y Meta son marcas comerciales de Meta Platforms, Inc.",
   "On the ground": "Sobre el terreno",
   "One live picture of every trip, shared by your office, your field team and the traveller": "Una sola imagen en directo de cada viaje, compartida por tu oficina, tu equipo sobre el terreno y el viajero",
   "Once a trip starts, everyone works from the same page. No app to install, and no group chats to chase.": "Cuando un viaje empieza, todos trabajan desde la misma página. Sin aplicación que instalar y sin grupos de chat que perseguir.",
@@ -186,9 +180,6 @@
   "See it with your own tours and rates": "Míralo con tus propios tours y tarifas",
   "Tell us how your agency works today. We will show you how it would look in Autoura.": "Cuéntanos cómo trabaja hoy tu agencia. Te enseñaremos cómo quedaría en Autoura.",
   "Read the documentation": "Leer la documentación",
-  "© {year} Autoura. Built in Cairo.": "© {year} Autoura. Hecho en El Cairo.",
   "Close": "Cerrar",
-  "See How Autoura Works": "Mira cómo funciona Autoura",
-  "Tech Provider for Meta’s WhatsApp Business Platform": "«Tech Provider» de la plataforma WhatsApp Business de Meta",
-  "Meta has verified our business and reviewed how Autoura uses WhatsApp.": "Meta ha verificado nuestra empresa y ha revisado cómo usa Autoura WhatsApp."
+  "See How Autoura Works": "Mira cómo funciona Autoura"
 }
