@@ -1,6 +1,6 @@
 # Traveller Memory — plan
 
-2026-11-25 · Status: PLAN ONLY — nothing built, nothing approved.
+2026-11-25 · Status: **decisions D1–D7 settled by the owner on 2026-12-07, all as recommended. Nothing built; the start is not yet approved.** Suggested start: after about two weeks of sales board use, phase 1 only, for Travel2Egypt.
 
 ## What it is
 
@@ -13,28 +13,30 @@ A **Traveller Card** on each client: preferences, occasions, complaints and inte
 - **Reusable pieces:** `client_preferences` (14 rows), `client_notes` (133), `client_followups`, `agent_memory` (3 rows, with a nightly cron endpoint), the copilot's conversation assembly (`lib/copilot-suggest.ts`), the Anthropic client with retries and timeouts, the Railway cron pattern, and `publish_enquiries` (website form: page, dates, party, message).
 - **Sell and Operate** need no change for the first version.
 
-## Decisions to settle before any code
+## Decisions (owner, 2026-12-07: all as recommended)
 
-| # | Decision | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | D1 | Pilot company | Travel2Egypt (volume), not Sillage |
-| D2 | Extend `agent_memory` / `client_preferences`, or new tables | New `card_fact` table (the one genuinely new piece); keep `client_preferences` as the structured summary staff already use |
-| D3 | Sensitive facts (health, mobility, religion) | Store only what the client states about diet and mobility needs for the trip; never infer; show them marked sensitive |
-| D4 | Staff confirmation | Facts start "unconfirmed"; nothing feeds outreach or copilot drafts until staff confirm or the tenant opts in |
-| D5 | Privacy | Update the privacy page (AI processing, Anthropic as processor); per-client delete and export; retention period; per-company on/off switch |
-| D6 | Languages | English, Spanish, Japanese; store the fact in English with the original quote |
-| D7 | Models and cost | Cheapest model that passes the accuracy check on real messages; budget alarm per company |
+| D2 | Where facts are kept | New `card_fact` table, each fact with its source message; `client_preferences` stays as the summary staff already use |
+| D3 | Sensitive facts | Only the diet and mobility needs a client states for the trip, marked sensitive. Never infer. Nothing about religion or other health matters |
+| D4 | Staff confirmation | Facts start unconfirmed. Any staff member who can edit clients confirms or rejects. Only confirmed facts feed suggestions or reply drafts |
+| D5 | Privacy | Privacy page names AI processing and Anthropic as processor; delete and export per client; on/off switch per company; facts deleted 24 months after the last contact with the client |
+| D6 | Languages | English, Spanish, Japanese; the fact in English with the original quote. French when Sillage joins |
+| D7 | Model and cost | Cheapest model that gets at least 9 in 10 facts right on real Travel2Egypt messages; alert per company, starting at $20 a month for Travel2Egypt, adjusted once the real cost is known |
+
+**Before staff use it:** a privacy adviser should check the new privacy text and the 24-month limit (European customers, GDPR).
 
 ## Phases
 
-**Phase 0 — Linking (2–3 days).** Without a client there is no card. Link WhatsApp numbers and email addresses to clients automatically, and show the unlinked conversations so staff can link them. Measure: share of Travel2Egypt conversations linked, before and after.
+**Phase 0 — Linking (mostly done by sales board stage A, migration 506, 2026-12-07; still to add: a list of unlinked conversations for staff to link by hand).** Without a client there is no card. Link WhatsApp numbers and email addresses to clients automatically, and show the unlinked conversations so staff can link them. Measure: share of Travel2Egypt conversations linked, before and after.
 
 **Phase 1 — Read-only card (6–9 days).**
 - Migration: `card_fact` (client, text, category, channel, source message, confidence, status unconfirmed/confirmed/rejected, extracted_at); per-company scoping like every table.
 - Nightly job (Railway cron, same pattern as the others) extracts facts from new messages and from website enquiries.
 - "Traveller" tab on the client page: facts with source links, confirm / reject, a visible "last updated" date, and a visible failure notice when the job could not run.
 - Delete and export per client; privacy text.
-- Tune on 100+ real Travel2Egypt messages before turning it on for staff. Pass mark agreed first (suggested: 9 in 10 shown facts correct).
+- Tune on 100+ real Travel2Egypt messages before turning it on for staff. Pass mark: 9 in 10 shown facts correct (D7).
 
 **Phase 2 — Prompts (1.5–2 weeks).**
 - Rules, no AI: quote open and silent for N days; a returning client enquires again; an enquiry about a page they asked about before.
@@ -65,4 +67,4 @@ Automatic sends, writing to Sell/Operate, inferring sensitive traits, the demand
 
 ## Next step
 
-Settle D1–D7, then start with Phase 0 on a branch.
+When the owner approves the start: measure how many Travel2Egypt conversations are linked now, finish what is left of Phase 0, then Phase 1.
