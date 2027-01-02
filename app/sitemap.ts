@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { listPublishedPosts } from '@/lib/blog/posts'
 import { SITE_URL } from '@/lib/seo/site'
-import { SITE_PAGES, siteAlternates, sitePath, type SiteLanguage } from '@/lib/site/paths'
+import { SITE_DOCS, SITE_PAGES, siteAlternates, sitePath, type SiteLanguage } from '@/lib/site/paths'
 import { CATEGORIES } from './(public)/docs/toc'
 
 // Marketing pages only — the app and traveller share links are not for
@@ -26,10 +26,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...languagesOf(p || '/'),
   }))
   const translated = (Object.keys(SITE_PAGES) as Array<Exclude<SiteLanguage, 'en'>>).flatMap(language =>
-    SITE_PAGES[language].map(path => ({
+    [...SITE_PAGES[language], ...SITE_DOCS[language]].map(path => ({
       url: `${SITE_URL}${sitePath(path, language)}`,
       changeFrequency: 'weekly' as const,
-      priority: path === '/' ? 1 : 0.8,
+      priority: path === '/' ? 1 : path.startsWith('/docs/') ? 0.5 : 0.8,
       ...languagesOf(path),
     })))
   const top = [...english, ...translated]
@@ -44,6 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${SITE_URL}${item.href}`,
       changeFrequency: 'monthly' as const,
       priority: 0.5,
+      ...languagesOf(item.href),
     }))
   // Published posts; none (or no database at build time) is just no entries.
   const posts = (await listPublishedPosts({ limit: 500 })).map((p) => ({

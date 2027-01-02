@@ -11,6 +11,8 @@ import { ChevronRight } from 'lucide-react'
 import { CATEGORIES } from './toc'
 import { docJsonLd } from './seo'
 import JsonLd from '@/components/seo/JsonLd'
+import { docItemIn, docWord } from '@/lib/site/docs'
+import { sitePath, type SiteLanguage } from '@/lib/site/paths'
 
 const ORDER = CATEGORIES.flatMap(c => c.items)
 
@@ -21,15 +23,18 @@ export function docNeighbours(href: string) {
   return { prev: ORDER[at - 1] ?? null, next: ORDER[at + 1] ?? null }
 }
 
-export function DocPager({ href }: { href: string }) {
-  const { prev, next } = docNeighbours(href)
+/** `href` is the page's English address; `language` is the language of the copy that shows it. */
+export function DocPager({ href, language = 'en' }: { href: string; language?: SiteLanguage }) {
+  const near = docNeighbours(href)
+  const prev = near.prev && docItemIn(near.prev, language)
+  const next = near.next && docItemIn(near.next, language)
   return (
     <div className="mt-12 pt-6 border-t border-gray-200 flex justify-between">
       {/* The page's structured data rides with the pager every docs page renders. */}
-      <JsonLd data={docJsonLd(href)} />
+      <JsonLd data={docJsonLd(href, language)} />
       {prev ? (
         <Link
-          href={prev.href}
+          href={sitePath(prev.href, language)}
           className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors"
         >
           <ChevronRight className="w-4 h-4 rotate-180" />
@@ -38,10 +43,10 @@ export function DocPager({ href }: { href: string }) {
       ) : <span />}
       {next ? (
         <Link
-          href={next.href}
+          href={sitePath(next.href, language)}
           className="inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors"
         >
-          Next: {next.navLabel ?? next.title}
+          {docWord('Next: {title}', language, { title: next.navLabel ?? next.title })}
           <ChevronRight className="w-4 h-4" />
         </Link>
       ) : <span />}

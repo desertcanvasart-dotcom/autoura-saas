@@ -85,7 +85,7 @@ describe('website addresses', () => {
     expect(sitePath('/', 'es')).toBe('/es')
     expect(sitePath('/pricing', 'es')).toBe('/es/pricing')
     expect(sitePath('/pricing#plans', 'es')).toBe('/es/pricing#plans')
-    expect(sitePath('/docs', 'es')).toBe('/docs')
+    expect(sitePath('/blog', 'es')).toBe('/blog')
     expect(sitePath('/pricing', 'en')).toBe('/pricing')
   })
 
