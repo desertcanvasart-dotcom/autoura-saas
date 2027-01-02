@@ -50,4 +50,12 @@ describe('blog in Spanish', () => {
     expect(page).toContain('<BlogIndex site="es" language="es" />')
     expect(page).toContain("language: 'es'")
   })
+
+  it('a Spanish page says it is Spanish: the /es pages, and a post in its own language', () => {
+    const layout = read('app/(public)/es/layout.tsx')
+    expect(layout).toContain('lang="es"')
+    expect(layout).toContain("document.documentElement.lang='es'")
+    expect(read('app/(public)/blog/[slug]/page.tsx')).toContain('lang={post.language} data-page-language={post.language}')
+    expect(read('components/i18n/LanguageProvider.tsx')).toContain("querySelector('[data-page-language]')")
+  })
 })
