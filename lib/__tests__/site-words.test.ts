@@ -55,7 +55,7 @@ describe.each(Object.keys(SITE_PAGES))('the website in %s', language => {
   const common = list(language, 'common')
   const used = new Set<string>()
 
-  // The blog keeps its own words (lib/blog/words.ts, checked in blog-spanish.test.ts).
+  // The blog keeps its own words (lib/blog/words.ts, checked in blog-languages.test.ts).
   it.each(SITE_PAGES[language as keyof typeof SITE_PAGES].filter(path => path !== '/blog'))('has every sentence of %s, and nothing more', path => {
     const page = PAGES[path]
     expect(page, `${path} is listed as translated but the test does not know its file`).toBeTruthy()
@@ -89,7 +89,7 @@ describe('website addresses', () => {
     expect(sitePath('/blog', 'es')).toBe('/es/blog')
     expect(sitePath('/terms', 'es')).toBe('/terms')
     expect(sitePath('/pricing', 'en')).toBe('/pricing')
-    expect(sitePath('/blog', 'fr')).toBe('/blog')
+    expect(sitePath('/blog', 'fr')).toBe('/fr/blog')
   })
 
   it('reads the language from an address', () => {
@@ -107,7 +107,7 @@ describe('website addresses', () => {
   it('offers a page only in the languages it exists in', () => {
     expect(siteOtherLanguages('/pricing', 'en').map(o => o.href)).toEqual(['/es/pricing', '/fr/pricing'])
     expect(siteOtherLanguages('/pricing', 'fr').map(o => o.href)).toEqual(['/pricing', '/es/pricing'])
-    expect(siteOtherLanguages('/blog', 'es').map(o => o.language)).toEqual(['en'])
+    expect(siteOtherLanguages('/blog', 'es').map(o => o.language)).toEqual(['en', 'fr'])
   })
 
   it('opens every language to visitors who are not signed in', () => {

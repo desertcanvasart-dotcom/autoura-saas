@@ -1,5 +1,5 @@
 // The public product blog: published posts, newest first, in every language
-// or one (?lang=en|ja). The Spanish blog is its own page, /es/blog.
+// or one (?lang=en|ja). The Spanish and French blogs are their own pages, /es/blog and /fr/blog.
 
 import type { Metadata } from 'next'
 import BlogIndex from '@/components/blog/BlogIndex'

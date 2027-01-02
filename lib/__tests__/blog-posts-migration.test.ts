@@ -44,4 +44,19 @@ describe('401_blog_posts', () => {
     expect(await rejects(`insert into blog_posts (slug, title) values ('a-draft', 'Same')`)).toBe(true)
     expect(await rejects(`insert into blog_posts (slug, title, language) values ('fr', 'X', 'fr')`)).toBe(true)
   })
+
+  it('572 and 573 let a post be Spanish, then French, keep the posts there are, and replay', async () => {
+    const run = (name: string) => db.exec(fs.readFileSync(path.join(process.cwd(), 'supabase/migrations', name), 'utf8'))
+    const save = (language: string) => `insert into blog_posts (slug, title, language) values ('in-${language}', 'X', '${language}')`
+    await run('572_blog_posts_in_spanish.sql')
+    expect(await rejects(save('es'))).toBe(false)
+    expect(await rejects(save('fr'))).toBe(true)
+    await run('573_blog_posts_in_french.sql')
+    await run('573_blog_posts_in_french.sql')
+    expect(await rejects(save('fr'))).toBe(false)
+    expect(await rejects(save('ja'))).toBe(false)
+    expect(await rejects(save('de'))).toBe(true)
+    const { rows } = await db.query(`select language from blog_posts where slug like 'in-%' order by language`)
+    expect(rows).toEqual([{ language: 'es' }, { language: 'fr' }, { language: 'ja' }])
+  })
 })

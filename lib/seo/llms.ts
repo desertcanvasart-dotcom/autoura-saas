@@ -33,7 +33,7 @@ const PAGES: Array<[string, string, string]> = [
   ['Demo', '/demo', 'A walkthrough video of the product'],
   ['Integrations', '/integrations', 'What connects today and what is planned'],
   ['Documentation', '/docs', 'Step-by-step guides for every part of the app'],
-  ['Blog', '/blog', 'Product news and operations how-tos, in English and Japanese'],
+  ['Blog', '/blog', 'Product news and operations how-tos, in English, Japanese, Spanish and French'],
   ['About', '/about', 'Who builds Autoura and why'],
   ['Contact', '/contact', 'Apply for the assisted pilot or ask a question'],
 ]
