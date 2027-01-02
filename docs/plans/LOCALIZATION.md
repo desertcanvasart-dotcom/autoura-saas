@@ -132,3 +132,23 @@ Proposed, stands unless the owner says otherwise:
 |---|---|---|
 | C4 | Who chooses the language? | Company default, each person can change it, each client has their own. |
 | C6 | Public site and help pages | Marketing pages with stage 7, help pages after that. |
+
+## 7. French
+
+Answered by the owner, 2027-01-02:
+
+| # | Question | Decision |
+|---|---|---|
+| F1 | Which French? | **France.** |
+| F2 | "Vous" or "tu"? | **"Vous" everywhere:** travellers, suppliers, staff screens, website and help pages. |
+| F3 | What first? | **The same order as Spanish:** what travellers receive, then the staff screens, then the website, help pages and blog. |
+| F4 | Who checks it? | **The owner**, one check sheet per stage. Contract clauses should also be read by someone legal. |
+
+| Stage | What | State |
+|---|---|---|
+| F-1 | What travellers receive: invoice, receipt, contract, payment reminders, booking confirmation, pickup and day messages, status messages, review request, itinerary (page, PDF, email, WhatsApp), trip plans, My trips, sign-in, unsubscribe. Quotes, the quote page and the trip page were already in French | **Built** |
+| F-2 | The staff screens' lists (`public/locales/fr/`, about 12,900 phrases), hidden until complete | |
+| F-3 | French switched on for companies (`RELEASED_LANGUAGES`) | |
+| F-4 | Public website, help pages, blog | |
+
+French words: devis (quote), acompte (deposit), solde (balance), itinéraire, programme (trip plan), prise en charge (pickup), chauffeur, e-mail, "Bonjour {name}," as the greeting. French leaves a space before `:` `;` `!` `?` and `%`.

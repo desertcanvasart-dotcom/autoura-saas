@@ -3,13 +3,13 @@
 // ============================================
 // As for quotes and trip plans: each sentence is translated once per company,
 // read and approved by staff, and kept by its text. The share page, the PDF
-// and the messages go out in Spanish only when every sentence is approved;
+// and the messages go out in Spanish or French only when every sentence is approved;
 // until then the customer gets all of it in English.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import { documentLanguage } from '@/lib/customer-language/document-language-server'
-import { itineraryWordsEs } from '@/lib/customer-language/itinerary-words'
+import { itineraryWords } from '@/lib/customer-language/itinerary-words'
 import { LANGUAGE_INFO } from '@/lib/customer-language/languages'
 import { normalizeSource } from '@/lib/customer-language/source-hash'
 import { allApproved, translationItems, type TranslationItem } from '@/lib/customer-language/translations'
@@ -28,7 +28,7 @@ type Row = Record<string, unknown>
 
 /** Each text once; numbers, airport codes and our own fixed phrases need no translation. */
 function sentences(texts: Array<string | null | undefined>): string[] {
-  const fixed = itineraryWordsEs()
+  const fixed = itineraryWords('es')  // its keys: the English phrases
   return [...new Set(texts.map(s => normalizeSource(s ?? '')))]
     .filter(s => /\p{L}/u.test(s) && !/^\p{Lu}{2,3}$/u.test(s) && !(s in fixed))
 }
@@ -52,7 +52,7 @@ const DAY_COLUMNS = 'id, day_number, date, title, description, city, overnight_c
 interface TripTexts { sources: string[]; paymentTerms: string }
 
 /** Every sentence of the trip's page and PDF. `breakdown`: the PDF lists the services too. */
-async function tripTexts(db: SupabaseClient, tenantId: string, itineraryId: string, breakdown: boolean): Promise<TripTexts> {
+async function tripTexts(db: SupabaseClient, tenantId: string, itineraryId: string, breakdown: boolean, language: ContractLanguage): Promise<TripTexts> {
   const [trip, dayRows, roads, tenant, nameRule, pins] = await Promise.all([
     db.from('itineraries').select('trip_name, tier, own_hotels').eq('tenant_id', tenantId).eq('id', itineraryId).maybeSingle(),
     db.from('itinerary_days').select(DAY_COLUMNS).eq('itinerary_id', itineraryId),
@@ -91,12 +91,12 @@ async function tripTexts(db: SupabaseClient, tenantId: string, itineraryId: stri
         }) : []),
       ]),
     ])],
-    paymentTerms: paymentTermsText(contractDepositPercent(settings), settings, 'es'),
+    paymentTerms: paymentTermsText(contractDepositPercent(settings), settings, language),
   }
 }
 
 export interface ItineraryLanguage {
-  /** The customer's language; the itinerary is written in Spanish or English. */
+  /** The customer's language; the itinerary is written in English, Spanish or French. */
   language: ContractLanguage
   items: TranslationItem[]
   ready: boolean
@@ -106,9 +106,9 @@ export interface ItineraryLanguage {
 
 const ENGLISH: ItineraryLanguage = { language: 'en', items: [], ready: true, wording: null }
 
-function wordingOf(items: TranslationItem[], paymentTerms?: string): TripWording {
+function wordingOf(language: Exclude<ContractLanguage, 'en'>, items: TranslationItem[], paymentTerms?: string): TripWording {
   return {
-    language: 'es', locale: LANGUAGE_INFO.es.locale, words: itineraryWordsEs(),
+    language, locale: LANGUAGE_INFO[language].locale, words: itineraryWords(language),
     texts: Object.fromEntries(items.map(i => [normalizeSource(i.source), i.text ?? i.source])),
     ...(paymentTerms ? { paymentTerms } : {}),
   }
@@ -122,18 +122,19 @@ export const itineraryLanguageOf = async (db: SupabaseClient, tenantId: string, 
 export async function itineraryLanguage(db: SupabaseClient, tenantId: string, itineraryId: string, breakdown: boolean): Promise<ItineraryLanguage> {
   const language = await itineraryLanguageOf(db, tenantId, itineraryId)
   if (language === 'en') return ENGLISH
-  const { sources, paymentTerms } = await tripTexts(db, tenantId, itineraryId, breakdown)
+  const { sources, paymentTerms } = await tripTexts(db, tenantId, itineraryId, breakdown, language)
   const items = await translationItems(db, tenantId, language, sources)
   const ready = allApproved(items)
-  return { language, items, ready, wording: ready ? wordingOf(items, paymentTerms) : null }
+  return { language, items, ready, wording: ready ? wordingOf(language, items, paymentTerms) : null }
 }
 
 /** The share page's wording, or null for English. Never throws: a page that cannot be translated is shown in English. */
 export async function sharePageWording(db: SupabaseClient, tenantId: string, itineraryId: string, sources: () => string[]): Promise<TripWording | null> {
   try {
-    if ((await itineraryLanguageOf(db, tenantId, itineraryId)) === 'en') return null
-    const items = await translationItems(db, tenantId, 'es', sources())
-    return allApproved(items) ? wordingOf(items) : null
+    const language = await itineraryLanguageOf(db, tenantId, itineraryId)
+    if (language === 'en') return null
+    const items = await translationItems(db, tenantId, language, sources())
+    return allApproved(items) ? wordingOf(language, items) : null
   } catch (e) {
     console.error('Share page: the translations could not be read; English is shown:', e instanceof Error ? e.message : e)
     return null

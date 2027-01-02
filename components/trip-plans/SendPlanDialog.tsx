@@ -5,8 +5,8 @@
 // ============================================
 // docs/plans/TRIP-PLAN-FIRST.md, stage B (decision 3): the sender picks, as
 // for quotes. "Copy link" only makes the page link. The message is written
-// by the app; an optional note goes above it. In Spanish, the plan's text is
-// translated and approved here first, unless it is already written in Spanish.
+// by the app; an optional note goes above it. In another language, the plan's text
+// is translated and approved here first, unless it is already written in it.
 
 import { useState, lazy, Suspense } from 'react'
 import { useI18n } from '@/components/i18n/LanguageProvider'
@@ -42,8 +42,8 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
   const [lang, setLang] = useState<{ language: string; ready: boolean } | null | undefined>(undefined)
   const [asWritten, setAsWritten] = useState(false)
   const language = picked ?? lang?.language ?? 'en'
-  const spanish = language !== 'en'
-  const waiting = lang === undefined || (spanish && !asWritten && !lang?.ready)
+  const translated = language !== 'en'
+  const waiting = lang === undefined || (translated && !asWritten && !lang?.ready)
   const body = { channel, parts, to, note, language, asWritten }
 
   const pick = (c: Channel) => {
@@ -149,15 +149,15 @@ export default function SendPlanDialog({ planId, contact, onClose, onSent }: {
           )}
           <Suspense fallback={null}><QuoteLanguageCard noun="plan" url={`/api/trip-plans/${planId}/language${picked ? `?language=${picked}` : ''}`}
             onPick={code => { setPicked(code); setLang(undefined) }} onState={setLang} /></Suspense>
-          {spanish && (
+          {translated && (
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={asWritten} onChange={e => setAsWritten(e.target.checked)} />
-              {t('The plan is already written in Spanish')}
+              {t('The plan is already written in this language')}
             </label>
           )}
           <p className="text-xs text-gray-500">
             {t('The customer sees the plan as it is now, with no price. A new sending closes the link sent before.')}{' '}
-            <a href={`/api/trip-plans/${planId}/pdf${spanish ? `?language=${language}${asWritten ? '&asWritten=1' : ''}` : ''}`} target="_blank" rel="noreferrer" className="text-primary-700 underline">{t('See the PDF')}</a>
+            <a href={`/api/trip-plans/${planId}/pdf${translated ? `?language=${language}${asWritten ? '&asWritten=1' : ''}` : ''}`} target="_blank" rel="noreferrer" className="text-primary-700 underline">{t('See the PDF')}</a>
           </p>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>

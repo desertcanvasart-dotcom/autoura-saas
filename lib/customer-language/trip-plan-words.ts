@@ -4,12 +4,13 @@
 // Server only (what a button needs is passed to it), so no visitor downloads a
 // language they do not read. The plan's own text (days, sights, its name) is
 // translated and approved by the sender (lib/trip-plans/language.ts); this is
-// everything around it. English and Spanish; any other language gets the
-// whole plan in English. TO CHECK: es (drafted 2026-12-30, the owner reads it).
+// everything around it. English, Spanish and French; any other language gets
+// the whole plan in English. TO CHECK: es (drafted 2026-12-30) and fr
+// (2027-01-02); the owner reads them.
 
-export type PlanLanguage = 'en' | 'es'
-export const PLAN_LANGUAGES: PlanLanguage[] = ['en', 'es']
-export const planLanguage = (v: unknown): PlanLanguage => (v === 'es' ? 'es' : 'en')
+export type PlanLanguage = 'en' | 'es' | 'fr'
+export const PLAN_LANGUAGES: PlanLanguage[] = ['en', 'es', 'fr']
+export const planLanguage = (v: unknown): PlanLanguage => PLAN_LANGUAGES.find(l => l === v) ?? 'en'
 
 const s1 = (n: number) => (n === 1 ? '' : 's')
 
@@ -137,6 +138,69 @@ const ES: PlanWords = {
   anyQuestion: whatsApp => `Para cualquier pregunta sobre el plan, escríbanos${whatsApp ? ' por WhatsApp' : ''}.`,
 }
 
+// A city as French writes "in" before it: "au Caire", "aux Baléares", "à Louxor".
+const inCity = (city: string) => (city.startsWith('Le ') ? `au ${city.slice(3)}` : city.startsWith('Les ') ? `aux ${city.slice(4)}` : `à ${city}`)
+const s2 = (n: number) => (n < 2 ? '' : 's')
+
+const FR: PlanWords = {
+  locale: 'fr-FR',
+  weekdays: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
+  months: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  fOptions: 'Options', fLength: 'Durée', fArrival: 'Arrivée', fDates: 'Dates', fPlaces: 'Lieux', fTravellers: 'Voyageurs', fHotels: 'Hôtels',
+  days: n => `${n} jour${n === 1 ? '' : 's'}`,
+  or: ' ou ', and: ' et ',
+  dates: (a, b) => `du ${a} au ${b}`,
+  adults: n => `${n} adulte${s2(n)}`,
+  children: n => `${n} enfant${s2(n)}`,
+  noHotels: 'Sans hôtel',
+  trip: 'Voyage',
+  option: letter => `Option ${letter}`,
+  hello: name => (name ? `Bonjour ${name},` : 'Bonjour,'),
+  dear: name => (name ? `Bonjour ${name},` : 'Bonjour,'),
+  hereOptions: (n, name) => `Voici ${n} options pour votre voyage : ${name}.`,
+  herePlan: name => `Voici le programme de votre voyage : ${name}.`,
+  seeOptions: 'Découvrez-les jour par jour, et dites-nous laquelle vous préférez ou ce que vous changeriez :',
+  seePlan: 'Découvrez-le jour par jour, et dites-nous s’il vous convient ou ce que vous changeriez :',
+  waPdfToo: 'Le PDF est également joint.',
+  waPdfOnly: 'Le programme est dans le PDF.',
+  nextStep: 'Il n’y a pas encore de prix : nous vous l’enverrons dès que le programme vous conviendra.',
+  subject: (name, company) => `Le programme de votre voyage : ${name}${company ? ` — ${company}` : ''}`,
+  emailButton: 'Voir le programme jour par jour',
+  emailPage: 'Sur la page, vous pouvez nous dire quel programme vous convient ou ce que vous aimeriez changer.',
+  emailPdfToo: 'Le programme est également joint en PDF.',
+  emailPdfOnly: 'Le programme est joint en PDF.',
+  regards: 'Bien cordialement,',
+  pdfTitle: 'Programme de voyage',
+  pdfOptions: (name, n) => `${name ? `Bonjour ${name}, voici` : 'Voici'} ${n} façons de faire votre voyage, jour par jour. Dites-nous laquelle vous préférez, ou ce que vous aimeriez changer.`,
+  pdfPlan: name => `${name ? `Bonjour ${name}, voici` : 'Voici'} le programme de votre voyage, jour par jour. Dites-nous s’il vous convient, ou ce que vous aimeriez changer.`,
+  pdfNoPrice: 'Il n’y a pas encore de prix : nous vous l’enverrons dès que le programme vous conviendra.',
+  pdfDay: n => `JOUR ${n}`,
+  page: 'Page {n} sur {total}',
+  freeDay: 'Journée libre',
+  visits: 'Visites :', travel: 'Trajet :', meals: 'Repas :', nightIn: 'Nuit :',
+  night: city => `Nuit ${inCity(city)}`,
+  breakfast: 'petit-déjeuner', lunch: 'déjeuner', dinner: 'dîner',
+  tabTitle: 'Le programme de votre voyage',
+  tabText: company => `Le programme de votre voyage, jour par jour${company ? `, proposé par ${company}` : ''}.`,
+  askText: (company, trip) => `Bonjour ${company}, au sujet de ${trip} : `,
+  contact: 'Nous contacter',
+  ledeOptions: (name, n) => `${name ? `${name}, voici` : 'Voici'} ${n} façons de faire votre voyage, jour par jour. Dites-nous laquelle vous préférez, ou ce que vous aimeriez changer.`,
+  ledePlan: name => `${name ? `${name}, voici` : 'Voici'} le programme de votre voyage, jour par jour. Dites-nous s’il vous convient, ou ce que vous aimeriez changer.`,
+  plannedBy: company => `Préparé pour vous par ${company}`,
+  yourOptions: 'Vos options',
+  waysToDoIt: n => `${n} façons de le faire`,
+  dayByDay: 'Jour par jour',
+  optionDayByDay: letter => `Option ${letter} · jour par jour`,
+  yourJourney: 'Votre voyage',
+  nextStepTitle: 'Prochaine étape',
+  whichPlan: 'Quel programme vous convient ?',
+  doesItSuit: 'Ce programme vous convient-il ?',
+  thanksAgreed: (name, plan) => `Merci${name ? `, ${name}` : ''} : vous nous avez dit que ${plan ?? 'ce programme'} vous convient. Nous préparons le prix.`,
+  thanksChanges: 'Merci : nous avons bien reçu vos changements et vous enverrons un nouveau programme.',
+  hereForYou: 'Nous sommes à votre écoute',
+  anyQuestion: whatsApp => `Pour toute question sur le programme, écrivez-nous${whatsApp ? ' sur WhatsApp' : ''}.`,
+}
+
 /** The customer's answer: passed to the buttons as plain text. */
 const ANSWER_EN = {
   works: 'This works for us', choose: 'Choose a plan', changes: "I'd like changes", ask: 'Ask us a question', pdf: 'Download PDF',
@@ -164,9 +228,27 @@ export const PLAN_ANSWER_ERRORS_ES: Record<string, string> = {
   'Your answer could not be saved. Please try again.': 'No se ha podido guardar su respuesta. Inténtelo de nuevo.',
 }
 
-export const planWords = (language: PlanLanguage | undefined): PlanWords => (language === 'es' ? ES : EN)
-export const planAnswerWords = (language: PlanLanguage | undefined): PlanAnswerWords => (language === 'es' ? ANSWER_ES : ANSWER_EN)
-export const planAnswerError = (text: string, language: PlanLanguage | undefined) => (language === 'es' ? PLAN_ANSWER_ERRORS_ES[text] ?? text : text)
+const ANSWER_FR: PlanAnswerWords = {
+  works: 'Cela nous convient', choose: 'Choisir un programme', changes: 'J’aimerais des changements', ask: 'Poser une question', pdf: 'Télécharger le PDF',
+  whichWorks: 'Quel programme vous convient ?', thisWorks: 'Ce programme nous convient', whatChange: 'Qu’aimeriez-vous changer ?',
+  agreedText: 'Nous préparerons le prix de ce programme et vous l’enverrons. Rien n’est encore réservé.',
+  changesText: 'Dites-le-nous avec vos mots : jours, lieux, rythme, hôtels, tout ce que vous voulez. Nous vous enverrons un nouveau programme.',
+  yourName: 'Votre nom', addOptional: 'Quelque chose à ajouter ? (facultatif)', whatToChange: 'Ce que vous aimeriez changer',
+  sending: 'Envoi…', send: 'Envoyer', cancel: 'Annuler', wrong: 'Un problème est survenu. Veuillez réessayer.',
+}
+export const PLAN_ANSWER_ERRORS_FR: Record<string, string> = {
+  'Tell us what you would like to change.': 'Dites-nous ce que vous aimeriez changer.',
+  'Choose one of the options.': 'Choisissez l’une des options.',
+  'Choose the option that works for you.': 'Choisissez l’option qui vous convient.',
+  'Your answer could not be saved. Please try again.': 'Votre réponse n’a pas pu être enregistrée. Veuillez réessayer.',
+}
+
+const PLANS: Record<PlanLanguage, PlanWords> = { en: EN, es: ES, fr: FR }
+const ANSWERS: Record<PlanLanguage, PlanAnswerWords> = { en: ANSWER_EN, es: ANSWER_ES, fr: ANSWER_FR }
+const ANSWER_ERRORS: Partial<Record<PlanLanguage, Record<string, string>>> = { es: PLAN_ANSWER_ERRORS_ES, fr: PLAN_ANSWER_ERRORS_FR }
+export const planWords = (language: PlanLanguage | undefined): PlanWords => PLANS[language ?? 'en']
+export const planAnswerWords = (language: PlanLanguage | undefined): PlanAnswerWords => ANSWERS[language ?? 'en']
+export const planAnswerError = (text: string, language: PlanLanguage | undefined) => ANSWER_ERRORS[language ?? 'en']?.[text] ?? text
 
 /** "Sun 14 Mar 2027" / "dom 14 mar 2027": written by hand, the same on every server. */
 export function planDate(iso: string | null, w: PlanWords): string {

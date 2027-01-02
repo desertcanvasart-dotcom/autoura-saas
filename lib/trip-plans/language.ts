@@ -4,8 +4,8 @@
 // As for quotes (lib/customer-language/translations.ts): each sentence of the
 // plan is translated once per company, read and approved by the sender, and
 // kept by its text, so an edited day is a new sentence to approve. A plan
-// goes out in Spanish only when every sentence is approved, or when the
-// sender says it is already written in Spanish; never half of it.
+// goes out in Spanish or French only when every sentence is approved, or when
+// the sender says it is already written in that language; never half of it.
 //
 // The snapshot kept with the sending holds the plan as it was sent, already in
 // the language: a later change to a translation never changes it.
@@ -24,7 +24,7 @@ const dayTexts = (d: PlanDay) => [d.title, d.city, d.overnight, d.travel, ...d.d
 export function planSources(s: PlanSnapshot, named: boolean): string[] {
   const all = [
     named ? s.name : '',
-    s.hotelLevel && s.hotelLevel !== planWords('es').noHotels ? s.hotelLevel : '',
+    s.hotelLevel && s.hotelLevel !== planWords(s.language).noHotels ? s.hotelLevel : '',
     ...snapshotOptions(s).flatMap(o => [o.label, ...o.days.flatMap(dayTexts)]),
   ]
   return [...new Set(all.map(normalizeSource).filter(Boolean))]
@@ -63,7 +63,7 @@ export async function planSnapshotIn(db: SupabaseClient, tenantId: string, plan:
   const items = await translationItems(db, tenantId, language, planSources(clean, !!plan.name.trim()))
   if (!allApproved(items)) {
     const left = items.filter(i => i.status !== 'approved').length
-    return { error: `This plan is set to Spanish, and ${left} ${left === 1 ? 'sentence is' : 'sentences are'} not approved yet. Approve the translation, or send it in English.` }
+    return { error: `This plan is set to the customer's language, and ${left} ${left === 1 ? 'sentence is' : 'sentences are'} not approved yet. Approve the translation, or send it in English.` }
   }
   const tx = translatorFrom(items)
   const translated = withTexts({ ...plan, option_label: first.label, days: first.days, options: rest }, tx)

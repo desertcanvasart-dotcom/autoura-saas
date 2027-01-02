@@ -3,13 +3,15 @@
 // pickup, the day's details and status updates
 // ============================================
 // English is written where each message is built; this holds the other
-// languages' wording (Spanish so far, addressing the traveller as "usted").
+// languages' wording: Spanish ("usted") and French ("vous").
 // A language not here gets the whole message in English.
-// TO CHECK: es (drafted 2026-12-30; the owner reads it).
+// TO CHECK: es (drafted 2026-12-30) and fr (2027-01-02); the owner reads them.
+
+import type { ContractLanguage } from './contract-words'
 
 export type ReminderKind = 'upcoming' | 'due' | 'overdue' | 'second' | 'final' | 'generic'
 
-export const ES_REMINDER = {
+const ES_REMINDER = {
   subject: (kind: ReminderKind, invoice: string, days: number) => ({
     upcoming: `Próximo vencimiento: factura ${invoice}`,
     due: `Pago pendiente: factura ${invoice}`,
@@ -47,7 +49,7 @@ export const ES_REMINDER = {
   automatedNote: 'Este es un recordatorio de pago automático.',
 }
 
-export const ES_BOOKING = {
+const ES_BOOKING = {
   dear: (name: string | null) => (name ? `Estimado/a ${name}:` : 'Estimado/a viajero/a:'),
   confirmed: 'Gracias: su reserva está confirmada.',
   requests: 'Sus peticiones:',
@@ -57,7 +59,7 @@ export const ES_BOOKING = {
   subject: (number: string, trip: string) => `Reserva confirmada: ${number}${trip ? ` · ${trip}` : ''}`,
 }
 
-export const ES_DAY = {
+const ES_DAY = {
   hello: (first: string) => (first ? `Hola, ${first}:` : 'Hola:'),
   pickupIntro: (date: string, day: number | null | undefined, trip: string) =>
     `Estos son los datos de su recogida para el ${date}${day ? ` (día ${day}${trip ? ` de ${trip}` : ''})` : trip ? ` — ${trip}` : ''}:`,
@@ -86,7 +88,7 @@ export const ES_DAY = {
   } as Record<string, string>,
 }
 
-export const ES_STATUS = {
+const ES_STATUS = {
   dear: (name: string) => `Estimado/a ${name}:`,
   valuedClient: 'cliente',
   yourTrip: 'su viaje',
@@ -102,3 +104,109 @@ export const ES_STATUS = {
   bestRegards: 'Un cordial saludo',
   team: (company: string) => (company ? `El equipo de ${company}` : 'Su equipo de viajes'),
 }
+
+const many = (n: number, one: string, other: string) => `${n} ${n < 2 ? one : other}`
+
+const FR_REMINDER: typeof ES_REMINDER = {
+  subject: (kind, invoice, days) => ({
+    upcoming: `Échéance prochaine : facture ${invoice}`,
+    due: `Paiement à effectuer : facture ${invoice}`,
+    overdue: `Paiement en retard : facture ${invoice}`,
+    second: `Deuxième rappel : la facture ${invoice} est en retard`,
+    final: `Rappel urgent : facture ${invoice}, en retard de ${many(days, 'jour', 'jours')}`,
+    generic: `Rappel de paiement : facture ${invoice}`,
+  })[kind],
+  banner: (kind, days) => {
+    const late = many(days, 'jour', 'jours')
+    const ahead = many(Math.abs(days), 'jour', 'jours')
+    return {
+      upcoming: `Votre facture arrive à échéance dans ${ahead}.`,
+      due: days === 0 ? 'Votre facture arrive à échéance aujourd’hui.' : `Votre facture arrive à échéance dans ${ahead}.`,
+      overdue: `Votre paiement a ${late} de retard. Merci de l’effectuer dès que possible.`,
+      second: `Votre paiement a ${late} de retard. Ceci est notre deuxième rappel.`,
+      final: `Votre paiement a ${late} de retard. Merci de l’effectuer sans attendre.`,
+      generic: 'Nous vous rappelons qu’une facture reste à régler.',
+    }[kind]
+  },
+  dear: name => `Bonjour ${name},`,
+  regarding: 'Nous vous écrivons au sujet de la facture suivante :',
+  invoice: 'Facture :',
+  invoiceNumber: 'N° de facture :',
+  invoiceDate: 'Date de la facture :',
+  dueDate: 'Échéance :',
+  onReceipt: 'à réception',
+  totalAmount: 'Montant total :',
+  balanceDue: 'Solde à régler :',
+  pleaseArrange: 'Merci d’effectuer le paiement dès que possible. Si vous l’avez déjà fait, ne tenez pas compte de ce rappel.',
+  pleaseArrangeShort: 'Merci d’effectuer le paiement dès que possible.',
+  paymentInstructions: 'Instructions de paiement',
+  questions: 'Pour toute question sur cette facture, n’hésitez pas à nous écrire.',
+  note: 'Ceci est un rappel de paiement.',
+  automatedNote: 'Ceci est un rappel de paiement automatique.',
+}
+
+const FR_BOOKING: typeof ES_BOOKING = {
+  dear: name => (name ? `Bonjour ${name},` : 'Bonjour,'),
+  confirmed: 'Merci : votre réservation est confirmée.',
+  requests: 'Vos demandes :',
+  welcome: 'Nous avons hâte de vous accueillir.',
+  team: company => (company ? `L’équipe ${company}` : 'Votre équipe de voyage'),
+  heading: 'Confirmation de réservation',
+  subject: (number, trip) => `Réservation confirmée : ${number}${trip ? ` · ${trip}` : ''}`,
+}
+
+const FR_DAY: typeof ES_DAY = {
+  hello: first => (first ? `Bonjour ${first},` : 'Bonjour,'),
+  pickupIntro: (date, day, trip) =>
+    `Voici les informations de votre prise en charge du ${date}${day ? ` (jour ${day}${trip ? `, ${trip}` : ''})` : trip ? ` — ${trip}` : ''} :`,
+  pickupTime: 'Heure de prise en charge',
+  pickupPoint: 'Lieu de prise en charge',
+  toConfirm: 'à confirmer',
+  atAirport: 'Vous accueille à l’aéroport',
+  yourGuide: 'Votre guide',
+  yourDriver: 'Votre chauffeur',
+  yourVehicle: 'Votre véhicule',
+  beReady: 'Merci d’être prêts quelques minutes en avance. En cas de changement, répondez à ce message.',
+  team: company => (company ? `L’équipe ${company}` : 'Votre équipe de voyage'),
+  detailsTomorrow: date => `Voici les informations pour demain, ${date} :`,
+  detailsFor: date => `Voici les informations pour le ${date} :`,
+  pickup: 'Prise en charge',
+  dropoff: 'Destination',
+  car: 'Voiture',
+  driver: 'Chauffeur',
+  guide: 'Guide',
+  goodDay: 'Très belle journée !',
+  subject: date => `Vos informations pour le ${date}`,
+  kinds: {
+    transport: 'Transfert', guide: 'Guide', restaurant: 'Repas', hotel: 'Hôtel', cruise: 'Croisière',
+    activity_provider: 'Activité', airport_staff: 'Assistance à l’aéroport', hotel_staff: 'Assistance à l’hôtel',
+  },
+}
+
+const FR_STATUS: typeof ES_STATUS = {
+  dear: name => `Bonjour ${name},`,
+  valuedClient: 'cher client',
+  yourTrip: 'votre voyage',
+  note: 'Remarque',
+  body: {
+    confirmed: trip => `Bonne nouvelle ! Votre réservation pour *${trip}* est confirmée. 🎉\n\nNous avons hâte de vous accueillir ! Votre guide vous contactera 24 heures avant le voyage avec les informations de prise en charge.\n\nPour toute question, écrivez-nous quand vous voulez.`,
+    cancelled: trip => `Votre réservation pour *${trip}* a été annulée, comme vous l’avez demandé.`,
+    rebook: 'Si vous souhaitez changer les dates ou réserver un autre voyage, nous sommes à votre disposition.',
+    pending_payment: trip => `Votre réservation pour *${trip}* est confirmée. Il ne manque que le paiement pour tout finaliser.\n\n💳 Nous vous enverrons les informations de paiement ; si vous en avez de nouveau besoin, répondez à ce message.\n\nDès réception du paiement, tout sera prêt ! 🎯`,
+    paid: trip => `Merci ! Nous avons bien reçu votre paiement pour *${trip}*. ✅\n\nTout est confirmé. Votre guide vous contactera 24 heures avant le voyage.\n\nPréparez-vous à une belle aventure ! ✨`,
+    completed: (trip, company) => `Merci d’avoir choisi ${company || 'nos services'} pour votre voyage *${trip}* ! 🎉\n\nNous espérons que vous avez vécu une expérience inoubliable.\n\nVotre avis nous intéresse. Si le voyage vous a plu, pourriez-vous nous laisser un commentaire ?\n\nAu plaisir de vous revoir bientôt ! 🌟`,
+  },
+  bestRegards: 'Bien cordialement',
+  team: company => (company ? `L’équipe ${company}` : 'Votre équipe de voyage'),
+}
+
+const WORDS = {
+  es: { reminder: ES_REMINDER, booking: ES_BOOKING, day: ES_DAY, status: ES_STATUS },
+  fr: { reminder: FR_REMINDER, booking: FR_BOOKING, day: FR_DAY, status: FR_STATUS },
+}
+
+/** The messages' wording in the traveller's language; null for English, which is written where each message is built. */
+export const bookingMessageWords = (language: ContractLanguage | undefined) => (!language || language === 'en' ? null : WORDS[language])
+
+/** What stands between a label and its value: French leaves a space before the colon. */
+export const labelColon = (language: ContractLanguage | undefined) => (language === 'fr' ? ' : ' : ': ')

@@ -851,9 +851,9 @@
     "one": "{count} servicio",
     "other": "{count} servicios"
   },
-  "The client's language is Spanish, but {count} sentences are not approved yet, so the PDF is in English.": {
-    "one": "El idioma del cliente es el español, pero {count} frase aún no está aprobada, así que el PDF está en inglés.",
-    "other": "El idioma del cliente es el español, pero {count} frases aún no están aprobadas, así que el PDF está en inglés."
+  "{count} sentences are not approved yet in the client's language, so the PDF is in English.": {
+    "one": "{count} frase aún no está aprobada en el idioma del cliente, así que el PDF está en inglés.",
+    "other": "{count} frases aún no están aprobadas en el idioma del cliente, así que el PDF está en inglés."
   },
   "{count} need attention": {
     "one": "{count} necesita atención",

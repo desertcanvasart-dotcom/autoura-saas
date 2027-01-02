@@ -11,7 +11,7 @@
 
 import { msg } from '@/lib/i18n/core'
 import { escapeHtml } from '@/lib/html-escape'
-import { planDate, planOptionName, planWords, type PlanLanguage } from '@/lib/customer-language/trip-plan-words'
+import { planDate, planLanguage, planOptionName, planWords, type PlanLanguage } from '@/lib/customer-language/trip-plan-words'
 import { cleanDays, dayDates, planCities, planOptions, suggestedName, type PlanDay, type PlanOption } from './core'
 import type { SendParts } from '@/lib/quotes/send-parts'
 
@@ -106,7 +106,7 @@ export function readSnapshot(raw: unknown): PlanSnapshot | null {
       return { label: typeof x.label === 'string' ? x.label.slice(0, 80) : '', days: cleanDays(x.days) }
     })
     : null
-  const language: PlanLanguage = r.language === 'es' ? 'es' : 'en'
+  const language = planLanguage(r.language)
   return {
     name: str(r.name) ?? nameFor(days, language),
     startDate: str(r.startDate),
@@ -230,7 +230,7 @@ export function readSendRequest(body: unknown): { req: SendRequest | null; error
   if (channel === 'email' && !EMAIL.test(to)) return { req: null, error: msg('That email address is not complete.') }
   if (channel === 'whatsapp' && to.replace(/\D/g, '').length < 7) return { req: null, error: msg('That WhatsApp number is not complete.') }
   const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 2000) : null
-  return { req: { channel, parts, to: channel === 'link' ? null : to, note, ...(b.language === 'es' ? { language: 'es' as const, asWritten: b.asWritten === true } : {}) }, error: null }
+  return { req: { channel, parts, to: channel === 'link' ? null : to, note, ...(planLanguage(b.language) === 'en' ? {} : { language: planLanguage(b.language), asWritten: b.asWritten === true }) }, error: null }
 }
 
 /** Where the plan stands after the customer's answer, or after a sending. */

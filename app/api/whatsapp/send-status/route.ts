@@ -5,7 +5,7 @@ import { loadSenderTenant } from '@/lib/sender-tenant'
 import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { requireAuth } from '@/lib/supabase-server'
 import { statusAfterMessage, type StatusMessage as BookingStatus } from '@/lib/whatsapp-status-after-message'
-import { ES_STATUS } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords, labelColon } from '@/lib/customer-language/booking-message-words'
 import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import { documentLanguage } from '@/lib/customer-language/document-language-server'
 
@@ -26,10 +26,10 @@ function getStatusMessage(
   }[status]
 
   let message = businessName ? `${emoji} *${businessName}* ${emoji}\n\n` : ''
-  if (language === 'es') {
-    const S = ES_STATUS
+  const S = bookingMessageWords(language)?.status
+  if (S) {
     const body = status === 'cancelled'
-      ? `${S.body.cancelled(tourName)}\n\n${notes ? `${S.note}: ${notes}\n\n` : ''}${S.body.rebook}`
+      ? `${S.body.cancelled(tourName)}\n\n${notes ? `${S.note}${labelColon(language)}${notes}\n\n` : ''}${S.body.rebook}`
       : status === 'completed' ? S.body.completed(tourName, businessName) : S.body[status](tourName)
     return `${message}${S.dear(clientName)}\n\n${body}\n\n${S.bestRegards},\n${S.team(businessName)}`
   }
@@ -152,8 +152,8 @@ export async function POST(request: NextRequest) {
     const language = contractLanguage(await documentLanguage(supabase, authResult.tenant_id, { clientId: itinerary.client_id, itineraryId }))
     const message = getStatusMessage(
       senderTenant?.company_name || '',
-      itinerary.client_name || (language === 'es' ? ES_STATUS.valuedClient : 'Valued Client'),
-      itinerary.trip_name || (language === 'es' ? ES_STATUS.yourTrip : 'your trip'),
+      itinerary.client_name || (bookingMessageWords(language)?.status.valuedClient ?? 'Valued Client'),
+      itinerary.trip_name || (bookingMessageWords(language)?.status.yourTrip ?? 'your trip'),
       status as BookingStatus,
       notes,
       language

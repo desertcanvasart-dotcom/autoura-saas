@@ -17,8 +17,7 @@
 import { formatMoney } from '@/lib/currency-totals'
 import { moneyIn } from '@/lib/customer-language/money'
 import { fill } from '@/lib/customer-language/packs'
-import { isCustomerLanguage } from '@/lib/customer-language/languages'
-import type { ContractLanguage } from '@/lib/customer-language/contract-words'
+import { CONTRACT_LANGUAGES, contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import {
   DEFAULT_DEPOSIT_PERCENT, clausesIn, clean, contractDepositPercent, contractSettingsFromTenant, countryIn, paymentTermsText,
   type ContractSettings,
@@ -211,7 +210,7 @@ export function sanitizeContractEdits(input: unknown): ContractEdits {
   const dep = src.depositPercentage
   if (typeof dep === 'number' && Number.isFinite(dep) && dep >= 0 && dep <= 100) out.depositPercentage = dep
   // The language chosen on the page; anything else is left to the client's own.
-  if (isCustomerLanguage(src.language) && (src.language === 'en' || src.language === 'es')) out.language = src.language
+  if (CONTRACT_LANGUAGES.some(l => l.code === src.language)) out.language = contractLanguage(src.language as string)
   const total = src.totalCost
   if (total === null || (typeof total === 'number' && Number.isFinite(total) && total >= 0)) out.totalCost = total
   return out

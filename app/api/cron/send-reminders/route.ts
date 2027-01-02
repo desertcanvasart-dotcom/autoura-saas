@@ -11,9 +11,10 @@ import { resolveSender } from '@/lib/tenant-email-domain'
 import { withJobRun } from '@/lib/support/job-runs'
 import { emailIdentity, emailHeaderRow, emailFooterRow, emailSignOff } from '@/lib/email/letterhead-html'
 import { recentReminderSentAt, nextReminderAfter } from '@/lib/invoice-reminder-guard'
-import { ES_REMINDER, type ReminderKind } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords, type ReminderKind } from '@/lib/customer-language/booking-message-words'
 import { contractLanguage, type ContractLanguage } from '@/lib/customer-language/contract-words'
 import { documentLanguage } from '@/lib/customer-language/document-language-server'
+import { LOCALES } from '@/lib/customer-language/locales'
 import { moneyIn } from '@/lib/customer-language/money'
 import { documentText } from '@/lib/customer-language/document-words'
 
@@ -41,15 +42,14 @@ async function sendReminderEmail(params: {
 
 function generateReminderEmail(invoice: any, reminderType: string, daysOverdueToday?: number, language: ContractLanguage = 'en'): { subject: string; html: string } {
   // The agency the invoice belongs to (joined as `tenant`), never a fixed brand.
-  const es = language === 'es'
+  const R = bookingMessageWords(language)?.reminder
   const identity = emailIdentity(invoice.tenant)
   // The footer's licence and tax labels in the same language as the email.
-  const company = es ? { ...identity, footerLabels: { license: documentText('es').w.licenseNo, tax: documentText('es').w.taxNo } } : identity
-  const R = ES_REMINDER
+  const company = R ? { ...identity, footerLabels: { license: documentText(language).w.licenseNo, tax: documentText(language).w.taxNo } } : identity
   // The currency's own decimals and separators: "JPY120000.00" was how a
   // yen balance read (JPY has no symbol of its own here).
-  const balanceDue = es ? moneyIn('es')(invoice.balance_due, invoice.currency) : formatMoney(invoice.balance_due, invoice.currency)
-  const dueDate = new Date(invoice.due_date).toLocaleDateString(es ? 'es-ES' : 'en-GB', { 
+  const balanceDue = R ? moneyIn(language)(invoice.balance_due, invoice.currency) : formatMoney(invoice.balance_due, invoice.currency)
+  const dueDate = new Date(invoice.due_date).toLocaleDateString(LOCALES[language], { 
     day: 'numeric', month: 'long', year: 'numeric' 
   })
   // The count the ladder used — the company's own day — when given.
@@ -76,7 +76,7 @@ function generateReminderEmail(invoice: any, reminderType: string, daysOverdueTo
     urgencyMessage = `Your payment is ${daysOverdue} days overdue. Please arrange immediate payment.`
     urgencyColor = '#dc2626'
   }
-  if (es) {
+  if (R) {
     const kind: ReminderKind = daysOverdue <= -7 ? 'upcoming' : daysOverdue <= 0 ? 'due' : daysOverdue <= 14 ? 'overdue' : 'final'
     subject = R.subject(kind, invoice.invoice_number, daysOverdue)
     urgencyMessage = R.banner(kind, daysOverdue)
@@ -94,18 +94,18 @@ ${emailHeaderRow(company)}
 <p style="margin:0;color:#fff;text-align:center;font-size:14px;">${urgencyMessage}</p>
 </td></tr>
 <tr><td style="padding:40px;">
-<p style="color:#374151;font-size:16px;">${es ? R.dear(escapeHtml(invoice.client_name)) : `Dear ${escapeHtml(invoice.client_name)},`}</p>
+<p style="color:#374151;font-size:16px;">${R ? R.dear(escapeHtml(invoice.client_name)) : `Dear ${escapeHtml(invoice.client_name)},`}</p>
 <table width="100%" style="background:#f9fafb;border-radius:8px;margin:20px 0;">
 <tr><td style="padding:20px;">
-<p style="margin:5px 0;"><strong>${es ? R.invoice : 'Invoice:'}</strong> ${escapeHtml(invoice.invoice_number)}</p>
-<p style="margin:5px 0;"><strong>${es ? R.dueDate : 'Due Date:'}</strong> ${dueDate}</p>
-<p style="margin:15px 0 0;font-size:18px;"><strong>${es ? R.balanceDue : 'Balance Due:'} <span style="color:#ef4444;">${balanceDue}</span></strong></p>
+<p style="margin:5px 0;"><strong>${R ? R.invoice : 'Invoice:'}</strong> ${escapeHtml(invoice.invoice_number)}</p>
+<p style="margin:5px 0;"><strong>${R ? R.dueDate : 'Due Date:'}</strong> ${dueDate}</p>
+<p style="margin:15px 0 0;font-size:18px;"><strong>${R ? R.balanceDue : 'Balance Due:'} <span style="color:#ef4444;">${balanceDue}</span></strong></p>
 </td></tr>
 </table>
-<p style="color:#374151;">${es ? R.pleaseArrangeShort : 'Please arrange payment at your earliest convenience.'}</p>
-<p style="color:#374151;margin-top:30px;">${emailSignOff(company, es ? 'Un cordial saludo' : undefined)}</p>
+<p style="color:#374151;">${R ? R.pleaseArrangeShort : 'Please arrange payment at your earliest convenience.'}</p>
+<p style="color:#374151;margin-top:30px;">${emailSignOff(company, R ? 'Un cordial saludo' : undefined)}</p>
 </td></tr>
-${emailFooterRow(company, es ? R.automatedNote : 'This is an automated payment reminder.')}
+${emailFooterRow(company, R ? R.automatedNote : 'This is an automated payment reminder.')}
 </table>
 </td></tr>
 </table>

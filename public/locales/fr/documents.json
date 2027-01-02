@@ -1,0 +1,322 @@
+{
+  "document": {
+    "invoice": "FACTURE",
+    "depositInvoice": "FACTURE D’ACOMPTE",
+    "finalInvoice": "FACTURE DE SOLDE",
+    "receipt": "Reçu de paiement",
+    "issued": "Émise le {date}",
+    "paidOn": "Payé le {date}",
+    "page": "Page {n} sur {total}",
+    "licenseNo": "N° de licence",
+    "taxNo": "N° fiscal",
+    "depositBadge": "Acompte de réservation de {p} %",
+    "balanceBadge": "Solde après l’acompte de {p} %",
+    "costBreakdown": "Détail du prix du voyage",
+    "fullTripCost": "Prix total du voyage",
+    "depositShare": "Acompte ({p} %)",
+    "balance": "Solde",
+    "invoiceNumber": "N° de facture :",
+    "billTo": "Facturé à :",
+    "issueDate": "Date d’émission :",
+    "dueDate": "Échéance :",
+    "seeTerms": "Voir les conditions de paiement",
+    "status": "Statut :",
+    "statuses": {
+      "draft": "BROUILLON",
+      "sent": "ENVOYÉE",
+      "viewed": "CONSULTÉE",
+      "partial": "PAYÉE EN PARTIE",
+      "partially_paid": "PAYÉE EN PARTIE",
+      "paid": "PAYÉE",
+      "overdue": "EN RETARD",
+      "cancelled": "ANNULÉE"
+    },
+    "types": {
+      "deposit": "ACOMPTE",
+      "final": "SOLDE"
+    },
+    "description": "Description",
+    "qty": "Qté",
+    "unitPrice": "Prix unitaire",
+    "amount": "Montant",
+    "subtotal": "Sous-total :",
+    "tax": "Taxes ({p} %) :",
+    "discount": "Remise :",
+    "total": "Total :",
+    "depositAmount": "Acompte :",
+    "balanceDue": "Solde à régler :",
+    "amountPaid": "Payé :",
+    "paidInFull": "PAYÉE EN TOTALITÉ",
+    "paymentTerms": "Conditions de paiement",
+    "paymentInstructions": "Instructions de paiement",
+    "notes": "Remarques",
+    "importantNotice": "Information importante",
+    "depositNotice": "Cet acompte est nécessaire pour confirmer votre réservation. Le solde est à régler selon les conditions de paiement.",
+    "balancePayment": "Paiement du solde",
+    "finalNotice": "Cette facture correspond au solde restant après votre acompte. Elle est à régler selon les conditions de paiement.",
+    "thanks": "Merci d’avoir choisi {company} !",
+    "thanksNoName": "Merci de votre confiance !",
+    "receivedFrom": "Reçu de :",
+    "paymentDetails": "Détails du paiement",
+    "referenceInvoice": "Facture",
+    "referenceItinerary": "Itinéraire",
+    "referenceBooking": "Réservation",
+    "paymentMethod": "Mode de paiement",
+    "transactionRef": "Réf. de l’opération",
+    "amountReceived": "MONTANT REÇU",
+    "thanksForPayment": "Merci de votre paiement !",
+    "methods": {
+      "cash": "Espèces",
+      "bank_transfer": "Virement bancaire",
+      "wire_transfer": "Virement bancaire",
+      "credit_card": "Carte de crédit",
+      "debit_card": "Carte de débit",
+      "card": "Carte bancaire",
+      "check": "Chèque",
+      "cheque": "Chèque",
+      "paypal": "PayPal",
+      "stripe": "Stripe",
+      "wise": "Wise",
+      "online": "Paiement en ligne",
+      "other": "Autre"
+    },
+    "dear": "Bonjour {name},",
+    "valuedCustomer": "cher client",
+    "invoiceAttached": "Veuillez trouver votre facture ci-jointe.",
+    "invoiceLine": "Facture",
+    "depositType": "Facture d’acompte ({p} %)",
+    "finalType": "Facture de solde",
+    "dueByTerms": "Selon les conditions de paiement de la facture",
+    "questions": "Pour toute question, écrivez-nous :",
+    "thankYou": "Merci !",
+    "team": "L’équipe {company}",
+    "yourTeam": "Votre équipe de voyage",
+    "receiptTitle": "REÇU DE PAIEMENT",
+    "receiptIntro": "Merci de votre paiement ! En voici les détails :",
+    "receiptNumber": "N° de reçu",
+    "date": "Date",
+    "receiptConfirms": "Ce reçu confirme que nous avons bien reçu et enregistré votre paiement.",
+    "anyQuestions": "Pour toute question, écrivez-nous :",
+    "bestRegards": "Bien cordialement"
+  },
+  "sentences": {
+    "bookingDeposit": "Acompte de réservation ({p} %) - {rest}",
+    "balancePayment": "Paiement du solde - {rest}",
+    "depositPaid": "Moins : acompte versé ({p} %)",
+    "finalBalance": "Solde final - {rest}",
+    "tourPackage": "Forfait voyage",
+    "paymentFor": "Paiement pour {code}",
+    "upgrade": "{rest} (surclassement)",
+    "depositRequired": "Un acompte est demandé pour confirmer la réservation. Il n’est pas remboursable une fois les prestations confirmées.",
+    "balanceBeforeService": "Le solde est à régler avant le premier jour de prestation.",
+    "dueWithin": "Paiement sous {n} jours",
+    "ruleDeposit": {
+      "one": "Acompte de {p} % sous {n} jour ; solde avant le départ",
+      "other": "Acompte de {p} % sous {n} jours ; solde avant le départ"
+    },
+    "relatedDeposit": "Facture d’acompte associée : {number}",
+    "reminderSubject": "Rappel de paiement : {number}",
+    "reminderBody": "Bonjour {name},\n\nNous vous rappelons que la facture {number}, dont il reste {balance} à régler, {state}.\n\nMontant initial : {total}\nMontant payé : {paid}\nSolde à régler : {balance}\nÉchéance : {due}\n\nNous vous remercions de bien vouloir effectuer le paiement dès que possible.\n\nBien cordialement,\n{company}",
+    "reminderLate": {
+      "one": "est échue depuis {n} jour",
+      "other": "est échue depuis {n} jours"
+    },
+    "reminderSoon": "arrive bientôt à échéance",
+    "reminderNoDate": "sans date"
+  },
+  "contract": {
+    "title": "Contrat de voyage",
+    "dated": "Date : {date}",
+    "contractNumber": "N° de contrat",
+    "date": "Date",
+    "parties": "Parties",
+    "serviceProvider": "Prestataire",
+    "noOperator": "(opérateur non indiqué)",
+    "address": "Adresse",
+    "website": "Site web",
+    "licenseNo": "N° de licence",
+    "client": "Client",
+    "clients": "Client(s)",
+    "primaryTraveller": "Voyageur principal",
+    "email": "E-mail",
+    "travellers": "Voyageurs",
+    "travellerCount": "Nombre de voyageurs",
+    "persons": {
+      "one": "{n} personne",
+      "other": "{n} personnes"
+    },
+    "tourDetails": "Détails du voyage",
+    "tour": "Voyage",
+    "tourPackage": "Voyage",
+    "startDate": "Date de début",
+    "endDate": "Date de fin",
+    "duration": "Durée totale",
+    "days": {
+      "one": "{n} jour",
+      "other": "{n} jours"
+    },
+    "dates": "Dates",
+    "destinations": "Destinations",
+    "financialTerms": "Conditions financières",
+    "totalPrice": "Prix total",
+    "totalPackagePrice": "Prix total du voyage",
+    "payment": "Paiement",
+    "paymentSchedule": "Échéancier de paiement",
+    "perPerson": {
+      "one": "{each} par personne × {n} voyageur",
+      "other": "{each} par personne × {n} voyageurs"
+    },
+    "forParty": "pour {party}",
+    "inclusions": "Ce qui est compris",
+    "included": "Compris",
+    "exclusions": "Ce qui n’est pas compris",
+    "notIncluded": "Non compris",
+    "cancellationPolicy": "Conditions d’annulation",
+    "standardCancellation": "Conditions générales d’annulation",
+    "cancellationIntro": "Les frais d’annulation suivants s’appliquent à compter de la date de réception de l’avis écrit :",
+    "flightCancellation": "Annulation des vols",
+    "flightPolicy": "Conditions d’annulation des vols",
+    "noShow": "Non-présentation",
+    "forceMajeure": "Force majeure",
+    "terms": "Conditions générales",
+    "specialNotes": "Remarques particulières",
+    "signatures": "Signatures",
+    "acceptance": "Par leur signature, les deux parties reconnaissent avoir lu et compris le présent contrat et acceptent d’être liées par ses conditions.",
+    "clientAcceptance": "Acceptation du client",
+    "signatureDate": "Date",
+    "effectiveDate": "Entrée en vigueur du contrat",
+    "effectiveText": "À réception du contrat signé et du paiement de l’acompte",
+    "expiration": "Fin du contrat",
+    "expirationText": "{date} (fin des prestations du voyage)",
+    "dear": "Bonjour {name},",
+    "valuedGuest": "cher client",
+    "yourTour": "Votre voyage",
+    "ready": "Votre contrat de voyage est prêt !",
+    "details": "Détails du contrat",
+    "total": "Total",
+    "review": "Merci de lire attentivement le contrat ci-joint.",
+    "nextSteps": "Prochaines étapes",
+    "steps": [
+      "Lisez les conditions générales",
+      "Signez le contrat",
+      "Renvoyez-nous l’exemplaire signé",
+      "Effectuez le paiement"
+    ],
+    "questions": "Pour toute question, n’hésitez pas à nous écrire.",
+    "lookingForward": "Nous avons hâte de vous accueillir !",
+    "bestRegards": "Bien cordialement",
+    "team": "L’équipe {company}",
+    "yourTeam": "Votre équipe de voyage",
+    "party": {
+      "adults": {
+        "one": "{n} adulte",
+        "other": "{n} adultes"
+      },
+      "children": {
+        "one": "{n} enfant",
+        "other": "{n} enfants"
+      },
+      "underOne": "moins de 1 an"
+    }
+  },
+  "terms": {
+    "countries": {
+      "Egypt": "Égypte",
+      "Jordan": "Jordanie",
+      "Morocco": "Maroc",
+      "Turkey": "Turquie",
+      "Spain": "Espagne",
+      "Japan": "Japon"
+    },
+    "laws": {
+      "egyptian law": "le droit égyptien",
+      "spanish law": "le droit espagnol",
+      "jordanian law": "le droit jordanien",
+      "moroccan law": "le droit marocain",
+      "japanese law": "le droit japonais",
+      "the laws of england and wales": "le droit de l’Angleterre et du pays de Galles"
+    },
+    "depositOnArrival": "Un acompte de {p} % est demandé à la réservation pour la garantir. Le solde est à régler à l’arrivée à destination ({country}).",
+    "depositBeforeStart": "Un acompte de {p} % est demandé à la réservation pour la garantir. Le solde est à régler avant le début du voyage.",
+    "inclusions": [
+      "Transport privé tout au long du voyage, y compris tous les transferts aéroport",
+      "Guide privé et agréé pour les visites",
+      "Entrées de tous les sites indiqués",
+      "Hébergement selon l’itinéraire",
+      "Vols intérieurs selon l’itinéraire",
+      "Repas selon l’itinéraire",
+      "Toutes les taxes et tous les frais de service"
+    ],
+    "exclusions": [
+      "Vols internationaux",
+      "Repas non indiqués dans l’itinéraire",
+      "Pourboires pour votre guide (appréciés, mais non obligatoires)",
+      "Assurance voyage",
+      "Dépenses personnelles",
+      "Frais de visa (le cas échéant)",
+      "Activités en option non mentionnées dans l’itinéraire"
+    ],
+    "cancellation45Days": "Les annulations reçues 45 jours avant la date du voyage sont remboursées intégralement.",
+    "cancellation44to30Days": "Les annulations reçues entre 44 et 30 jours avant la date du voyage entraînent des frais d’annulation de 15 %.",
+    "cancellation29to15Days": "Les annulations reçues entre 29 et 15 jours avant la date du voyage entraînent des frais d’annulation de 40 %.",
+    "cancellation14to0Days": "Les annulations reçues entre 14 et 0 jours avant la date du voyage entraînent des frais d’annulation de 100 %.",
+    "flightCancellation": "L’annulation de tout billet (intérieur et/ou international) entraîne des frais de 50 % du prix du vol dès le premier jour de la réservation.",
+    "noShowPolicy": "Les clients qui ne se présentent pas au départ sans avoir prévenu perdent 100 % du prix du voyage.",
+    "forceMajeure": "En cas d’annulation pour force majeure (catastrophes naturelles, instabilité politique, restrictions liées à une pandémie, etc.), le Prestataire recherchera avec les clients un report des dates ou un avoir pour un voyage ultérieur, selon les conditions des fournisseurs.",
+    "specialNotes": "Sécurité et confort : assistance dans tous les aéroports, équipes de confiance vérifiées et assistance WhatsApp 24 h/24.\nÀ noter : eau en bouteille chaque jour et restaurants choisis pour leur propreté et leur hygiène.",
+    "domesticTickets": "Les billets de vols intérieurs sont la seule partie du voyage non remboursable dès le premier jour.",
+    "accommodationOnly": "Les frais d’annulation s’appliquent uniquement à la partie hébergement.",
+    "provider": "le Prestataire",
+    "documentsTo": " (destination : {country})",
+    "standard": [
+      {
+        "title": "Confirmation de la réservation",
+        "text": [
+          "Le présent contrat engage les parties dès réception, par {provider}, de l’acompte demandé et du contrat signé."
+        ]
+      },
+      {
+        "title": "Documents de voyage",
+        "text": [
+          "Il appartient aux clients de disposer de passeports, de visas et de tout document de santé en cours de validité nécessaires au voyage{to}."
+        ]
+      },
+      {
+        "title": "Santé et sécurité",
+        "text": [
+          "Les clients doivent signaler tout problème de santé pouvant avoir une incidence sur leur participation aux activités du voyage",
+          "Une assurance voyage est vivement recommandée et peut être obligatoire",
+          "Les clients participent à toutes les activités sous leur propre responsabilité"
+        ]
+      },
+      {
+        "title": "Modifications de l’itinéraire",
+        "text": [
+          "L’itinéraire peut être modifié par {provider} en raison de circonstances indépendantes de sa volonté. Tout sera mis en œuvre pour proposer des solutions de valeur équivalente. Les activités manquées pour des raisons personnelles ne sont pas remboursées."
+        ]
+      },
+      {
+        "title": "Limitation de responsabilité",
+        "text": [
+          "La responsabilité assumée par {provider} est limitée au prix du voyage réservé. Nous ne répondons pas des retards, annulations ou modifications dus à des prestataires tiers."
+        ]
+      },
+      {
+        "title": "Règlement des litiges",
+        "text": [
+          "Tout litige découlant du présent contrat sera réglé par arbitrage selon le droit du pays où le Prestataire est enregistré."
+        ]
+      },
+      {
+        "title": "Protection des données",
+        "text": [
+          "Les données du client sont utilisées uniquement pour fournir les prestations du voyage et sont traitées conformément à la réglementation applicable en matière de protection de la vie privée."
+        ]
+      }
+    ],
+    "disputeWithLaw": "Tout litige découlant du présent contrat sera réglé par arbitrage selon {law}.",
+    "lawNote": "Le présent contrat est régi par {law}, et tout litige relève de la compétence des tribunaux correspondants.",
+    "lawNoteNone": "Le présent contrat est régi par le droit du pays où le Prestataire est enregistré.",
+    "toBeConfirmed": "À confirmer"
+  }
+}

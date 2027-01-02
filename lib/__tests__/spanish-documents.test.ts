@@ -40,8 +40,8 @@ describe('invoice and receipt wording', () => {
   })
 
   it('a language without document words gets the whole document in English', () => {
-    expect(documentText('fr').language).toBe('en')
-    expect(documentText('fr').money(1000, 'EUR')).toBe(documentText('en').money(1000, 'EUR'))
+    expect(documentText('de').language).toBe('en')
+    expect(documentText('de').money(1000, 'EUR')).toBe(documentText('en').money(1000, 'EUR'))
   })
 
   it('says the sentences the app saved in Spanish, and leaves typed ones alone', () => {
