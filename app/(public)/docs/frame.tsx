@@ -20,7 +20,7 @@ import {
 // and it had dropped the Integrations entry).
 import { CATEGORIES } from './toc'
 
-import { sitePath, siteEnglishPath, SITE_LANGUAGES, type SiteLanguage } from '@/lib/site/paths'
+import { siteEnglishPath, siteOtherLanguages, sitePath, type SiteLanguage } from '@/lib/site/paths'
 
 export interface DocFrameLabels {
   categories: Record<string, string>
@@ -44,10 +44,7 @@ export function DocsFrame({
   const to = (path: string) => sitePath(path, language)
   // This page in the other languages: its own copy where there is one.
   const english = siteEnglishPath(pathname)
-  const others = (Object.keys(SITE_LANGUAGES) as SiteLanguage[])
-    .filter(l => l !== language)
-    .map(l => ({ language: l, name: SITE_LANGUAGES[l].name, href: sitePath(english, l) }))
-    .filter(o => o.language === 'en' || o.href !== english)
+  const others = siteOtherLanguages(english, language)
 
   const isHub = english === '/docs'
 

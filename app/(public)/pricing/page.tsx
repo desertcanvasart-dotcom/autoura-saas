@@ -27,10 +27,10 @@ import { s, SiteLanguageLinks, useSite } from '@/lib/site/words'
 // Tiers without a published price render "Talk to us" rather than a number.
 // That is driven by tier.publiclyPriced — flipping one boolean publishes it.
 
-// Spain writes 1500 $ and 12 000; English keeps the visitor's own grouping.
-const NUMBERS: Record<string, string | undefined> = { es: 'es-ES' }
+// Spain writes 1500 $ and 12 000, France 1 500 $; English keeps the visitor's own grouping.
+const NUMBERS: Record<string, string | undefined> = { es: 'es-ES', fr: 'fr-FR' }
 const formatMoney = (n: number, language = 'en') =>
-  language === 'es' ? `${n.toLocaleString(NUMBERS.es)} $` : `$${n.toLocaleString()}`
+  NUMBERS[language] ? `${n.toLocaleString(NUMBERS[language])} $` : `$${n.toLocaleString()}`
 
 /** null means unlimited, everywhere in the config. */
 const formatLimit = (v: Limit, language = 'en') => (v === null ? s('Unlimited') : v.toLocaleString(NUMBERS[language]))

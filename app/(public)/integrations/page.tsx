@@ -269,7 +269,7 @@ export default function IntegrationsPage() {
             </Link>
 
             {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center gap-8">
+            <div className="hidden lg:flex items-center gap-8">
               <Link href={to('/#features')} className="text-sm text-stone-600 hover:text-stone-900 transition-colors">{w("Features")}</Link>
               <Link href={to('/#how-it-works')} className="text-sm text-stone-600 hover:text-stone-900 transition-colors">{w("How It Works")}</Link>
               <Link href={to('/integrations')} className="text-sm text-[#647C47] font-medium">{w("Integrations")}</Link>
@@ -285,7 +285,7 @@ export default function IntegrationsPage() {
             {/* Mobile Menu Button */}
             <button 
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-stone-600 hover:text-stone-900"
+              className="lg:hidden p-2 text-stone-600 hover:text-stone-900"
             >
               {mobileMenuOpen ? <XIcon className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -293,7 +293,7 @@ export default function IntegrationsPage() {
 
           {/* Mobile Navigation */}
           {mobileMenuOpen && (
-            <div className="md:hidden pt-4 pb-2 border-t border-stone-200 mt-4 space-y-3">
+            <div className="lg:hidden pt-4 pb-2 border-t border-stone-200 mt-4 space-y-3">
               <Link href={to('/#features')} className="block text-sm text-stone-600 hover:text-stone-900 py-2">{w("Features")}</Link>
               <Link href={to('/#how-it-works')} className="block text-sm text-stone-600 hover:text-stone-900 py-2">{w("How It Works")}</Link>
               <Link href={to('/integrations')} className="block text-sm text-[#647C47] font-medium py-2">{w("Integrations")}</Link>

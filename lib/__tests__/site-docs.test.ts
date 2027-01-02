@@ -16,7 +16,10 @@ const english = (href: string) => join(ROOT, 'app/(public)', href, 'page.tsx')
 const copy = (language: string, href: string) => join(ROOT, 'app/(public)', language, href, 'page.tsx')
 const mark = (file: string) => createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 12)
 
-describe.each(Object.keys(SITE_DOCS) as Array<Exclude<SiteLanguage, 'en'>>)('the help pages in %s', language => {
+/** A language joins once its contents page is written. */
+const WITH_DOCS = (Object.keys(SITE_DOCS) as Array<Exclude<SiteLanguage, 'en'>>).filter(l => SITE_DOCS[l].length > 0)
+
+describe.each(WITH_DOCS)('the help pages in %s', language => {
   const pages = SITE_DOCS[language].filter(href => href !== '/docs')
   const list = docList(language)!
 

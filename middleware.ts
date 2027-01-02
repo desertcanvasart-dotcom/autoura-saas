@@ -296,8 +296,8 @@ export async function middleware(request: NextRequest) {
   const publicRoutes = [
     '/', '/login', '/signup', '/forgot-password', '/reset-password', '/invite/accept',
     '/about', '/contact', '/demo', '/docs', '/integrations', '/pricing', '/privacy', '/terms',
-    // The public site in Spanish (lib/site/paths.ts): /es, /es/pricing.
-    '/es',
+    // The public site in Spanish and French (lib/site/paths.ts): /es, /es/pricing.
+    '/es', '/fr',
     // Meta's data deletion instructions page (App settings › Basic).
     '/data-deletion',
     // The product blog (/blog, /blog/<slug>): published posts only, read

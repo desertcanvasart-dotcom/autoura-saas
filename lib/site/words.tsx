@@ -6,7 +6,7 @@
 // page under /es is handed its list by its route instead of fetching it.
 
 import { createContext, useContext, useMemo } from 'react'
-import { SITE_LANGUAGES, sitePath, type SiteLanguage } from './paths'
+import { siteOtherLanguages, sitePath, type SiteLanguage } from './paths'
 
 type Vars = Record<string, string | number>
 
@@ -28,9 +28,7 @@ function words(language: SiteLanguage, list: Record<string, string>, path: strin
     language,
     w: (english, vars) => fill(list[english] ?? english, vars),
     to: p => sitePath(p, language),
-    others: (Object.keys(SITE_LANGUAGES) as SiteLanguage[])
-      .filter(l => l !== language)
-      .map(l => ({ language: l, name: SITE_LANGUAGES[l].name, href: sitePath(path, l) })),
+    others: siteOtherLanguages(path, language),
   }
 }
 

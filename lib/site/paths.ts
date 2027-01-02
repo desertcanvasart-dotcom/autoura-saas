@@ -5,6 +5,7 @@
 export const SITE_LANGUAGES = {
   en: { name: 'English', locale: 'en_US' },
   es: { name: 'Español', locale: 'es_ES' },
+  fr: { name: 'Français', locale: 'fr_FR' },
 } as const
 
 export type SiteLanguage = keyof typeof SITE_LANGUAGES
@@ -12,6 +13,7 @@ export type SiteLanguage = keyof typeof SITE_LANGUAGES
 /** The English addresses of the pages each other language has. Add a page here when its list is written. */
 export const SITE_PAGES: Record<Exclude<SiteLanguage, 'en'>, readonly string[]> = {
   es: ['/', '/pricing', '/about', '/contact', '/demo', '/integrations', '/blog'],
+  fr: ['/', '/pricing', '/about', '/contact', '/demo', '/integrations'],
 }
 
 /**
@@ -74,6 +76,7 @@ export const SITE_DOCS: Record<Exclude<SiteLanguage, 'en'>, readonly string[]> =
     '/docs/ai-team',
     '/docs/ai-agents',
   ],
+  fr: [],
 }
 
 const has = (language: Exclude<SiteLanguage, 'en'>, page: string) =>
@@ -99,6 +102,12 @@ export function siteAlternates(path: string): Record<string, string> | undefined
   if (!others.length) return undefined
   return { en: path, ...Object.fromEntries(others.map(l => [l, sitePath(path, l)])), 'x-default': path }
 }
+
+/** The other languages a page exists in, for the language links in its footer. `path` is its English address. */
+export const siteOtherLanguages = (path: string, language: SiteLanguage): Array<{ language: SiteLanguage; name: string; href: string }> =>
+  (Object.keys(SITE_LANGUAGES) as SiteLanguage[])
+    .filter(l => l !== language && (l === 'en' || has(l, path)))
+    .map(l => ({ language: l, name: SITE_LANGUAGES[l].name, href: sitePath(path, l) }))
 
 /** The English address of a page given in any language ('/es/docs/clients' → '/docs/clients'). */
 export function siteEnglishPath(pathname: string): string {

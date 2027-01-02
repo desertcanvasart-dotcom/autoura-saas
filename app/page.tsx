@@ -254,6 +254,11 @@ const testimonials = [
 
 const CTA = s('Apply for the Assisted Pilot')
 
+// The full menu bar shows only where it fits (about 940 px in English, 1,000
+// in Spanish, 1,130 in French); narrower screens get the menu button.
+const MENU = { bar: 'hidden lg:flex gap-5 xl:gap-8', button: 'lg:hidden' }
+const LONG_MENU: typeof MENU = { bar: 'hidden xl:flex gap-6', button: 'xl:hidden' }
+
 function ScreenImage({ screen, className = '', eager = false }: { screen: Screen; className?: string; eager?: boolean }) {
   const { w } = useSite('/')
   return (
@@ -292,6 +297,7 @@ function StepScreens({ step }: { step: Step }) {
 export default function AutouraHomepage() {
   const site = useSite('/')
   const { w, to } = site
+  const menu = site.language === 'fr' ? LONG_MENU : MENU
   const [isLoaded, setIsLoaded] = useState(false)
   const router = useRouter()
   const supabase = createClient()
@@ -355,7 +361,7 @@ export default function AutouraHomepage() {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-5 xl:gap-8 whitespace-nowrap">
+          <div className={`${menu.bar} items-center whitespace-nowrap`}>
             <a href="#features" className="text-sm font-medium text-[#555] hover:text-[#111710] transition-colors">{w('Features')}</a>
             <a href="#how-it-works" className="text-sm font-medium text-[#555] hover:text-[#111710] transition-colors">{w('How It Works')}</a>
             <Link href={to('/pricing')} className="text-sm font-medium text-[#555] hover:text-[#111710] transition-colors">{w('Pricing')}</Link>
@@ -377,7 +383,7 @@ export default function AutouraHomepage() {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? w('Close menu') : w('Open menu')}
             aria-expanded={mobileMenuOpen}
-            className="md:hidden p-2 text-stone-600 hover:text-stone-900"
+            className={`${menu.button} p-2 text-stone-600 hover:text-stone-900`}
           >
             {mobileMenuOpen ? <XIcon className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -385,7 +391,7 @@ export default function AutouraHomepage() {
 
         {/* Mobile Navigation */}
         {mobileMenuOpen && (
-          <div className="md:hidden px-6 pt-4 pb-2 border-t border-[#D6D2CA] space-y-3">
+          <div className={`${menu.button} px-6 pt-4 pb-2 border-t border-[#D6D2CA] space-y-3`}>
             <a href="#features" className="block text-sm text-[#555] hover:text-[#111710] py-2">{w('Features')}</a>
             <a href="#how-it-works" className="block text-sm text-[#555] hover:text-[#111710] py-2">{w('How It Works')}</a>
             <Link href={to('/pricing')} className="block text-sm text-[#555] hover:text-[#111710] py-2">{w('Pricing')}</Link>
