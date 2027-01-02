@@ -60,8 +60,8 @@ function nameFor(days: PlanDay[], language: PlanLanguage): string {
   if (language === 'en') return suggestedName(days)
   const w = planWords(language)
   const cities = planCities(days)
-  const where = cities.length <= 1 ? (cities[0] ?? w.trip) : `${cities.slice(0, -1).join(', ')}${w.and}${cities[cities.length - 1]}`
-  return days.length ? `${where}, ${w.days(days.length)}` : where
+  const where = cities.length <= 1 ? (cities[0] ?? w.trip) : `${cities.slice(0, -1).join(w.comma)}${w.and}${cities[cities.length - 1]}`
+  return days.length ? `${where}${w.comma}${w.days(days.length)}` : where
 }
 
 export const firstNameOf = (full: string | null | undefined): string | null => {
@@ -87,7 +87,8 @@ export function makeSnapshot(plan: {
     startDate: plan.start_date,
     hotelLevel: hotelLevelLabel === planWords('en').noHotels ? planWords(language).noHotels : hotelLevelLabel,
     party: partyText(plan.adults, plan.child_ages, language),
-    firstName: firstNameOf(plan.client_name),
+    // Japanese greets by the whole name: 様 follows it.
+    firstName: language === 'ja' ? plan.client_name?.trim() || null : firstNameOf(plan.client_name),
     days,
     ...(all.length > 1 ? { options: all } : {}),
     ...(language === 'en' ? {} : { language }),
@@ -151,7 +152,7 @@ export function snapshotFacts(s: PlanSnapshot): Array<{ label: string; value: st
       : { label: w.fDates, value: n > 1 && last ? w.dates(planDate(s.startDate, w), planDate(last, w)) : planDate(s.startDate, w) })
   }
   const cities = planCities(all.flatMap(o => o.days))
-  if (cities.length) out.push({ label: w.fPlaces, value: cities.join(', ') })
+  if (cities.length) out.push({ label: w.fPlaces, value: cities.join(w.comma) })
   if (s.party) out.push({ label: w.fTravellers, value: s.party })
   if (s.hotelLevel) out.push({ label: w.fHotels, value: s.hotelLevel })
   return out

@@ -11,6 +11,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { requireAuth } from '@/lib/supabase-server'
 import { uploadShareablePdf } from '@/lib/storage/shareable-pdf'
 import { createClient } from '@supabase/supabase-js'
+import { ownWords } from '@/lib/pdf/jspdf-font'
 import { generateInvoicePDF } from '@/lib/invoice-pdf-generator'
 import { checkAmountDeliverable } from '@/lib/pricing-guards'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
@@ -28,7 +29,7 @@ async function invoicePdfBytes(invoice: any, senderTenant: SenderTenant | null, 
   const company = { ...identityFromTenant(senderTenant), logoDataUrl }
   // The letterhead's own text (address, footer, tagline) counts too: a
   // Japanese address was drawn in Helvetica when only the invoice was checked.
-  const pdf = generateInvoicePDF(invoice, company, await serverPdfFontFor(invoice, identityFromTenant(senderTenant)), language)
+  const pdf = generateInvoicePDF(invoice, company, await serverPdfFontFor(invoice, identityFromTenant(senderTenant), ownWords(language)), language)
   return new Uint8Array(pdf.output('arraybuffer'))
 }
 

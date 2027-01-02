@@ -8,7 +8,7 @@
 // booked. The operator reviews (and can edit) the text before it goes.
 // Pure, so tested.
 
-import { bookingMessageWords, labelColon } from '@/lib/customer-language/booking-message-words'
+import { bookingMessageWords, greetingName, labelColon } from '@/lib/customer-language/booking-message-words'
 import type { ContractLanguage } from '@/lib/customer-language/contract-words'
 import { LOCALES } from '@/lib/customer-language/locales'
 
@@ -54,7 +54,7 @@ function translatedPickup(m: PickupMessageInput, own: DayWords, locale: string):
   const colon = labelColon(m.language)
   const d = new Date(`${m.date.slice(0, 10)}T00:00:00Z`)
   const date = Number.isNaN(d.getTime()) ? m.date : d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-  const lines = [own.hello(m.clientName?.trim().split(/\s+/)[0] ?? ''), '', own.pickupIntro(date, m.dayNumber, m.tripName?.trim() ?? ''), '']
+  const lines = [own.hello(greetingName(m.clientName, m.language)), '', own.pickupIntro(date, m.dayNumber, m.tripName?.trim() ?? ''), '']
   lines.push(`🕐 ${own.pickupTime}${colon}${m.time?.trim() || own.toConfirm}`)
   lines.push(`📍 ${own.pickupPoint}${colon}${m.place?.trim() || own.toConfirm}`)
   if (m.airport?.name?.trim()) lines.push(`🛬 ${own.atAirport}${colon}${person(m.airport)}`)

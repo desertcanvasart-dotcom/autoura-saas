@@ -3,7 +3,7 @@
 // ============================================
 // As for quotes and trip plans: each sentence is translated once per company,
 // read and approved by staff, and kept by its text. The share page, the PDF
-// and the messages go out in Spanish or French only when every sentence is approved;
+// and the messages go out in the customer's language only when every sentence is approved;
 // until then the customer gets all of it in English.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -96,7 +96,7 @@ async function tripTexts(db: SupabaseClient, tenantId: string, itineraryId: stri
 }
 
 export interface ItineraryLanguage {
-  /** The customer's language; the itinerary is written in English, Spanish or French. */
+  /** The customer's language; the itinerary is written in English or one of the contract's languages. */
   language: ContractLanguage
   items: TranslationItem[]
   ready: boolean

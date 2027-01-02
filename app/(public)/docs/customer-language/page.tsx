@@ -112,7 +112,7 @@ export default function CustomerLanguageDocPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Good to Know</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li>Customer quotes only. Partner (B2B) quotes and rate sheets stay in English</li>
-          <li>Invoices, receipts, contracts, itineraries and trip plans can be in Spanish or French; in any other language they are in English</li>
+          <li>Invoices, receipts, contracts, itineraries and trip plans can be in Spanish, French or Japanese; in any other language they are in English</li>
           <li>The words Autoura prints itself were drafted with AI and are being read by native speakers. If a word reads oddly in your customers&rsquo; language, tell us</li>
         </ul>
       </section>

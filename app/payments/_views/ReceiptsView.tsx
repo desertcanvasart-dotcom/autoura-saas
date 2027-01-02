@@ -4,6 +4,7 @@ import { usePaymentWords } from '@/app/payments/usePaymentWords'
 import { loadDocumentLanguage } from '@/lib/customer-language/document-language'
 import { createClient } from '@/app/supabase'
 import { receiptNumberFor } from '@/lib/receipt-number'
+import { ownWords } from '@/lib/pdf/jspdf-font'
 import { browserPdfFontFor } from '@/lib/pdf/jspdf-font-browser'
 import { identityFromTenant, fetchLogoDataUrl } from '@/lib/company-identity'
 import { useTenant } from '@/app/contexts/TenantContext'
@@ -169,6 +170,7 @@ export default function ReceiptsPage() {
       const receiptNumber = receiptNumberFor(payment)
 
       const { downloadReceiptPDF } = await import('@/lib/receipt-pdf-generator')
+      const language = await loadDocumentLanguage(createClient(), tenant?.id, payment.source === 'itinerary' ? { itineraryId: payment.source_id } : { invoiceId: payment.source_id })
       downloadReceiptPDF({
         receiptNumber,
         invoiceNumber: payment.source_reference,
@@ -186,8 +188,7 @@ export default function ReceiptsPage() {
         client_name: payment.client_name,
         total_amount: payment.amount,
         currency: payment.currency
-      }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(payment, identityFromTenant(tenant)),
-        await loadDocumentLanguage(createClient(), tenant?.id, payment.source === 'itinerary' ? { itineraryId: payment.source_id } : { invoiceId: payment.source_id }))
+      }, { ...identityFromTenant(tenant), logoDataUrl: await fetchLogoDataUrl(tenant?.logo_url) }, await browserPdfFontFor(payment, identityFromTenant(tenant), ownWords(language)), language)
     } catch (error) {
       console.error('Error downloading receipt:', error)
       showToast('error', t('Failed to download receipt'))

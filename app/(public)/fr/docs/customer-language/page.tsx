@@ -1,4 +1,4 @@
-// French copy of app/(public)/docs/customer-language/page.tsx. English as of: b4e239a40376
+// French copy of app/(public)/docs/customer-language/page.tsx. English as of: 2a6ed07d11b8
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -114,7 +114,7 @@ export default function CustomerLanguageDocPage() {
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Bon à savoir</h2>
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li>Seulement pour les devis des clients. Les devis et les grilles de tarifs des partenaires (B2B) restent en anglais</li>
-          <li>Les factures, les reçus, les contrats, les itinéraires et les programmes de voyage peuvent être en espagnol ou en français ; pour toute autre langue, ils sont en anglais</li>
+          <li>Les factures, les reçus, les contrats, les itinéraires et les programmes de voyage peuvent être en espagnol, en français ou en japonais ; pour toute autre langue, ils sont en anglais</li>
           <li>Les mots qu’Autoura imprime lui-même ont été préparés avec l’IA et sont en cours de relecture par des personnes dont c’est la langue maternelle. Si un mot sonne mal dans la langue de vos clients, dites-le-nous</li>
         </ul>
       </section>

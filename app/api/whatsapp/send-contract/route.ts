@@ -10,6 +10,7 @@ import { sendWhatsAppMessage } from '@/lib/whatsapp'
 import { requireAuth, createAdminClient } from '@/lib/supabase-server'
 import { uploadShareablePdf } from '@/lib/storage/shareable-pdf'
 import { contractNumber, contractDestinations } from '@/lib/contract-facts'
+import { ownWords } from '@/lib/pdf/jspdf-font'
 import { generateContractPDF } from '@/lib/contract-pdf-generator'
 import { identityFromTenant } from '@/lib/company-identity'
 import { checkPublicHttpUrl } from '@/lib/ssrf-guard'
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
       terms: edits,
     }
 
-    const pdfBytes = await generateContractPDF({ ...contractData, font: await serverPdfFontFor(contractData) })
+    const pdfBytes = await generateContractPDF({ ...contractData, font: await serverPdfFontFor(contractData, ownWords(language)) })
 
     // Upload to Supabase Storage
 

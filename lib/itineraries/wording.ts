@@ -25,6 +25,9 @@ const fold = (s: string) => s.replace(/\s+/g, ' ').trim()
 const ROAD = /^About (.+?) (each way )?by road from (.+)$/
 const PARTY = /^(\d+) adults?(?:, (\d+) child(?:ren)?(?: \((.+)\))?)?$/
 
+/** "3h30", "2h", "45 min" → 3時間30分, 2時間, 45分. */
+const japaneseTime = (time: string) => time.replace(/(\d+)h(\d+)?/, (_, h, min) => `${h}時間${min ? `${Number(min)}分` : ''}`).replace(/(\d+) min/, '$1分')
+
 /** The city a road line leaves from. */
 export const roadPlace = (line: string | null | undefined) => line?.match(ROAD)?.[3] ?? null
 
@@ -47,7 +50,7 @@ export function sayer(w?: TripWording | null) {
     /** "About 3h30 by road from Luxor". */
     road: (s: string) => {
       const m = w && s.match(ROAD)
-      return m ? phrase(m[2] ? 'About {time} each way by road from {place}' : 'About {time} by road from {place}', { time: m[1], place: say(m[3]) }) : s
+      return m ? phrase(m[2] ? 'About {time} each way by road from {place}' : 'About {time} by road from {place}', { time: w.language === 'ja' ? japaneseTime(m[1]) : m[1], place: say(m[3]) }) : s
     },
     /** "2 adults, 1 child (7)". */
     party: (s: string) => {
@@ -55,8 +58,8 @@ export function sayer(w?: TripWording | null) {
       if (!m) return s
       const some = (n: string, one: string, many: string) => phrase(n === '1' ? one : many, { n })
       return some(m[1], '{n} adult', '{n} adults')
-        + (m[2] ? `, ${some(m[2], '{n} child', '{n} children')}` : '')
-        + (m[3] ? ` (${m[3].replace(/under 1/g, () => phrase('under 1'))})` : '')
+        + (m[2] ? `${w?.language === 'ja' ? '、' : ', '}${some(m[2], '{n} child', '{n} children')}` : '')
+        + (m[3] ? ` (${(w?.language === 'ja' ? m[3].replace(/\b(?<!under )\d+/g, '$&歳').replace(/, /g, '、') : m[3]).replace(/under 1/g, () => phrase('under 1'))})` : '')
     },
     money: moneyIn(w?.language ?? 'en'),
   }
