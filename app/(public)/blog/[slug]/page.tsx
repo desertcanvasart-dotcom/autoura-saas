@@ -49,7 +49,7 @@ export default async function BlogPostPage({ params }: Props) {
   const t = blogWords(post.language)
 
   return (
-    <div className="min-h-screen bg-[#F5F3EF]">
+    <div lang={post.language} data-page-language={post.language} className="min-h-screen bg-[#F5F3EF]">
       <BlogHeader adminHref={admin ? `/super-admin/blog/${post.id}` : null} adminLabel={t.editPost} language={post.language} />
 
       <JsonLd data={postJsonLd(post)} />

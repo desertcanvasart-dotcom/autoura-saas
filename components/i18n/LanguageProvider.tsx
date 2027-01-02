@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { useAuth } from '@/app/contexts/AuthContext'
 import { useTenant } from '@/app/contexts/TenantContext'
 import { createClient } from '@/app/supabase'
@@ -137,9 +138,13 @@ export function LanguageProvider({ enabled, pageLanguage = 'en', children }: { e
     return () => { live = false }
   }, [wanted])
 
+  // A page that is not at a language's own address but is written in one (a
+  // blog post) names it on its outer element; read again on each new page.
+  const pathname = usePathname()
   useEffect(() => {
-    document.documentElement.lang = enabled ? current.language : pageLanguage
-  }, [enabled, current.language, pageLanguage])
+    const named = document.querySelector('[data-page-language]')?.getAttribute('data-page-language')
+    document.documentElement.lang = enabled ? current.language : (named || pageLanguage)
+  }, [enabled, current.language, pageLanguage, pathname])
 
   // Each title this screen translated, to put the English back with the language.
   const titles = useRef(new Map<string, string>())
