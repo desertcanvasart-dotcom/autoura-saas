@@ -127,7 +127,7 @@ export default function TasksDeparturesPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Tour Departures</h3>
         <p className="text-gray-600">
-          Pick a tour or an itinerary from <strong>Select a tour or itinerary&hellip;</strong>. For a tour, the calendar shows its departures in the month, with the days each one runs; click a date for <strong>Departures on &hellip;</strong> with the seats booked and left. For an itinerary, it marks the trip&apos;s start and each of its days.
+          Pick a tour or an itinerary from the menu that opens on <strong>All departures</strong>. For a tour, the calendar shows its departures in the month, with the days each one runs; click a date for <strong>Departures on &hellip;</strong> with the seats booked and left. For an itinerary, it marks the trip&apos;s start and each of its days.
         </p>
       </section>
 

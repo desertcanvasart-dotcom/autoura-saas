@@ -98,6 +98,7 @@
   "Aging": "Ancienneté",
   "No outstanding invoices": "Aucune facture impayée",
   "Showing {from} to {to} of {total}": "{from} à {to} sur {total}",
+  "{rest} (upgrade)": "{rest} (surclassement)",
   "© {year} Autoura Operations System": "© {year} Autoura Operations System",
   "Unknown Client": "Client inconnu",
   "Create Standard Invoice": "Créer une facture standard",

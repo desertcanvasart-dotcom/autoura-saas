@@ -95,7 +95,7 @@ export default function ClientsPage() {
         </p>
         <DocScreenshot src="/docs/clients/new-client-wizard.webp" alt="New Client wizard on the Basic Info step, showing First Name, Last Name, nationality, and passport type fields" />
         <Tip>
-          From a WhatsApp chat, <strong>Create</strong> in the conversation header opens this form with the phone filled
+          From a WhatsApp chat, <strong>Add as client</strong> in the conversation header opens this form with the phone filled
           in and WhatsApp as the lead source, and links the chat to the new client when you save.
         </Tip>
       </section>

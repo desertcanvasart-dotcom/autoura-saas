@@ -1,4 +1,4 @@
-// French copy of app/(public)/docs/invoices-payments/page.tsx. English as of: e47a8df01663
+// French copy of app/(public)/docs/invoices-payments/page.tsx. English as of: e23c5ea9e559
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ScreenshotPlaceholder, Tip, DocScreenshot } from '@/app/(public)/docs/layout'

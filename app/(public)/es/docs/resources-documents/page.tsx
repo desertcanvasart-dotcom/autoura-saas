@@ -1,4 +1,4 @@
-// Spanish copy of app/(public)/docs/resources-documents/page.tsx. English as of: f0ac795401c8
+// Spanish copy of app/(public)/docs/resources-documents/page.tsx. English as of: 14540aa3c7e9
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -65,7 +65,7 @@ export default function ResourcesDocumentsPage() {
           </table>
         </div>
         <p className="text-gray-600 mb-3">
-          Los servicios se agrupan por proveedor; un servicio que no tiene ninguno se agrupa por tipo y lugar («Cairo Transportation»). Las propinas, el agua, los vuelos y las tasas de servicio no van en ningún documento. Al generar de nuevo solo se crea lo que falta, y un viaje sin un precio que se pueda entregar no puede generar documentos.
+          Los servicios se agrupan por proveedor; un servicio que no tiene ninguno se agrupa por tipo y lugar («Cairo Transportation»). Las propinas, el agua, los vuelos y las tasas de servicio no van en ningún documento. Al generar de nuevo se crea lo que falta y se ponen al día los borradores que nadie ha editado, y un viaje sin un precio que se pueda entregar no puede generar documentos.
         </p>
       </section>
 
@@ -78,7 +78,7 @@ export default function ResourcesDocumentsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li>Agrupados por viaje, con <strong>Mostrar solo estos</strong> y <strong>Abrir itinerario &rarr;</strong></li>
           <li>Tarjetas de Total, Borradores, Enviados, Confirmados y Completados; botones de tipo; <strong>Busca por n.º de documento, proveedor o cliente&hellip;</strong> y un filtro de estado</li>
-          <li>Un viaje cuyos documentos van por detrás de sus servicios lo dice: <em>«N documentos aún no se han generado»</em> (<strong>Generar los que faltan</strong>) o <em>«N documentos ya no coinciden con el viaje»</em></li>
+          <li>Con un solo viaje en pantalla, se indican los documentos que van por detrás de sus servicios: <em>«Los documentos no están al día con el viaje»</em> (<strong>Actualizar documentos</strong> crea, actualiza o cancela los borradores que nadie ha editado) o <em>«N documentos ya no coinciden con el viaje»</em> (los editados o enviados, que nunca se cambian solos)</li>
           <li>En cada uno: <strong>Ver</strong>, <strong>Editar</strong> y el paso siguiente (<strong>Marcar como enviado</strong>, <strong>Marcar como confirmado</strong>, <strong>Marcar como completado</strong>) o <strong>Volver a borrador</strong>. <strong>Eliminar</strong> es cosa de responsables y administradores.</li>
         </ul>
         <p className="text-gray-600 mb-3">

@@ -83,7 +83,7 @@ export default function BlockedNumbersCard() {
           {blocked.map(b => (
             <div key={b.id} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-900">{chatPhoneText(b.phone_number)}</p>
+                <p className="text-sm font-medium text-gray-900">{chatPhoneText(b.phone_number, t)}</p>
                 <p className="text-[11px] text-gray-500 truncate">
                   {t('Blocked {when}', { when: when(b.created_at) })}
                   {b.reason ? ` · ${b.reason}` : ''}

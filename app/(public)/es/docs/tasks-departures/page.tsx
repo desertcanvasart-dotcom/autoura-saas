@@ -1,4 +1,4 @@
-// Spanish copy of app/(public)/docs/tasks-departures/page.tsx. English as of: 99cff04fb170
+// Spanish copy of app/(public)/docs/tasks-departures/page.tsx. English as of: f369e343ea15
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -129,7 +129,7 @@ export default function TasksDeparturesPage() {
 
         <h3 className="text-lg font-medium text-gray-900 mt-6 mb-3">Salidas de tours</h3>
         <p className="text-gray-600">
-          Elige un tour o un itinerario en <strong>Selecciona un tour o un itinerario&hellip;</strong>. Para un tour, el calendario muestra sus salidas del mes, con los días que dura cada una; haz clic en una fecha para ver <strong>Salidas del &hellip;</strong> con las plazas reservadas y las que quedan. Para un itinerario, marca el inicio del viaje y cada uno de sus días.
+          Elige un tour o un itinerario en el menú que se abre en <strong>Todas las salidas</strong>. Para un tour, el calendario muestra sus salidas del mes, con los días que dura cada una; haz clic en una fecha para ver <strong>Salidas del &hellip;</strong> con las plazas reservadas y las que quedan. Para un itinerario, marca el inicio del viaje y cada uno de sus días.
         </p>
       </section>
 

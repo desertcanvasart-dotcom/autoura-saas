@@ -98,8 +98,8 @@ interface Conversation {
 }
 
 /** Their number, or their WhatsApp username when they did not share it. */
-const addressText = (c: { phone_number: string; wa_username?: string | null }) =>
-  chatPhone(c.phone_number) ?? (c.wa_username ? `@${c.wa_username} · ${chatPhoneText(c.phone_number)}` : chatPhoneText(c.phone_number))
+const addressText = (c: { phone_number: string; wa_username?: string | null }, t: (english: string) => string) =>
+  chatPhone(c.phone_number) ?? (c.wa_username ? `@${c.wa_username} · ${chatPhoneText(c.phone_number, t)}` : chatPhoneText(c.phone_number, t))
 
 interface Message {
   id: string
@@ -360,7 +360,7 @@ function DeleteConfirmationModal({
   isDeleting: boolean
 }) {
   const { t } = useI18n()
-  const displayName = conversation.client_name || conversation.clients?.full_name || addressText(conversation)
+  const displayName = conversation.client_name || conversation.clients?.full_name || addressText(conversation, t)
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -385,7 +385,7 @@ function DeleteConfirmationModal({
               </div>
               <div>
                 <p className="font-medium text-gray-900">{displayName}</p>
-                <p className="text-sm text-gray-500">{addressText(conversation)}</p>
+                <p className="text-sm text-gray-500">{addressText(conversation, t)}</p>
               </div>
             </div>
           </div>
@@ -848,7 +848,7 @@ export default function WhatsAppInboxPage() {
   // count it as unread until you clicked away and back.
   const selectedBlock = selectedConversation ? findBlocked(blockedNumbers.blocked, selectedConversation.phone_number) : null
 
-  const chatName = selectedConversation ? selectedConversation.client_name || selectedConversation.clients?.full_name || addressText(selectedConversation) : ''
+  const chatName = selectedConversation ? selectedConversation.client_name || selectedConversation.clients?.full_name || addressText(selectedConversation, t) : ''
 
   const toggleBlock = async () => {
     if (!selectedConversation || blockBusy) return
@@ -1228,7 +1228,7 @@ export default function WhatsAppInboxPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || addressText(conv)}</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">{conv.client_name || conv.clients?.full_name || addressText(conv, t)}</p>
                       <div className="flex items-center gap-1">
                         {conv.last_message_at && <span className="text-xs text-gray-500">{formatTime(conv.last_message_at)}</span>}
                         <button onClick={(e) => { e.stopPropagation(); setConversationToDelete(conv) }} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-opacity ml-1" title={t('Delete')}>
@@ -1241,7 +1241,7 @@ export default function WhatsAppInboxPage() {
                       {conv.unread_count > 0 && <span className="px-1.5 py-0.5 text-xs font-medium bg-[#25D366] text-white rounded-full">{conv.unread_count}</span>}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
-                      {(conv.client_name || conv.clients?.full_name) && <p className="text-xs text-gray-500 truncate">{addressText(conv)}</p>}
+                      {(conv.client_name || conv.clients?.full_name) && <p className="text-xs text-gray-500 truncate">{addressText(conv, t)}</p>}
                       {!conv.assigned_agent && <span className="text-xs text-gray-600 whitespace-nowrap">{t('Nobody yet', undefined, 'conversations')}</span>}
                     </div>
                   </div>
@@ -1270,9 +1270,9 @@ export default function WhatsAppInboxPage() {
                       </>
                     )}
                   </p>
-                  {(chatName !== addressText(selectedConversation) || selectedBlock) && (
+                  {(chatName !== addressText(selectedConversation, t) || selectedBlock) && (
                     <p className="truncate text-xs text-gray-500">
-                      {chatName !== addressText(selectedConversation) && addressText(selectedConversation)}
+                      {chatName !== addressText(selectedConversation, t) && addressText(selectedConversation, t)}
                       {selectedBlock && <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-xs font-medium"><Ban className="w-3 h-3" aria-hidden />{t('Blocked: new messages are ignored')}</span>}
                     </p>
                   )}

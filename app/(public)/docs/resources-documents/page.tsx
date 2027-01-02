@@ -63,7 +63,7 @@ export default function ResourcesDocumentsPage() {
           </table>
         </div>
         <p className="text-gray-600 mb-3">
-          Services are grouped by their supplier; a service with none is grouped by kind and place (&ldquo;Cairo Transportation&rdquo;). Tips, water, flights and service fees go on no document. Generating again makes only what is missing, and a trip without a deliverable price cannot generate.
+          Services are grouped by their supplier; a service with none is grouped by kind and place (&ldquo;Cairo Transportation&rdquo;). Tips, water, flights and service fees go on no document. Generating again makes what is missing and brings the drafts nobody has edited up to date, and a trip without a deliverable price cannot generate.
         </p>
       </section>
 
@@ -76,7 +76,7 @@ export default function ResourcesDocumentsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li>Grouped by trip, with <strong>Show only these</strong> and <strong>Open itinerary &rarr;</strong></li>
           <li>Cards for Total, Draft, Sent, Confirmed and Completed; type pills; <strong>Search by document #, supplier, client&hellip;</strong> and a status filter</li>
-          <li>A trip whose documents are behind its services says so: <em>&ldquo;N documents are not generated yet&rdquo;</em> (<strong>Generate missing</strong>) or <em>&ldquo;N documents no longer match the trip&rdquo;</em></li>
+          <li>With one trip shown, documents that are behind its services are listed: <em>&ldquo;The documents are not in step with the trip&rdquo;</em> (<strong>Sync documents</strong> creates, updates or cancels drafts nobody has edited) or <em>&ldquo;N documents no longer match the trip&rdquo;</em> (edited or sent ones, which are never changed for you)</li>
           <li>On each: <strong>View</strong>, <strong>Edit</strong>, and the next step &mdash; <strong>Mark as Sent</strong>, <strong>Mark as Confirmed</strong>, <strong>Mark as Completed</strong> &mdash; or <strong>Revert to Draft</strong>. <strong>Delete</strong> is for managers and admins.</li>
         </ul>
         <p className="text-gray-600 mb-3">

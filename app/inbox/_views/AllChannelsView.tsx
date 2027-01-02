@@ -423,7 +423,7 @@ export default function ConversationsPage() {
                       </h2>
                       <div className="flex items-center gap-3 text-sm text-gray-500">
                         {selectedConversation.contact_phone && (
-                          <span className="inline-flex items-center gap-1"><Smartphone className="w-4 h-4" /> {chatPhoneText(selectedConversation.contact_phone)}</span>
+                          <span className="inline-flex items-center gap-1"><Smartphone className="w-4 h-4" /> {chatPhoneText(selectedConversation.contact_phone, t)}</span>
                         )}
                         {selectedConversation.contact_email && (
                           <span className="inline-flex items-center gap-1"><Mail className="w-4 h-4" /> {selectedConversation.contact_email}</span>

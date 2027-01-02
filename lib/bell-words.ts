@@ -18,6 +18,7 @@ import { checkText } from '@/lib/trip-check/text'
 import { msg, type Words } from '@/lib/i18n/core'
 import { dayIn, mostFirst, pattern, type Pattern as Sentence } from '@/lib/i18n/sentences'
 import { TRIP_CHECK_TYPES } from '@/lib/trip-check/rules'
+import { NO_PHONE_SHARED } from '@/lib/whatsapp-phone'
 
 export interface BellReader extends Words {
   /** The reader's language, e.g. 'es-ES'. */
@@ -244,7 +245,7 @@ const SERVICE_STATES: ReadonlySet<string> = new Set([
 const NO_NAME: ReadonlySet<string> = new Set([
   msg('A customer'), msg('The customer'), msg('a visitor'), msg('A supplier'), msg('a supplier'), msg('Supplier'),
   msg('A booking'), msg('the booking'), msg('a trip'), msg('trip'), msg('a seat'), msg('a task'), msg('Untitled task'),
-  msg('Team member'), msg('The service'), msg('your mailbox'), msg('your display name'),
+  msg('Team member'), msg('The service'), msg('your mailbox'), msg('your display name'), NO_PHONE_SHARED,
 ])
 
 /** `says`: the phrase to look up, when the sentence alone is too short to translate. */

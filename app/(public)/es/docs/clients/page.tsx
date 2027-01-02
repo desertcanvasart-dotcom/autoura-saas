@@ -1,4 +1,4 @@
-// Spanish copy of app/(public)/docs/clients/page.tsx. English as of: e999d332b8cc
+// Spanish copy of app/(public)/docs/clients/page.tsx. English as of: e31f17e2d3bf
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ScreenshotPlaceholder, Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -97,7 +97,7 @@ export default function ClientsPage() {
         </p>
         <DocScreenshot src="/docs/clients/new-client-wizard.webp" alt="Asistente Nuevo cliente en el paso Datos básicos, con los campos Nombre, Apellidos, nacionalidad y tipo de pasaporte" />
         <Tip>
-          Desde un chat de WhatsApp, <strong>Crear</strong> en la cabecera de la conversación abre este formulario con el teléfono ya
+          Desde un chat de WhatsApp, <strong>Añadir como cliente</strong> en la cabecera de la conversación abre este formulario con el teléfono ya
           rellenado y WhatsApp como origen, y vincula el chat al nuevo cliente cuando guardas.
         </Tip>
       </section>

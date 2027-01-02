@@ -9,6 +9,8 @@
 // through toConversationPhone(); conversationPhoneKeys() also finds the rows
 // stored the old way.
 
+import { msg } from './i18n/core'
+
 /**
  * Somebody with a WhatsApp username can write without their number. Meta then
  * sends only its ID for them ("EG.1349…"), which stands where the number
@@ -23,8 +25,12 @@ export const isWhatsAppUserId = (v: unknown): v is WhatsAppUserId => typeof v ==
 export const chatPhone = (address: string | null | undefined): string | null =>
   !address || isWhatsAppUserId(address) ? null : address
 
-/** The same, for people to read. */
-export const chatPhoneText = (address: string | null | undefined): string => chatPhone(address) ?? 'No phone number shared'
+/** What stands in for a number nobody gave. Alerts are saved with it in English; lib/bell-words.ts says it in the reader's language. */
+export const NO_PHONE_SHARED = msg('No phone number shared')
+
+/** The same, for people to read; a screen passes its t(). */
+export const chatPhoneText = (address: string | null | undefined, t: (english: string) => string = s => s): string =>
+  chatPhone(address) ?? t(NO_PHONE_SHARED)
 
 /**
  * E.164 with a leading "+": punctuation dropped, "00" read as the

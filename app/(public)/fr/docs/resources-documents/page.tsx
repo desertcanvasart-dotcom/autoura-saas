@@ -1,4 +1,4 @@
-// French copy of app/(public)/docs/resources-documents/page.tsx. English as of: f0ac795401c8
+// French copy of app/(public)/docs/resources-documents/page.tsx. English as of: 14540aa3c7e9
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -65,7 +65,7 @@ export default function ResourcesDocumentsPage() {
           </table>
         </div>
         <p className="text-gray-600 mb-3">
-          Les prestations sont regroupées par fournisseur ; une prestation sans fournisseur est regroupée par type et par lieu (« Cairo Transportation »). Les pourboires, l’eau, les vols et les frais de service ne figurent sur aucun document. Une nouvelle génération ne crée que ce qui manque, et un voyage sans prix prêt à être communiqué ne peut pas générer de documents.
+          Les prestations sont regroupées par fournisseur ; une prestation sans fournisseur est regroupée par type et par lieu (« Cairo Transportation »). Les pourboires, l’eau, les vols et les frais de service ne figurent sur aucun document. Une nouvelle génération crée ce qui manque et met à jour les brouillons que personne n’a modifiés, et un voyage sans prix prêt à être communiqué ne peut pas générer de documents.
         </p>
       </section>
 
@@ -78,7 +78,7 @@ export default function ResourcesDocumentsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700 mb-3">
           <li>Regroupés par voyage, avec <strong>Afficher uniquement ceux-ci</strong> et <strong>Ouvrir l’itinéraire &rarr;</strong></li>
           <li>Des chiffres pour Total, Brouillons, Envoyés, Confirmés et Terminés ; des filtres par type ; <strong>Rechercher par n° de document, fournisseur, client&hellip;</strong> et un filtre par statut</li>
-          <li>Un voyage dont les documents sont en retard sur ses prestations le signale : <em>« N documents ne sont pas encore générés »</em> (<strong>Générer les documents manquants</strong>) ou <em>« N documents ne correspondent plus au voyage »</em></li>
+          <li>Quand un seul voyage est affiché, les documents en retard sur ses prestations sont signalés : <em>« Les documents ne sont pas à jour avec le voyage »</em> (<strong>Synchroniser les documents</strong> crée, met à jour ou annule les brouillons que personne n’a modifiés) ou <em>« N documents ne correspondent plus au voyage »</em> (ceux qui ont été modifiés ou envoyés, qui ne changent jamais tout seuls)</li>
           <li>Sur chacun : <strong>Voir</strong>, <strong>Modifier</strong> et l’étape suivante &mdash; <strong>Marquer comme envoyé</strong>, <strong>Marquer comme confirmé</strong>, <strong>Marquer comme terminé</strong> &mdash; ou <strong>Repasser en brouillon</strong>. <strong>Supprimer</strong> est réservé aux responsables et aux administrateurs.</li>
         </ul>
         <p className="text-gray-600 mb-3">

@@ -1,4 +1,4 @@
-// Spanish copy of app/(public)/docs/invoices-payments/page.tsx. English as of: e47a8df01663
+// Spanish copy of app/(public)/docs/invoices-payments/page.tsx. English as of: e23c5ea9e559
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ScreenshotPlaceholder, Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -199,7 +199,7 @@ export default function InvoicesPaymentsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li>Filtra por procedencia (pagos de facturas o de viajes) y por método; busca.</li>
           <li><strong>Total recibido</strong> y <strong>Este mes</strong> cuentan solo los pagos completados &mdash; no los pendientes, los fallidos ni los devueltos.</li>
-          <li><strong>Nuevo pago</strong> registra un pago en una factura o en un viaje (hace falta una cosa o la otra).</li>
+          <li><strong>Añadir pago</strong> registra un pago en una factura o en un viaje (hace falta una cosa o la otra).</li>
         </ul>
         <DocScreenshot src="/docs/invoices-payments/payments-list.webp" alt="Pagos, pestaña Pagos: los pagos de facturas y de itinerarios juntos, con los filtros de procedencia y de método" />
       </section>
