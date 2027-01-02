@@ -7,6 +7,7 @@ import { useMemo } from 'react'
 import { useI18n } from '@/components/i18n/LanguageProvider'
 import { getCurrencySymbol } from '@/lib/currency'
 import { formatMoney } from '@/lib/currency-totals'
+import { durationIn, percentSign } from '@/lib/i18n/core'
 import { formatAmount, formatNumber } from '@/lib/i18n/format'
 import { waitOf } from '@/lib/reports/reply-times'
 
@@ -45,7 +46,7 @@ export function useReportWords() {
 
     /** "12.5%", or "12,5 %" in Spanish. */
     const pct = (n: number, digits = 0) =>
-      english ? `${n.toFixed(digits)}%` : `${formatNumber(n, language, { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`
+      english ? `${n.toFixed(digits)}%` : `${formatNumber(n, language, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${percentSign(language)}`
     const share = (n: number, of: number) => (of ? pct(Math.round((n / of) * 100)) : '—')
 
     const shortDay = (iso: string) => date(iso, { day: 'numeric', month: 'short' })
@@ -56,7 +57,7 @@ export function useReportWords() {
       if (minutes == null) return '—'
       const { n, unit } = waitOf(minutes)
       const figure = english ? String(n) : formatNumber(n, language)
-      return unit === 'days' ? tn(n, { one: '{count} days', other: '{count} days' }, { count: figure }) : `${figure} ${unit}`
+      return unit === 'days' ? tn(n, { one: '{count} days', other: '{count} days' }, { count: figure }) : durationIn(`${figure} ${unit}`, language)
     }
 
     /** An amount the report had to leave out, and why. */

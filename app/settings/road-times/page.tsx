@@ -12,7 +12,7 @@ import { Loader2, Pencil, RotateCcw, Check, X } from 'lucide-react'
 import { formatDriveTime } from '@/lib/maps/drive-time'
 import type { RoadTimeSource } from '@/lib/maps/road-times'
 import { useI18n } from '@/components/i18n/LanguageProvider'
-import { msg } from '@/lib/i18n/core'
+import { durationIn, msg } from '@/lib/i18n/core'
 
 interface Pair { from: string; to: string; km: number; minutes: number; source: RoadTimeSource }
 interface Data { cities: string[]; pairs: Pair[]; yours: number; canWrite: boolean; credit: string }
@@ -24,7 +24,7 @@ const SOURCE: Record<RoadTimeSource, { label: string; cls: string }> = {
 }
 
 export default function RoadTimesPage() {
-  const { t, tn } = useI18n()
+  const { t, tn, language } = useI18n()
   const [city, setCity] = useState('Luxor')
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -104,7 +104,7 @@ export default function RoadTimesPage() {
               <tr key={p.to}>
                 <td className="px-4 py-2 text-gray-900">{p.to}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{Math.round(p.km)} km</td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatDriveTime(p.minutes)}</td>
+                <td className="px-4 py-2 text-right tabular-nums">{durationIn(formatDriveTime(p.minutes), language)}</td>
                 <td className="px-4 py-2"><span className={`rounded px-1.5 py-0.5 text-xs ${SOURCE[p.source].cls}`}>{t(SOURCE[p.source].label)}</span></td>
                 <td className="px-4 py-2 text-right whitespace-nowrap">
                   {data.canWrite && (

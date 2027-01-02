@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { useBookingWords } from '@/components/booking/useBookingWords'
 import { getCurrencySymbol } from '@/lib/currency'
-import type { Phrase } from '@/lib/i18n/core'
+import { percentSign, type Phrase } from '@/lib/i18n/core'
 import { formatAmount, formatNumber } from '@/lib/i18n/format'
 
 export function useTripWords() {
@@ -41,7 +41,7 @@ export function useTripWords() {
         language === 'en' ? `${currency} ${value.toFixed(0)}` : `${formatNumber(Math.round(value), language, { useGrouping: 'always' })} ${currency}`,
       /** "12.5%". */
       percent: (value: number, decimals = 1) =>
-        language === 'en' ? `${value.toFixed(decimals)}%` : `${formatNumber(value, language, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} %`,
+        language === 'en' ? `${value.toFixed(decimals)}%` : `${formatNumber(value, language, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${percentSign(language)}`,
     }
   }, [words])
 }

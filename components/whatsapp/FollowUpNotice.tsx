@@ -6,6 +6,7 @@ import { BellOff, Clock, Loader2, Send } from 'lucide-react'
 import { showToast } from '@/app/contexts/ToastContext'
 import { FOLLOW_UP_LANGUAGE_NAMES, windowClosingSoon, type FollowUpLanguage, type WindowState } from '@/lib/whatsapp-templates'
 import { useI18n } from '@/components/i18n/LanguageProvider'
+import { durationIn } from '@/lib/i18n/core'
 import { SentenceWith } from '@/components/tours/SentenceWith'
 
 /**
@@ -81,7 +82,7 @@ export default function FollowUpNotice({
     return left && (
       <p className="mx-4 my-3 flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700" role="status">
         <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <span>{t('You can write freely for {left} more. After that WhatsApp allows only an approved template, until they write again.', { left })}</span>
+        <span>{t('You can write freely for {left} more. After that WhatsApp allows only an approved template, until they write again.', { left: durationIn(left, reading) })}</span>
       </p>
     )
   }

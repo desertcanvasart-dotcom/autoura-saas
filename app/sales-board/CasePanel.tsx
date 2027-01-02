@@ -152,7 +152,7 @@ export default function CasePanel({ id, currency, onClose, onChanged }: { id: st
               {card.quoteMark === 'declined' && (
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-900">
                   <p>{card.declineReason ? <>{t('The customer said “Not for me”:')} <q>{card.declineReason}</q></> : t('The customer said “Not for me” and gave no reason.')}</p>
-                  <p className="mt-1">{t('Send a changed quote, or')} <button type="button" className="underline font-medium" onClick={() => setForm('lost')}>{t('close it as lost')}</button>.</p>
+                  <p className="mt-1">{t('Send a changed quote, or')} <button type="button" className="underline font-medium" onClick={() => setForm('lost')}>{t('close it as lost')}</button>{t('.')}</p>
                 </div>
               )}
               {closed && (

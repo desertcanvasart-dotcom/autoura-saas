@@ -548,7 +548,7 @@ export default function TripPlanEditor() {
                 <Field label={t('What they see (comma between each)')} className="sm:col-span-3">
                   <input value={d.sights.join(', ')} disabled={readOnly} className={input}
                     onChange={e => setDay(i, { sights: e.target.value.split(',').map(s => s.trimStart()).filter((s, k, all) => s || k === all.length - 1) })}
-                    onBlur={() => setDay(i, { sights: d.sights.map(s => s.trim()).filter(Boolean) })} />
+                    onBlur={() => setDay(i, { sights: d.sights.flatMap(s => s.split(/[、，]/)).map(s => s.trim()).filter(Boolean) })} />
                 </Field>
                 <Field label={t('The day in words')} className="sm:col-span-3">
                   <textarea value={d.description} disabled={readOnly} rows={3} onChange={e => setDay(i, { description: e.target.value })}

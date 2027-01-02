@@ -134,7 +134,7 @@ export default function LandPackagesPage() {
       const body = {
         ...form,
         supplier_id: form.supplier_id || null,
-        covered_attractions: form.covered_attractions.split(/[,;\n]/).map(s => s.trim()).filter(Boolean),
+        covered_attractions: form.covered_attractions.split(/[,、，;\n]/).map(s => s.trim()).filter(Boolean),
         vehicle_capacity: form.vehicle_capacity ? Number(form.vehicle_capacity) : null,
         base_rate_eur: form.base_rate_eur === '' ? NaN : Number(form.base_rate_eur),
         ...rateCurrencyPatch(form.rate_currency, editing?.rate_currency),
@@ -201,7 +201,7 @@ export default function LandPackagesPage() {
             <tbody>
               {loading && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">{t('Loading…')}</td></tr>}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">{t('No packages yet.')} <button onClick={openNew} className="text-primary-700 hover:underline">{t('Add the first one')}</button>.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-500">{t('No packages yet.')} <button onClick={openNew} className="text-primary-700 hover:underline">{t('Add the first one')}</button>{t('.')}</td></tr>
               )}
               {rows.map(p => (
                 <tr key={p.id} className="border-b border-gray-100 align-top">

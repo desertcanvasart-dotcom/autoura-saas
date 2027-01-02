@@ -4,7 +4,7 @@ import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import {
-  DICTIONARY_AREAS, UI_LANGUAGES, resolveUiLanguage, translate, translatePlural,
+  DICTIONARY_AREAS, UI_LANGUAGES, durationIn, percentSign, resolveUiLanguage, translate, translatePlural,
   type Dictionary, type UiLanguage,
 } from '@/lib/i18n/core'
 import { TRIP_WORDS_EN } from '@/lib/customer-language/trip-words'
@@ -569,8 +569,9 @@ describe('choosing and writing a language', () => {
     // Released: a company that chose it has its team in that language.
     expect(resolveUiLanguage(undefined, 'es')).toBe('es')
     expect(resolveUiLanguage(undefined, 'fr')).toBe('fr')
-    // Japanese is not built.
+    // Japanese is built but not released: only a person who chose it sees it.
     expect(resolveUiLanguage(undefined, 'ja')).toBe('en')
+    expect(resolveUiLanguage('ja', 'en')).toBe('ja')
     expect(resolveUiLanguage('fr', 'en')).toBe('fr')
     expect(resolveUiLanguage('xx', null)).toBe('en')
   })
@@ -593,6 +594,20 @@ describe('choosing and writing a language', () => {
     expect(formatAmount(12500.5, 'EUR', 'fr').replace(/\s/g, ' ')).toBe(`12 500,50 ${String.fromCharCode(0x20ac)}`)
     const days = { '{count} days': { one: '{count} jour', other: '{count} jours' } }
     expect(translatePlural(days, 'fr', 0, { one: '{count} day', other: '{count} days' })).toBe('0 jour')
+  })
+
+  it('writes dates and money the way Japan does, with one form for any count', () => {
+    expect(formatDate('2026-12-30', 'ja')).toBe('2026年12月30日')
+    expect(formatAmount(12500.5, 'EUR', 'ja')).toBe(`${String.fromCharCode(0x20ac)}12,500.50`)
+    const days = { '{count} days': { one: '{count}日', other: '{count}日' } }
+    expect(translatePlural(days, 'ja', 1, { one: '{count} day', other: '{count} days' })).toBe('1日')
+  })
+
+  it('writes durations and percentages the way each language does', () => {
+    expect(['3h25', '3h05', '2h', '45 min', '1 h 5 min', '3.5 h'].map(d => durationIn(d, 'ja')))
+      .toEqual(['3時間25分', '3時間5分', '2時間', '45分', '1時間5分', '3.5時間'])
+    expect(durationIn('3h25', 'es')).toBe('3h25')
+    expect(['en', 'es', 'fr', 'ja'].map(percentSign)).toEqual(['%', ' %', ' %', '%'])
   })
 
   it('writes dates and money the way Spain does', () => {

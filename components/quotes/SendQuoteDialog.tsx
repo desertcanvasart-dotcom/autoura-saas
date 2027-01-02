@@ -206,7 +206,7 @@ export default function SendQuoteDialog({
               )}
             </legend>
             {loading && !standard && <p className="text-xs text-gray-500">{t('Preparing the message…')}</p>}
-            {loadError && <p className="text-xs text-red-600">{t(loadError)}. {t('It will go with the standard wording.')}</p>}
+            {loadError && <p className="text-xs text-red-600">{t(loadError)}{t('.')} {t('It will go with the standard wording.')}</p>}
             {standard?.blocked && <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">{t(standard.blocked)}</p>}
             {standard && channel === 'email' && (
               <div className="space-y-2">

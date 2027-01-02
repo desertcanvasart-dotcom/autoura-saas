@@ -825,5 +825,7 @@
   "× {n} travellers": "× {n} viajeros",
   "“{name}” has not been sold, so nothing on the booking changes.": "«{name}» no se ha vendido, así que nada cambia en la reserva.",
   "“{name}” sold. The trip total is now {total} and the balance {balance} — the deposit is unchanged, extras settle with the balance.": "«{name}» vendido. El total del viaje es ahora {total} y el saldo {balance}: el depósito no cambia, los extras se pagan con el saldo.",
-  "“{name}” withdrawn. The trip total is back to {total} and the balance to {balance}.": "«{name}» retirado. El total del viaje vuelve a {total} y el saldo a {balance}."
+  "“{name}” withdrawn. The trip total is back to {total} and the balance to {balance}.": "«{name}» retirado. El total del viaje vuelve a {total} y el saldo a {balance}.",
+  "client::Paid": "Pagado",
+  "client::{amount} paid": "{amount} pagado"
 }

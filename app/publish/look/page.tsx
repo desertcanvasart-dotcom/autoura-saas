@@ -296,7 +296,7 @@ export default function PublishLookPage() {
                 style={{ background: HEX.test(palette.primary) ? palette.primary : '#000', color: HEX.test(palette.primary) ? readableOn(palette.primary) : '#fff' }}>{t('Send us an enquiry')}</span>
             </div>
           </div>
-          <p className="mt-2 text-xs text-gray-500">{font && t(font.label)}. {t('The website itself loads these fonts; this preview uses them where your computer has them.')}</p>
+          <p className="mt-2 text-xs text-gray-500">{font && t(font.label)}{t('.')} {t('The website itself loads these fonts; this preview uses them where your computer has them.')}</p>
         </aside>
       </div>
     </div>

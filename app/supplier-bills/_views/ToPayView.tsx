@@ -223,7 +223,7 @@ function Unassigned({ groups, reload, today, onPay }: { groups: ToPaySupplier[];
               ? tn(n, { one: '{count} {kind} line has no supplier chosen', other: '{count} {kind} lines have no supplier chosen' }, { kind: language === 'en' ? kind.toLowerCase() : kind })
               : tn(n, { one: '{count} service line has no supplier chosen', other: '{count} service lines have no supplier chosen' })}
           </span>
-          {total.length > 0 && <> ({several(total)})</>}. {t('Choose one on each booking so they can be paid.')}
+          {total.length > 0 && <> ({several(total)})</>}{t('.')} {t('Choose one on each booking so they can be paid.')}
         </p>
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100">
           {open ? t('Hide') : t('Choose suppliers')}<ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
@@ -437,7 +437,7 @@ function StatementDialog({ supplierKey, name, onClose }: { supplierKey: string; 
                         {l.total === null ? <span className="text-gray-400">{t('No price')}</span> : <>
                           <span className="block text-gray-900">{cash(l.total, l.currency)}</span>
                           <span className={`block text-xs ${l.left <= 0 ? 'text-green-700' : 'text-gray-500'}`}>
-                            {l.left <= 0 ? t('Paid') : l.paid > 0 ? t('{amount} paid', { amount: cash(l.paid, l.currency) }) : l.estimate ? t('estimate') : t('not paid')}
+                            {l.left <= 0 ? t('Paid') : l.paid > 0 ? t('{amount} paid', { amount: cash(l.paid, l.currency) }) : l.estimate ? t('estimate') : t('not paid', undefined, 'bill')}
                           </span></>}
                       </span>
                     </li>
@@ -612,7 +612,7 @@ function SettleOld({ today, reload, old }: { today: string; reload: () => Promis
   if (undoIds) {
     return (
       <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        {tn(undoIds.length, { one: '{count} line marked as already paid', other: '{count} lines marked as already paid' })}.{' '}
+        {tn(undoIds.length, { one: '{count} line marked as already paid', other: '{count} lines marked as already paid' })}{t('.')}{' '}
         <button type="button" onClick={() => void undo()} className="font-medium underline">{t('Undo')}</button>
       </p>
     )
@@ -648,7 +648,7 @@ function SettleOld({ today, reload, old }: { today: string; reload: () => Promis
       </label>
       <p className="text-sm text-gray-700" role="status">
         {!preview ? t('Counting…') : preview.count === 0 ? t('No open lines before that day.')
-          : <>{tn(preview.count, { one: '{count} line', other: '{count} lines' })}{preview.left.length ? `, ${several(preview.left)}` : ''}.</>}
+          : <>{tn(preview.count, { one: '{count} line', other: '{count} lines' })}{preview.left.length ? `, ${several(preview.left)}` : ''}{t('.')}</>}
       </p>
       <div className="flex gap-2">
         <button type="button" disabled={busy || !preview?.count} onClick={() => void run()}

@@ -31,6 +31,7 @@ import { sharePageWording, shareTexts } from '@/lib/itineraries/language'
 import { sayer, type TripWording } from '@/lib/itineraries/wording'
 import { mapWords } from '@/lib/customer-language/itinerary-words'
 import { TRIP_WORDS, TRIP_WORDS_EN } from '@/lib/customer-language/trip-words'
+import { contractLanguage } from '@/lib/customer-language/contract-words'
 import { travellerPageWords } from '@/lib/customer-language/traveller-page-words'
 import type { RoadTimeRow } from '@/lib/maps/road-times'
 
@@ -273,7 +274,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
 
   const { look, itinerary: it, wording, operator: op, team, events, messages, mapCities, mapDays, mapPins } = data
   const { phrase, say, lines, title, road, party, money, locale } = sayer(wording)
-  const language = wording ? 'es' : 'en'
+  const language = contractLanguage(wording?.language)
   const date = (d: string | null) => fmtDate(d, locale)
   const EVENT_LABEL: Record<ClientTripEvent['kind'], string> = {
     departed: 'Departed', en_route: 'En route', arrived: 'Arrived',
@@ -525,7 +526,7 @@ export default async function SharedItineraryPage({ params }: { params: Promise<
         <TripChat token={token} brandHex={op.brandHex} operatorName={op.name} initialMessages={messages} words={wording?.words} locale={locale} />
 
         {/* Report a problem — lands as an urgent task in the operator's app */}
-        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} w={wording ? TRIP_WORDS[language] : TRIP_WORDS_EN} errors={wording?.words} />
+        <ReportProblem endpoint={`/api/share/${token}/report`} brandHex={op.brandHex} w={language === 'en' ? TRIP_WORDS_EN : TRIP_WORDS[language]} errors={wording?.words} />
 
         <p className="mt-8 text-xs" style={{ opacity: 0.6 }}>
           {phrase('This page always shows the latest version of your itinerary.')}

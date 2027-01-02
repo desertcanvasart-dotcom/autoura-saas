@@ -312,5 +312,6 @@
     "one": "{count} jour après la prestation",
     "other": "{count} jours après la prestation"
   },
-  "costs::Payables": "Dépenses à payer"
+  "costs::Payables": "Dépenses à payer",
+  "bill::not paid": "non payé"
 }

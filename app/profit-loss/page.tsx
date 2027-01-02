@@ -395,7 +395,7 @@ export default function ProfitLossPage() {
                     {summary.fx.unconverted > 0 && (
                       <li>
                         {tn(summary.fx.unconverted, { one: '{count} amount is missing from these totals entirely — no exchange rate is available for them, so the margin shown is', other: '{count} amounts are missing from these totals entirely — no exchange rate is available for them, so the margin shown is' })}{' '}
-                        <strong>{t('better than reality')}</strong>.
+                        <strong>{t('better than reality')}</strong>{t('.')}
                       </li>
                     )}
                     {summary.untranslated_trips > 0 && (

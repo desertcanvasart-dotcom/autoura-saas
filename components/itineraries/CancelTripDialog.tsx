@@ -113,7 +113,7 @@ export default function CancelTripDialog({ itineraryId, tripName, booking, paid,
             {invoices.map(inv => (
               <div key={inv.id} className="text-sm text-gray-700 border border-gray-200 rounded-lg px-3 py-2">
                 {inv.action === 'void' ? (
-                  <p><span className="font-medium">{inv.invoice_number}</span> — {t('{amount} unpaid. It will be', { amount: total(inv.due, inv.currency) })} <span className="font-medium">{t('voided')}</span>.</p>
+                  <p><span className="font-medium">{inv.invoice_number}</span> — {t('{amount} unpaid. It will be', { amount: total(inv.due, inv.currency) })} <span className="font-medium">{t('voided')}</span>{t('.')}</p>
                 ) : (
                   <>
                     <p><span className="font-medium">{inv.invoice_number}</span> — {t('{paid} paid, {due} still due.', { paid: total(inv.paid, inv.currency), due: total(inv.due, inv.currency) })}</p>

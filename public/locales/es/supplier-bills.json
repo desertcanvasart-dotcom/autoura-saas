@@ -312,5 +312,6 @@
     "one": "{count} día después del servicio",
     "other": "{count} días después del servicio"
   },
-  "costs::Payables": "Gastos por pagar"
+  "costs::Payables": "Gastos por pagar",
+  "bill::not paid": "sin pagar"
 }

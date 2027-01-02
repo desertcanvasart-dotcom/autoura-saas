@@ -634,7 +634,7 @@ export default function TenantSettingsPage() {
                 {defaultMargin.trim() === '' ? t('Not set — uses 25%') : `${defaultMargin}%`}
               </p>
               <p className="mt-1 text-xs text-gray-400">
-                {t('Set in')} <Link href="/settings/pricing" className="underline">{t('Settings › Pricing defaults')}</Link>.
+                {t('Set in')} <Link href="/settings/pricing" className="underline">{t('Settings › Pricing defaults')}</Link>{t('.')}
               </p>
             </div>
 
