@@ -566,10 +566,12 @@ describe('choosing and writing a language', () => {
   it('follows the person, then a released company language, then English', () => {
     expect(resolveUiLanguage('es', 'en')).toBe('es')
     expect(resolveUiLanguage('en', 'es')).toBe('en')
-    // Spanish is released: a company that chose it has its team in Spanish.
+    // Released: a company that chose it has its team in that language.
     expect(resolveUiLanguage(undefined, 'es')).toBe('es')
-    // French is not built: a company that asked for it at sign-up stays English.
-    expect(resolveUiLanguage(undefined, 'fr')).toBe('en')
+    expect(resolveUiLanguage(undefined, 'fr')).toBe('fr')
+    // Japanese is not built.
+    expect(resolveUiLanguage(undefined, 'ja')).toBe('en')
+    expect(resolveUiLanguage('fr', 'en')).toBe('fr')
     expect(resolveUiLanguage('xx', null)).toBe('en')
   })
 
@@ -584,6 +586,13 @@ describe('choosing and writing a language', () => {
     expect(translatePlural(es, 'es', 1, forms)).toBe('1 día')
     expect(translatePlural(es, 'es', 3, forms)).toBe('3 días')
     expect(translatePlural({}, 'es', 1, forms)).toBe('1 day')
+  })
+
+  it('writes dates, money and "none" the way France does', () => {
+    expect(formatDate('2026-12-30', 'fr')).toBe('30 déc. 2026')
+    expect(formatAmount(12500.5, 'EUR', 'fr').replace(/\s/g, ' ')).toBe(`12 500,50 ${String.fromCharCode(0x20ac)}`)
+    const days = { '{count} days': { one: '{count} jour', other: '{count} jours' } }
+    expect(translatePlural(days, 'fr', 0, { one: '{count} day', other: '{count} days' })).toBe('0 jour')
   })
 
   it('writes dates and money the way Spain does', () => {

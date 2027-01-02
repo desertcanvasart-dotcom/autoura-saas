@@ -15,6 +15,7 @@
 export const UI_LANGUAGES = {
   en: { name: 'English', locale: 'en-GB' },
   es: { name: 'Español', locale: 'es-ES' },
+  fr: { name: 'Français', locale: 'fr-FR' },
 } as const
 
 export type UiLanguage = keyof typeof UI_LANGUAGES
@@ -23,7 +24,7 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
  * Languages finished enough to be offered to everyone and to be a company's
  * default. A language being built is seen only by a person who chose it.
  */
-export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en', 'es']
+export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en', 'es', 'fr']
 
 /** The lists a language is made of. */
 export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens', 'link-pages', 'server'] as const

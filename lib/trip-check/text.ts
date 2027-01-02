@@ -11,6 +11,8 @@ const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 export function checkText(type: TripCheckType, d: Record<string, unknown>, { t, tn }: Words = ENGLISH, day: (iso: string) => string = iso => iso): string {
   // How many is not always known: "Some hotels or cruises…".
   const some = n(d.count) ? undefined : { count: t('Some') }
+  // "Some" is several: French would read 0 as one.
+  const many = n(d.count) || 2
   const deadline = d.deadline ? { day: day(String(d.deadline)) } : null
   switch (type) {
     case 'balance_due':
@@ -22,9 +24,9 @@ export function checkText(type: TripCheckType, d: Record<string, unknown>, { t, 
     case 'details_missing':
       return t('Traveller details: {complete} of {total} complete', { complete: n(d.complete), total: n(d.total) })
     case 'passport_expiring':
-      return tn(n(d.count), { one: '{count} passport expires less than {months} months after the trip', other: '{count} passports expire less than {months} months after the trip' }, { months: PASSPORT_MONTHS, ...some })
+      return tn(many, { one: '{count} passport expires less than {months} months after the trip', other: '{count} passports expire less than {months} months after the trip' }, { months: PASSPORT_MONTHS, ...some })
     case 'traveller_needs':
-      return tn(n(d.count), { one: '{count} traveller has diet, mobility or medical needs: tell the suppliers', other: '{count} travellers have diet, mobility or medical needs: tell the suppliers' }, some)
+      return tn(many, { one: '{count} traveller has diet, mobility or medical needs: tell the suppliers', other: '{count} travellers have diet, mobility or medical needs: tell the suppliers' }, some)
     case 'flights_missing': {
       const missing = Array.isArray(d.missing) ? d.missing : []
       if (missing.length !== 1) return t('Arrival and departure flights are missing or not complete')
@@ -33,21 +35,21 @@ export function checkText(type: TripCheckType, d: Record<string, unknown>, { t, 
     case 'no_guide':
       return t('No guide assigned')
     case 'stay_not_asked':
-      return tn(n(d.count), { one: '{count} hotel or cruise not asked yet', other: '{count} hotels or cruises not asked yet' }, some)
+      return tn(many, { one: '{count} hotel or cruise not asked yet', other: '{count} hotels or cruises not asked yet' }, some)
     case 'stay_not_confirmed':
-      return tn(n(d.count), { one: '{count} hotel or cruise has not confirmed', other: '{count} hotels or cruises have not confirmed' }, some)
+      return tn(many, { one: '{count} hotel or cruise has not confirmed', other: '{count} hotels or cruises have not confirmed' }, some)
     case 'guide_not_asked':
-      return tn(n(d.count), { one: '{count} guide service not asked yet', other: '{count} guide services not asked yet' }, some)
+      return tn(many, { one: '{count} guide service not asked yet', other: '{count} guide services not asked yet' }, some)
     case 'guide_not_confirmed':
-      return tn(n(d.count), { one: '{count} guide service not confirmed', other: '{count} guide services not confirmed' }, some)
+      return tn(many, { one: '{count} guide service not confirmed', other: '{count} guide services not confirmed' }, some)
     case 'car_not_asked':
-      return tn(n(d.count), { one: '{count} car service not asked yet', other: '{count} car services not asked yet' }, some)
+      return tn(many, { one: '{count} car service not asked yet', other: '{count} car services not asked yet' }, some)
     case 'car_not_confirmed':
-      return tn(n(d.count), { one: '{count} car service not confirmed', other: '{count} car services not confirmed' }, some)
+      return tn(many, { one: '{count} car service not confirmed', other: '{count} car services not confirmed' }, some)
     case 'supplier_declined':
-      return tn(n(d.count), { one: '{count} service was declined or got no reply', other: '{count} services were declined or got no reply' }, some)
+      return tn(many, { one: '{count} service was declined or got no reply', other: '{count} services were declined or got no reply' }, some)
     case 'service_details_missing':
-      return tn(n(d.count), { one: '{count} car service has no time or pickup place', other: '{count} car services have no time or pickup place' }, some)
+      return tn(many, { one: '{count} car service has no time or pickup place', other: '{count} car services have no time or pickup place' }, some)
     case 'double_booked': {
       const text = t('{name} is also on {trip} the same day', { name: String(d.name || t('Someone')), trip: String(d.trip || t('another trip')) })
       return n(d.count) > 1 ? `${text} ${t('(and {count} more)', { count: n(d.count) - 1 })}` : text

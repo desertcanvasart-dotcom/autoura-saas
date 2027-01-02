@@ -74,7 +74,7 @@ function header(): string {
     '## Plans',
     '',
     ...TIER_ORDER.map(k => planLine(PRICING_TIERS[k])),
-    '- On-premise installation — from about $8,000. The installed version is multilingual; GetAutoura itself is in English and Spanish.',
+    '- On-premise installation — from about $8,000. The installed version is multilingual; GetAutoura itself is in English, Spanish and French.',
     '',
     `Plans differ by volume, not by features. A ${TRIAL_DAYS}-day free trial needs no card. Current prices: ${absoluteUrl('/pricing')}`,
     '',
