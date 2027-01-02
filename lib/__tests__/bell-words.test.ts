@@ -8,6 +8,7 @@ import { expiredBell, reminderBell } from '@/lib/bookings/service-booking-deadli
 import { supplierPayBell } from '@/lib/supplier-payments-morning'
 import { morningBell } from '@/lib/trip-check/morning'
 import { taskFields as pastClientTask } from '@/lib/past-clients-tasks'
+import { chatPhoneText } from '@/lib/whatsapp-phone'
 import { failureReason } from '@/lib/whatsapp-outbound'
 
 // Alerts are stored in English and said in the reader's language where they
@@ -31,6 +32,12 @@ describe('alerts in Spanish', () => {
     expect(say('Your task "Call the hotel" is due tomorrow (Tue, Jan 5). Please complete it soon.')).toBe('Tu tarea «Call the hotel» vence mañana (5 ene). Complétala pronto.')
     expect(say('Answer by Friday 14:30. After that, WhatsApp only takes an approved template.')).toContain('viernes, 14:30')
     expect(say('Nile Cars is not available on 2027-02-03')).toBe('Nile Cars no está disponible el 3 feb 2027')
+  })
+
+  it('someone with no phone number is said in the reader\'s language too', () => {
+    const nobody = chatPhoneText('EG.1349abc')
+    expect(say(`New WhatsApp message from ${nobody}`)).toBe('Nuevo mensaje de WhatsApp de Número no compartido')
+    expect(bellText(`New WhatsApp message from ${nobody}`, en)).toBe('New WhatsApp message from No phone number shared')
   })
 
   it('leaves what people wrote, and what it does not know, as it is', () => {

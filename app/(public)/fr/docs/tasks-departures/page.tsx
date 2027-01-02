@@ -1,4 +1,4 @@
-// French copy of app/(public)/docs/tasks-departures/page.tsx. English as of: 99cff04fb170
+// French copy of app/(public)/docs/tasks-departures/page.tsx. English as of: f369e343ea15
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip, DocScreenshot } from '@/app/(public)/docs/layout'

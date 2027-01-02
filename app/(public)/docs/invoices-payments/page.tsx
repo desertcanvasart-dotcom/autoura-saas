@@ -197,7 +197,7 @@ export default function InvoicesPaymentsPage() {
         <ul className="list-disc list-inside space-y-2 text-gray-700">
           <li>Filter by source (invoice or trip payments) and by method; search.</li>
           <li><strong>Total Received</strong> and <strong>This Month</strong> count completed payments only &mdash; not pending, failed or refunded ones.</li>
-          <li><strong>New Payment</strong> records a payment against an invoice or a trip (one or the other is needed).</li>
+          <li><strong>Add Payment</strong> records a payment against an invoice or a trip (one or the other is needed).</li>
         </ul>
         <DocScreenshot src="/docs/invoices-payments/payments-list.webp" alt="Payments, Payments tab: unified invoice and itinerary payments, source and method filters" />
       </section>

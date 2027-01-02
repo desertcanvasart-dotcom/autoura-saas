@@ -59,6 +59,8 @@ export function useInvoiceWords() {
       if (final) return t('Final Balance - {rest}', { rest: written(final[1]) })
       const tour = /^Tour Package - ([\s\S]*)$/.exec(text)
       if (tour) return t('Tour Package - {rest}', { rest: tour[1] })
+      const upgrade = /^([\s\S]*) \(upgrade\)$/.exec(text)
+      if (upgrade) return t('{rest} (upgrade)', { rest: upgrade[1] })
       const related = /^Related Deposit Invoice: (\S+)$/.exec(text)
       if (related) return t('Related Deposit Invoice: {number}', { number: related[1] })
       const within = /^Payment due within (\d+) days$/.exec(text)

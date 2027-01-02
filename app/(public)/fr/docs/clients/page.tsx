@@ -1,4 +1,4 @@
-// French copy of app/(public)/docs/clients/page.tsx. English as of: e999d332b8cc
+// French copy of app/(public)/docs/clients/page.tsx. English as of: e31f17e2d3bf
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ScreenshotPlaceholder, Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -97,7 +97,7 @@ export default function ClientsPage() {
         </p>
         <DocScreenshot src="/docs/clients/new-client-wizard.webp" alt="Assistant Nouveau client à l’étape Infos de base, avec les champs prénom, nom, nationalité et type de passeport" />
         <Tip>
-          Dans une conversation WhatsApp, <strong>Créer</strong>, dans l’en-tête, ouvre ce formulaire avec le téléphone déjà rempli
+          Dans une conversation WhatsApp, <strong>Ajouter comme client</strong>, dans l’en-tête, ouvre ce formulaire avec le téléphone déjà rempli
           et WhatsApp comme origine, et relie la conversation au nouveau client quand vous enregistrez.
         </Tip>
       </section>
