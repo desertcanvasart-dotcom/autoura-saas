@@ -56,8 +56,8 @@ export async function PUT(request: NextRequest, ctx: Params) {
   const x = await trip(request, ctx, true)
   if (x.res) return x.res
   const body = await request.json().catch(() => null) as { language?: unknown } | null
-  const chosen = body?.language
-  if (chosen !== 'en' && chosen !== 'es') return bad(msg('Choose one of the languages offered.'))
+  const chosen = CONTRACT_LANGUAGES.find(l => l.code === body?.language)?.code
+  if (!chosen) return bad(msg('Choose one of the languages offered.'))
   const { g, id, clientId } = x
   // The trip's quote has its own language, and its page is the trip's link.
   const { data: quote } = await g.db.from('b2c_quotes').select('customer_language').eq('tenant_id', g.tenantId).eq('itinerary_id', id)
