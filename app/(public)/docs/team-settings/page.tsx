@@ -261,7 +261,7 @@ export default function TeamSettingsPage() {
         </p>
 
         <Tip>
-          The app itself is in English and Spanish. Each person chooses their own language on their
+          The app itself is in English, Spanish and French. Each person chooses their own language on their
           <strong> Profile</strong>, and <strong>Settings &rsaquo; Company</strong> sets the language for the team. These
           choices change how the app is labelled, not the language you use with clients.
         </Tip>

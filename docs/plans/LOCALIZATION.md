@@ -147,8 +147,10 @@ Answered by the owner, 2027-01-02:
 | Stage | What | State |
 |---|---|---|
 | F-1 | What travellers receive: invoice, receipt, contract, payment reminders, booking confirmation, pickup and day messages, status messages, review request, itinerary (page, PDF, email, WhatsApp), trip plans, My trips, sign-in, unsubscribe. Quotes, the quote page and the trip page were already in French | **Built** |
-| F-2 | The staff screens' lists (`public/locales/fr/`, about 12,900 phrases), hidden until complete | |
-| F-3 | French switched on for companies (`RELEASED_LANGUAGES`) | |
+| F-2 | The staff screens' lists (`public/locales/fr/`, 13,197 phrases), all written | **Built** |
+| F-3 | French switched on for companies (`RELEASED_LANGUAGES`), released on the owner's word of 2027-01-02, before the wording was read | **Built** |
 | F-4 | Public website, help pages, blog | |
 
 French words: devis (quote), acompte (deposit), solde (balance), itinéraire, programme (trip plan), prise en charge (pickup), chauffeur, e-mail, "Bonjour {name}," as the greeting. French leaves a space before `:` `;` `!` `?` and `%`.
+
+Still English-style in French: about 48 places where the screen itself joins a label and its value ("Devis: 12", no space before the colon).

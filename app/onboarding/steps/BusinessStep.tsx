@@ -22,9 +22,9 @@ const CURRENCIES = SUPPORTED_CURRENCIES.map(c => ({
 }))
 
 const LANGUAGES = [
-  { value: 'en', label: 'English', note: null },
-  { value: 'es', label: 'Español', note: null },
-  { value: 'fr', label: 'Français', note: msg('coming soon') },
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
 ]
 
 const SERVICES: Array<{ value: string; label: string; icon: LucideIcon }> = [
@@ -150,14 +150,11 @@ export default function BusinessStep({ onNext, onBack, currentStep, tenant }: Bu
                   }`}
                 >
                   <div className="font-medium text-sm text-gray-900">{lang.label}</div>
-                  {lang.note && (
-                    <div className="text-xs text-gray-500 mt-0.5">{t(lang.note)}</div>
-                  )}
                 </button>
               ))}
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              {t('The language your team’s screens start in; each person can change their own in Settings. French is not ready yet: choosing it saves your preference, and your team’s screens switch when it launches.')}
+              {t('The language your team’s screens start in; each person can change their own in Settings.')}
             </p>
           </div>
 

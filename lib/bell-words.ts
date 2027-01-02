@@ -315,7 +315,7 @@ function say(text: string, list: readonly Pattern[], reader: BellReader): string
     if (!match) continue
     const vars = Object.fromEntries(p.names.map((name, i) => [name, valueIn(name, match[i + 1], reader)]))
     if (!p.plural) return reader.t(p.says ?? p.text, vars)
-    return reader.tn(Number(vars.count) || (p.text === p.plural.one ? 1 : 0), p.plural, vars.count === 'Some' ? { ...vars, count: reader.t('Some') } : vars)
+    return reader.tn(vars.count === 'Some' ? 2 : Number(vars.count) || (p.text === p.plural.one ? 1 : 0), p.plural, vars.count === 'Some' ? { ...vars, count: reader.t('Some') } : vars)
   }
   return null
 }

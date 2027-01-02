@@ -1,4 +1,4 @@
-// Spanish copy of app/(public)/docs/team-settings/page.tsx. English as of: 1a740a198005
+// Spanish copy of app/(public)/docs/team-settings/page.tsx. English as of: 30350e681ce0
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Tip, DocScreenshot } from '@/app/(public)/docs/layout'
@@ -263,7 +263,7 @@ export default function TeamSettingsPage() {
         </p>
 
         <Tip>
-          La aplicación está en inglés y en español. Cada persona elige su idioma en su
+          La aplicación está en inglés, español y francés. Cada persona elige su idioma en su
           <strong> Perfil</strong>, y <strong>Ajustes &rsaquo; Empresa</strong> fija el idioma del equipo. Estas
           opciones cambian los textos de la aplicación, no el idioma que usas con los clientes.
         </Tip>
