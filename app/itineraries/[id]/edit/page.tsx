@@ -60,7 +60,7 @@ import ItineraryBookingAction from '@/components/ItineraryBookingAction'
 import { byServiceKind, serviceTypeLabel } from '@/lib/itineraries/display'
 import { effectiveItineraryTotal, itineraryClientTotal } from '@/lib/itinerary-client-total'
 import { cruiseNote, type CruiseGap } from '@/lib/rates/cruise-sailing'
-import { msg } from '@/lib/i18n/core'
+import { durationIn, msg } from '@/lib/i18n/core'
 import { useTripWords } from '@/components/itineraries/useTripWords'
 import { dayBookings, includesFromLines, type DayBooking } from '@/lib/itineraries/day-bookings'
 import { daySavePlan, isSavedDayId, renumberDays } from '@/lib/itineraries/day-save-plan'
@@ -1361,7 +1361,7 @@ export default function ItineraryEditorPage() {
                       const route = drive.kind === 'day-trip' ? t('{route}, there and back', { route: `${drive.from} ↔ ${drive.to}` }) : drive.legs.map(l => l.from).concat(drive.to).join(' → ')
                       return (
                         <span className={`flex items-center gap-1 ${drive.long ? 'text-amber-700' : ''}`} title={`${route}${drive.estimate ? ` ${t('(rough estimate)')}` : ''}. ${t('Settings → Road times.')}`}>
-                          <Car size={12} /> {t('{time} by road', { time: formatDriveTime(drive.minutes) })}
+                          <Car size={12} /> {t('{time} by road', { time: durationIn(formatDriveTime(drive.minutes), language) })}
                         </span>
                       )
                     })()}

@@ -19,7 +19,7 @@ export function useGridWords() {
     return {
       ...words,
       /** For the lib/ functions that write a note about the trip. */
-      noteWords: (english ? { t, tn } : { t, tn, day: longDay, money: (n, currency) => formatAmount(n, currency, language) }) as TripWords,
+      noteWords: (english ? { t, tn } : { t, tn, language, day: longDay, money: (n, currency) => formatAmount(n, currency, language) }) as TripWords & { language?: string },
       /** The currency's sign and "1,250.00". */
       gridPrice: (n: number, currency: string) => english
         ? `${getCurrencySymbol(currency)}${n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

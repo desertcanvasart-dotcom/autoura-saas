@@ -53,12 +53,12 @@ export function cleanValue(field: CardField, raw: unknown): CardValue | null {
       return n === null || (n === 0 && field !== 'children') ? null : n
     }
     case 'ages': {
-      const ages = (Array.isArray(raw) ? raw : text(raw, 100).split(',')).map(whole)
+      const ages = (Array.isArray(raw) ? raw : text(raw, 100).split(/[,、，]/)).map(whole)
       return ages.length && ages.length <= MAX_LIST && ages.every((a): a is number => a !== null && a <= 17) ? [...ages].sort((a, b) => a - b) : null
     }
     case 'list': {
       const seen = new Map<string, string>()
-      for (const p of Array.isArray(raw) ? raw : String(raw ?? '').split(/[,;\n]/)) {
+      for (const p of Array.isArray(raw) ? raw : String(raw ?? '').split(/[,、，;\n]/)) {
         const t = text(p, 60)
         if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t)
       }

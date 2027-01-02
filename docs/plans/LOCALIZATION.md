@@ -167,8 +167,8 @@ Answered by the owner, 2027-01-02:
 
 | Stage | What | State |
 |---|---|---|
-| J-1 | What travellers receive: invoice, receipt, contract, payment reminders, booking confirmation, pickup and day messages, status messages, itinerary (page, PDF, email, WhatsApp), trip plans, My trips, sign-in, unsubscribe. Quotes, the quote page, the trip page and the review request were already in Japanese | **Built** |
-| J-2 | The staff screens' lists (`public/locales/ja/`) | Next |
+| J-1 | What travellers receive: invoice, receipt, contract, payment reminders, booking confirmation, pickup and day messages, status messages, itinerary (page, PDF, email, WhatsApp), trip plans, My trips, sign-in, unsubscribe. Quotes, the quote page, the trip page and the review request were already in Japanese | **Live** |
+| J-2 | The staff screens' lists (`public/locales/ja/`, 29 areas). A person can choose 日本語 in their own profile; companies cannot yet | **Built** |
 | J-3 | Japanese switched on for companies (`RELEASED_LANGUAGES`) | |
 | J-4 | Public website, help pages, blog | |
 
@@ -179,4 +179,8 @@ How Japanese differs from Spanish and French:
 - A message greets by the whole name (`greetingName`), since 様 follows it; a customer with no name is お客様.
 - Dates are 2027年4月1日, a list is joined with 、 and a label ends in ：.
 - There are no spaces between words, so `lib/pdf/line-units.ts` says where a PDF line may break (never before 。 or 、). Chinese quotes use it too.
+- A browser may break a Japanese line between any two characters, so `app/globals.css` breaks between phrases, keeps status labels whole and lets a table that no longer fits scroll.
+- A full stop typed after a translated piece is `t('.')`, which is 。 in Japanese. Percentages and durations go through `percentSign` and `durationIn` (`lib/i18n/core.ts`): 45%, 3時間25分.
+- Lists typed by staff may be separated by 、 as well as a comma.
+- Money received from a client is 入金済み / 未入金; money paid to a supplier is 支払い済み / 未払い.
 - A Japanese document always needs the Noto Sans JP typeface, even when every name in it is in Latin letters (`ownWords`).

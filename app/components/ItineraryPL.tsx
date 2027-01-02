@@ -227,7 +227,7 @@ export default function ItineraryPL({
           <span className="font-semibold text-gray-700">{t('Actual so far')}</span>
           {actual.invoice_count === 0 ? (
             <span className="text-gray-600">
-              {t('No invoice yet')}{actual.total_expenses > 0 ? ` · ${t('costs recorded {amount}', { amount: formatCurrency(actual.total_expenses) })}` : ''}. {t('Actual profit shows once the trip is invoiced.')}
+              {t('No invoice yet')}{actual.total_expenses > 0 ? ` · ${t('costs recorded {amount}', { amount: formatCurrency(actual.total_expenses) })}` : ''}{t('.')} {t('Actual profit shows once the trip is invoiced.')}
             </span>
           ) : (
             <>

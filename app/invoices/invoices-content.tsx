@@ -680,7 +680,7 @@ export default function InvoicesContent() {
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-green-500"></div>
-            <span className="text-xs text-gray-500 font-medium">{t('Paid')}</span>
+            <span className="text-xs text-gray-500 font-medium">{t('Paid', undefined, 'client')}</span>
           </div>
           <p className="text-xl sm:text-2xl font-bold text-green-600 mt-2">{totals(totalPaid)}</p>
         </div>

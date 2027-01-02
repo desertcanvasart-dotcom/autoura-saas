@@ -19,7 +19,7 @@
 // Pricing Grid (where the AI generator's trips land), and the client's
 // documents ("About 3h30 by road from Luxor"). Pure.
 
-import { ENGLISH, type Words } from '@/lib/i18n/core'
+import { durationIn, ENGLISH, type Words } from '@/lib/i18n/core'
 import { citiesFarApart } from '@/lib/pricing/day-trip'
 import { DAY_TRIP_MINUTES } from '@/lib/itineraries/overnight-city'
 import { aboard } from './travel'
@@ -130,8 +130,8 @@ export function aboutDriveTime(minutes: number): string {
 }
 
 /** The editor's warning for a long day on the road. */
-export function longDriveMessage(d: DayDrive, { t }: Words = ENGLISH): string {
-  const time = formatDriveTime(d.minutes)
+export function longDriveMessage(d: DayDrive, { t, language = 'en' }: Words & { language?: string } = ENGLISH): string {
+  const time = durationIn(formatDriveTime(d.minutes), language)
   const rough = d.estimate ? ` ${t('(a rough estimate)')}` : ''
   return d.kind === 'day-trip'
     ? t('About {time} on the road there and back ({route}){rough}. A long day trip: consider a night there, or a flight or train.', { time, route: `${d.from} ↔ ${d.to}`, rough })

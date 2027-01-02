@@ -9,7 +9,7 @@ import SlotRow from './SlotRow'
 import MoreMenu from './MoreMenu'
 import ChildSlotPrices from './ChildSlotPrices'
 import { useGridWords } from '../useGridWords'
-import { msg } from '@/lib/i18n/core'
+import { durationIn, msg } from '@/lib/i18n/core'
 import { childParty } from '@/lib/pricing/child-price'
 import CitySelect from '@/components/CitySelect'
 import { nearby } from '@/lib/maps/travel'
@@ -480,7 +480,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
                 title={drive.long ? longDriveMessage(drive, noteWords) : `${drive.kind === 'day-trip' ? t('{from} ↔ {to}, there and back', { from: drive.from, to: drive.to }) : drive.legs.map(l => l.from).concat(drive.to).join(' → ')}${drive.estimate ? ` (${t('rough estimate')})` : ''}`}
               >
                 {drive.long && <AlertTriangle className="h-3 w-3" aria-hidden />}
-                {t('{time} by road', { time: formatDriveTime(drive.minutes) })}
+                {t('{time} by road', { time: durationIn(formatDriveTime(drive.minutes), language) })}
               </span>
             )}
           </div>
@@ -538,7 +538,7 @@ export default function DayRow({ day, allDays, config, rates: tripRates, onToggl
             <span>
               {blockNote.kind === 'applied' && (
                 <>
-                  {t('From day block {code}', { code: blockNote.code ?? '' })}{by}.
+                  {t('From day block {code}', { code: blockNote.code ?? '' })}{by}{t('.')}
                   {blockNote.toPick.length > 0 && ` ${t('No rate found — pick these yourself: {list}.', { list: blockNote.toPick.join('; ') })}`}
                 </>
               )}

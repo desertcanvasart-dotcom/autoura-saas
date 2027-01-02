@@ -16,6 +16,7 @@ export const UI_LANGUAGES = {
   en: { name: 'English', locale: 'en-GB' },
   es: { name: 'Español', locale: 'es-ES' },
   fr: { name: 'Français', locale: 'fr-FR' },
+  ja: { name: '日本語', locale: 'ja-JP' },
 } as const
 
 export type UiLanguage = keyof typeof UI_LANGUAGES
@@ -25,6 +26,15 @@ export type UiLanguage = keyof typeof UI_LANGUAGES
  * default. A language being built is seen only by a person who chose it.
  */
 export const RELEASED_LANGUAGES: readonly UiLanguage[] = ['en', 'es', 'fr']
+
+/** The sign after a figure: "12,5 %" in Spanish and French, "12.5%" in English and Japanese. */
+export const percentSign = (language: string) => (language === 'es' || language === 'fr' ? ' %' : '%')
+
+/** "3h25", "1 h 5 min" and "45 min" read the same in the other languages; Japanese has its own words. */
+export const durationIn = (text: string, language: string) =>
+  language === 'ja'
+    ? text.replace(/(\d+) ?h ?0?(\d+)(?: min)?/, '$1時間$2分').replace(/(\d) ?h\b/, '$1時間').replace(/(\d) ?min\b/, '$1分')
+    : text
 
 /** The lists a language is made of. */
 export const DICTIONARY_AREAS = ['frame', 'auth', 'sales', 'quotes', 'bookings', 'itineraries', 'grid', 'invoices', 'payments', 'supplier-bills', 'expenses', 'clients', 'suppliers', 'team', 'operate', 'supplier-documents', 'reports', 'resources', 'products', 'rates', 'settings', 'publish', 'home', 'inbox', 'whatsapp', 'notifications', 'small-screens', 'link-pages', 'server'] as const

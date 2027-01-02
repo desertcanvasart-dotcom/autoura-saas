@@ -874,7 +874,7 @@ function ItineraryEditor({ itinerary, onChange, attractionOptions, activityOptio
             </datalist>
             {namesSeveralPlaces(dayCity) ? (
               <p className="text-xs text-red-600 mt-1" role="alert">
-                {severalPlacesReason(dayCity, words)}. {t('Choose one to save this day.')}
+                {severalPlacesReason(dayCity, words)}{t('.')} {t('Choose one to save this day.')}
               </p>
             ) : (
               <p className="text-xs text-gray-500 mt-1">

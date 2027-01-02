@@ -302,7 +302,7 @@ export default function TripPnLDetailPage({ params }: { params: Promise<{ id: st
             )}
             {pnlData.total_paid > 0 && pnlData.total_paid < revenue && (
               <p className="text-xs text-blue-500 mt-1">
-                {t('{amount} paid', { amount: sum(pnlData.total_paid) })}
+                {t('{amount} paid', { amount: sum(pnlData.total_paid) }, 'client')}
               </p>
             )}
           </div>

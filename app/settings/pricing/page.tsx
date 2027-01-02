@@ -132,7 +132,7 @@ export default function PricingDefaultsPage() {
         <SettingsRow label={t('Default service tier')} description={t('Copilot picks suppliers that match this tier for new itineraries.')}>
           {tiers.length === 0 ? (
             <p className="text-sm text-gray-500">
-              {t('Your vocabulary has no service tiers yet.')} <Link href="/settings/vocabulary" className="text-primary-700 underline">{t('Add them in Vocabulary')}</Link>.
+              {t('Your vocabulary has no service tiers yet.')} <Link href="/settings/vocabulary" className="text-primary-700 underline">{t('Add them in Vocabulary')}</Link>{t('.')}
             </p>
           ) : (
             <Segmented

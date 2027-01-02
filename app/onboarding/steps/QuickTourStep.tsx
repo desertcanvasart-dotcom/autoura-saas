@@ -183,8 +183,8 @@ export default function QuickTourStep({ onNext, onBack, onSkip }: QuickTourStepP
           {/* Tip */}
           <div className="max-w-2xl mx-auto bg-amber-50 border border-amber-200 rounded-lg p-4">
             <p className="text-sm text-amber-900">
-              <strong className="font-semibold"><Lightbulb className="inline w-4 h-4 -mt-0.5 mr-1 text-amber-600" />{t(slide.tip).split(':')[0]}:</strong>
-              {t(slide.tip).split(':')[1]}
+              <strong className="font-semibold"><Lightbulb className="inline w-4 h-4 -mt-0.5 mr-1 text-amber-600" />{t(slide.tip).match(/^[^:：]*[:：]?/)?.[0]}</strong>
+              {t(slide.tip).replace(/^[^:：]*[:：]?/, '')}
             </p>
           </div>
         </div>

@@ -6,7 +6,7 @@
 import { useMemo } from 'react'
 import { useI18n } from '@/components/i18n/LanguageProvider'
 import { getCurrencySymbol } from '@/lib/currency'
-import { msg } from '@/lib/i18n/core'
+import { msg, percentSign } from '@/lib/i18n/core'
 import { formatNumber } from '@/lib/i18n/format'
 
 /** The kinds the restaurant form offers. Another word is one the company typed. */
@@ -35,7 +35,7 @@ export function useResourceWords() {
         ? `${getCurrencySymbol('EUR')}${amount}`
         : formatNumber(Number(amount ?? 0), language, { style: 'currency', currency: 'EUR', useGrouping: 'always', minimumFractionDigits: Number.isInteger(Number(amount ?? 0)) ? 0 : 2 })
 
-    const percent = (n: number) => (english ? `${n}%` : `${formatNumber(n, language)} %`)
+    const percent = (n: number) => (english ? `${n}%` : `${formatNumber(n, language)}${percentSign(language)}`)
 
     return { ...i18n, english, restaurantKind, eur, percent }
   }, [i18n])

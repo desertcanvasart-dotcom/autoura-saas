@@ -1432,7 +1432,7 @@ export default function ViewItineraryPage() {
                     <><dt className="text-gray-500">{t('Invoice')}</dt><dd className="text-right text-gray-700">{t('none yet')}</dd></>
                   ) : (
                     <>
-                      <dt className="text-gray-500">{t('Paid')}</dt>
+                      <dt className="text-gray-500">{t('Paid', undefined, 'client')}</dt>
                       <dd className="text-right text-gray-900">{total(actualPnl.total_paid, itinerary.currency)}</dd>
                       <dt className="text-gray-500">{t('Balance due')}</dt>
                       <dd className={`text-right font-medium ${actualPnl.total_revenue - actualPnl.total_paid > 0.005 ? 'text-amber-700' : 'text-green-700'}`}>
@@ -1729,7 +1729,7 @@ export default function ViewItineraryPage() {
                 ) : (
                   <>
                     <span className="text-gray-600">{t('Invoiced')} <span className="font-semibold text-gray-900">{total(actualPnl.total_revenue, itinerary.currency)}</span></span>
-                    <span className="text-gray-600">{t('Paid')} <span className="font-semibold text-gray-900">{total(actualPnl.total_paid, itinerary.currency)}</span></span>
+                    <span className="text-gray-600">{t('Paid', undefined, 'client')} <span className="font-semibold text-gray-900">{total(actualPnl.total_paid, itinerary.currency)}</span></span>
                     {actualPnl.total_revenue - actualPnl.total_paid > 0.005 ? (
                       <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">{t('Balance due')} {total(actualPnl.total_revenue - actualPnl.total_paid, itinerary.currency)}</span>
                     ) : (

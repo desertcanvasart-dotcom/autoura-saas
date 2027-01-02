@@ -722,3 +722,18 @@ thead.bg-primary-600 th {
 .email-quotes-folded #divRplyFwdMsg ~ * {
   display: none;
 }
+
+/* Japanese is written without spaces, so a browser may break a line between any
+   two characters: a narrow table column turns a date or a status into a tower.
+   Break between phrases where the browser can, keep status labels in one piece,
+   and let a table that no longer fits scroll instead of losing its last column. */
+html[lang='ja'] body {
+  font-family: 'Inter', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif;
+  word-break: auto-phrase;
+}
+html[lang='ja'] td [class*='rounded-full'] {
+  white-space: nowrap;
+}
+html[lang='ja'] .overflow-hidden:has(> table) {
+  overflow-x: auto;
+}

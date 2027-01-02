@@ -29,7 +29,7 @@ const GUIDE_LABEL: Record<string, string> = { egyptologist: msg('Guide'), assist
 const DAY_LABEL: Record<string, string> = { arrival: msg('Arrival'), tour: msg('Tour'), transfer: msg('Transfer'), cruise: msg('Cruise'), free: msg('Free'), departure: msg('Departure') }
 const MEAL_LABEL = { breakfast: msg('Breakfast'), lunch: msg('Lunch'), dinner: msg('Dinner') }
 const input = 'w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-green-200'
-const lines = (v: string) => v.split(/[\n;,]/).map(s => s.trim()).filter(Boolean)
+const lines = (v: string) => v.split(/[\n;,、，]/).map(s => s.trim()).filter(Boolean)
 
 export default function SaveAsBlockDialog({ day, nextDay, takenCodes, onClose, onSaved }: Props) {
   const { t } = useI18n()

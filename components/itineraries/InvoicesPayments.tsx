@@ -207,7 +207,7 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
         {live.length > 0 && oneCurrency && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
             <span>{t('Invoiced')} <span className="font-semibold text-gray-900">{money(currency, totals.invoiced)}</span></span>
-            <span>{t('Paid')} <span className="font-semibold text-gray-900">{money(currency, totals.paid)}</span></span>
+            <span>{t('Paid', undefined, 'client')} <span className="font-semibold text-gray-900">{money(currency, totals.paid)}</span></span>
             <span className={`px-2 py-0.5 rounded-full font-medium ${totals.due > 0.005 ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
               {totals.due > 0.005 ? `${t('Balance due')} ${money(currency, totals.due)}` : t('Paid in full')}
             </span>
@@ -250,7 +250,7 @@ export default function InvoicesPayments({ itineraryId, today, onCreateInvoice, 
                     </div>
                     <div className="text-right text-xs text-gray-600">
                       <p className="text-sm font-semibold text-gray-900">{money(inv.currency, inv.total_amount)}</p>
-                      <p>{t('Paid')} {money(inv.currency, inv.amount_paid)}{due > 0.005 && <> · <span className="text-amber-700 font-medium">{t('due {day}', { day: money(inv.currency, due) }, 'amount')}</span></>}</p>
+                      <p>{t('Paid', undefined, 'client')} {money(inv.currency, inv.amount_paid)}{due > 0.005 && <> · <span className="text-amber-700 font-medium">{t('due {day}', { day: money(inv.currency, due) }, 'amount')}</span></>}</p>
                     </div>
                   </div>
 

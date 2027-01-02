@@ -74,7 +74,7 @@ export function BookingList({ rows, view }: { rows: BookingRow[]; view: ClientVi
               <th className={th}>{t('Travel dates')}</th>
               <th className={`${th} hidden min-[1700px]:table-cell`}>{t('Travellers')}</th>
               <th className={`${th} text-right`}>{t('Total')}</th>
-              <th className={`${th} text-right`}>{t('Paid')}</th>
+              <th className={`${th} text-right`}>{t('Paid', undefined, 'client')}</th>
               <th className={th}>{t('Status')}</th>
               <th className={`${th} hidden pr-4 2xl:table-cell`}>{t('Type')}</th>
             </tr>
